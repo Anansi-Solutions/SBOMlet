@@ -363,9 +363,7 @@ function narrowAttributedSidecar(
   return Array.isArray(components) ? { doc, components, images } : components;
 }
 
-/**
- * The committed file's format: 2 when `formatVersion` is absent or 2, undefined when unreadable.
- */
+/** The committed file's format: 2 when `formatVersion` is absent or 2; undefined if unreadable. */
 function sidecarFormatOf(formatVersion: unknown): SidecarFormat | undefined {
   if (formatVersion === undefined || formatVersion === 2) {
     return 2;

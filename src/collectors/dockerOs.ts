@@ -42,6 +42,7 @@ import { join } from "node:path";
 import {
   asDependencyName,
   asDependencyVersion,
+  asRawLicense,
   compareCodeUnits,
   toSortedJson,
   tryAsPurl,
@@ -49,6 +50,7 @@ import {
   type DependencyVersion,
   type Purl,
 } from "../model/dependencies";
+import { canonicalizeExpression } from "../normalize/expression";
 import { execTool } from "./exec";
 
 /**
@@ -355,6 +357,24 @@ export function filterOsComponents(sbom: unknown): OsComponent[] {
   return [...byPurl.values()].sort((a, b) => compareCodeUnits(a.purl, b.purl));
 }
 
+/** The value a claim carries, whatever its CycloneDX shape. */
+export function osLicenseValue(license: OsLicense): string {
+  if ("expression" in license) {
+    return license.expression;
+  }
+
+  return "id" in license.license ? license.license.id : license.license.name;
+}
+
+/** Order-, duplicate-, shape- and spelling-insensitive key for one image's claim set. */
+function claimSetKey(licenses: readonly OsLicense[]): string {
+  const values = licenses.map((license) =>
+    canonicalizeExpression(asRawLicense(osLicenseValue(license))),
+  );
+
+  return [...new Set(values)].sort(compareCodeUnits).join("\0");
+}
+
 /** One purl whose license claims differ between the images that contain it. */
 export interface OsClaimDivergence {
   purl: Purl;
@@ -375,16 +395,14 @@ function unionLicenses(a: readonly OsLicense[], b: readonly OsLicense[]): OsLice
     .map(([, license]) => license);
 }
 
-/** The divergence for one row when its images' claim sets are not all identical. */
+/** The divergence for one row when its images declare different license values. */
 function claimDivergenceOf({
   purl,
   images,
   licensesByImage,
 }: AttributedOsComponent): OsClaimDivergence | undefined {
   const claimsByImage = images.map((image) => ({ image, licenses: licensesByImage[image] ?? [] }));
-  const distinct = new Set(
-    claimsByImage.map(({ licenses }) => licenses.map(licenseSortKey).join("\0")),
-  );
+  const distinct = new Set(claimsByImage.map(({ licenses }) => claimSetKey(licenses)));
 
   return distinct.size < 2 ? undefined : { purl, claimsByImage };
 }

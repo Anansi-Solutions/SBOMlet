@@ -495,6 +495,38 @@ describe("unionOsComponents (cross-image membership union, format 3)", () => {
     expect(divergences).toEqual([]);
   });
 
+  const imageDeclaring = (
+    image: string,
+    licenses: OsComponent["licenses"],
+  ): { image: string; components: OsComponent[] } => ({
+    image,
+    components: [{ ...sharedInA[1]!, licenses }],
+  });
+
+  test("the same license value in different claim shapes is no divergence", () => {
+    const [merged, divergences] = unionOsComponents([
+      imageDeclaring("img/id", [{ license: { id: "MIT" } }]),
+      imageDeclaring("img/expression", [{ expression: "MIT" }]),
+      imageDeclaring("img/name", [{ license: { name: "MIT" } }]),
+    ]);
+
+    expect(divergences).toEqual([]);
+    expect(merged[0]?.licensesByImage).toEqual({
+      "img/expression": [{ expression: "MIT" }],
+      "img/id": [{ license: { id: "MIT" } }],
+      "img/name": [{ license: { name: "MIT" } }],
+    });
+  });
+
+  test("different license values are one divergence whatever their shapes", () => {
+    const [, divergences] = unionOsComponents([
+      imageDeclaring("img/a", [{ license: { id: "MIT" } }]),
+      imageDeclaring("img/b", [{ expression: "Apache-2.0" }]),
+    ]);
+
+    expect(divergences).toHaveLength(1);
+  });
+
   test("merged rows stay purl-sorted via compareCodeUnits", () => {
     const [merged] = unionOsComponents([
       { image: "img/b", components: sharedInB },
