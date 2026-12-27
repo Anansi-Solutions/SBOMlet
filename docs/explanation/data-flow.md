@@ -293,7 +293,9 @@ Source: `enrich/assess.ts` (`assessPackages`, `scanFullSet`, `replayMemo`),
 `annotateFindings` runs unconditionally, even with no policy loaded, and attaches
 one [`LicenseFinding`](../glossary.md#license-finding) to every package,
 including the packages with no claims at all. For each package it runs every raw
-claim string through `normalizeRaw`, which tries, in order:
+claim string through `normalizeRaw`. A string over 500 characters is license text
+rather than a name: it is unknown unless it is an SPDX expression, which may have
+up to 5,000. Otherwise `normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
 2. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare

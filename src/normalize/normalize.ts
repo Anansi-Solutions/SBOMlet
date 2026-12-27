@@ -44,32 +44,20 @@ import {
   type ExpressionNode,
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
+import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { foldLicenseName, publishedNameOf, type PublishedName } from "./licenseNames";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
+import { withoutTrailingZeros } from "./version";
 
 /**
- * A comparison mark: `GPL (>= 2.0)` and `GPL (!= 3.0)` state a range of versions, not a license,
- * and `MIT -> see LICENSE` points elsewhere. The brackets around `<https://…>` compare nothing.
+ * The most characters a license name may have. The longest published one has 89; anything past this
+ * bound is license text or junk. License texts are read elsewhere: attached files as evidence, a
+ * package's own files by the deep scan.
  */
-const COMPARISON = /[=≤≥≠]|<(?!https?:\/\/[^\s<>]+>)|(?<!<https?:\/\/[^\s<>]+)>/i;
+const MAX_LABEL_LENGTH = 500;
 
-/**
- * Raw values that must never reach correct(): npm's "UNLICENSED" (any spelling) means proprietary
- * (correct() maps it to public-domain "Unlicense"), "SEE LICENSE IN <file>" is a pointer, not a
- * license, and a proprietary, commercial, or Commons Clause marker restricts whatever license it
- * rides on, which correct() would drop. `*`, `?` and `~` hedge a label (`MIT*` is a guess from the
- * license text), which correct() would accept as the plain id. It would also read `GPL (< 3.0)` as
- * GPL-3.0-or-later.
- */
-const NEVER_CORRECT = [
-  /\bunlicen[cs]ed\b/i,
-  /^see licen[cs]e in /i,
-  /\bproprietary\b/i,
-  /\b(?:non)?commercial\b/i,
-  /\bcommons[\s-]*clause\b/i,
-  /[*?~]/,
-  COMPARISON,
-];
+/** The most characters an SPDX expression may have: room for some 200 licenses. */
+const MAX_EXPRESSION_LENGTH = 5_000;
 
 /** Spelled-out GNU family words, keyed to the short family name they stand for. */
 const SPELLED_GNU_FAMILY: ReadonlyMap<string, string> = new Map([
@@ -86,15 +74,6 @@ const OR_LATER_GRANT = /\w\+|\bor[\s-]+(?:any[\s-]+)?later\b/i;
 
 /** The connector that sets a label's exception apart from its license: `with`, `w/`. */
 const EXCEPTION_CONNECTOR = /\bwith\b|\bw\//i;
-
-/**
- * A hedge saying the text only resembles the license it names, in its suffix or parenthetical form:
- * `X-like`, `X-style`, `X-Modified`, `X (modified)`, or the words `custom` and `variant`. A hedge
- * outranks a clause count or version (`BSD-3-Clause-Modified` is the BSD family). A leading
- * `Modified` is no hedge: "Modified BSD" is a registered name of BSD-3-Clause.
- */
-const RESEMBLANCE_HEDGE =
-  /[\s-](?:like|style)\b|-modified\b|\(\s*modified\s*\)|\bcustom\b|\bvariant\b/i;
 
 /** Imprecise families a hedged label may resolve to, keyed by short family name. */
 const HEDGEABLE_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
@@ -242,7 +221,7 @@ export function statedTerms(text: string): ReadonlySet<string> {
   const unglued = text.replace(FAMILY_NAME, "$1 ");
   const versions = Array.from(
     unglued.matchAll(STATED_VERSION),
-    ([, version = ""]) => `v${version.replace(/(?:\.0)+$/, "")}`,
+    ([, version = ""]) => `v${withoutTrailingZeros(version)}`,
   );
   const orLater = OR_LATER_GRANT.test(text) ? ["or-later"] : [];
 
@@ -343,16 +322,16 @@ export interface NormalizeResult {
 const UNKNOWN_RESULT: NormalizeResult = { expression: null, source: "generator" };
 
 /**
- * The outcome for a label that is no SPDX name: unknown when {@link NEVER_CORRECT} lists it, the
- * imprecise family when hedged, the stated exception when it attaches one, else the license of the
- * ScanCode name it spells, else a spdx-correct guess that keeps every term the label states.
+ * The outcome for a label that is no SPDX name: unknown when {@link namesNoLicense}, the imprecise
+ * family when hedged, the stated exception when it attaches one, else the license of the ScanCode
+ * name it spells, else a spdx-correct guess that keeps every term the label states.
  */
 function guardedResult(label: string, published: PublishedName | undefined): NormalizeResult {
-  if (NEVER_CORRECT.some((re) => re.test(label))) {
+  if (namesNoLicense(label)) {
     return UNKNOWN_RESULT;
   }
 
-  if (RESEMBLANCE_HEDGE.test(label)) {
+  if (hedgesResemblance(label)) {
     return hedgedResult(label);
   }
 
@@ -398,7 +377,7 @@ function guardedResult(label: string, published: PublishedName | undefined): Nor
 export function normalizeRaw(raw: RawLicense): NormalizeResult {
   const trimmed = raw.trim();
 
-  if (trimmed === "") {
+  if (trimmed === "" || trimmed.length > MAX_EXPRESSION_LENGTH) {
     return UNKNOWN_RESULT;
   }
 
@@ -407,6 +386,10 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
     return { expression: canonicalizeExpression(asRawLicense(trimmed)), source: "generator" }; // exact
   } catch {
     /* fall through */
+  }
+
+  if (trimmed.length > MAX_LABEL_LENGTH) {
+    return UNKNOWN_RESULT;
   }
 
   // Intercept an ambiguous family label BEFORE correct() can fabricate a clause count.

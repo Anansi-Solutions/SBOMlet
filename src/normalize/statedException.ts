@@ -3,6 +3,7 @@
  * registered SPDX exception id it names, from the words of the registered ids themselves.
  */
 import { CANONICAL_EXCEPTION_ID } from "./spdxCasing";
+import { withoutTrailingZeros } from "./version";
 
 /** An exception a label attaches: `with Classpath Exception`, `-with-LLVM-exception`, `w/ CPE`. */
 const STATED_EXCEPTION = /\bexceptions?\b|\bwith\b|\bw\//i;
@@ -28,7 +29,9 @@ const LABEL_TOKEN = /[a-z0-9]+(?:\.\d+)*/g;
 
 /** A version token without its `v` and trailing `.0` (`v2.0` is 2), or undefined for a word. */
 function versionOf(token: string): string | undefined {
-  return VERSION_TOKEN.exec(token)?.[1]?.replace(/(?:\.0)+$/, "");
+  const version = VERSION_TOKEN.exec(token)?.[1];
+
+  return version === undefined ? undefined : withoutTrailingZeros(version);
 }
 
 /**

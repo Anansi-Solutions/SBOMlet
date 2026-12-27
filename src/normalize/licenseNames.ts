@@ -13,6 +13,7 @@ import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { statesException } from "./statedException";
+import { withoutTrailingZeros } from "./version";
 
 /** The SPDX license list: each id with its official name. */
 const SPDX_LICENSE_LIST_FILE = join(
@@ -32,8 +33,8 @@ const SEPARATORS = /(?:[\s\-_,()"'“”‘’:;]|(?<!\d)\.|\.(?!\d))+/g;
  */
 const VERSION_MARKER = /\b(?:version |v ?)(?=\d)/g;
 
-/** The `.0` a version may be written without: `3.0` is `3`, but `1.0.5` stays as it is. */
-const TRAILING_ZEROS = /(?<=\d)(?:\.0)+(?![\d.])/g;
+/** A number or dotted version: `3`, `3.0`, `1.0.5`. */
+const VERSION_NUMBER = /\d+(?:\.\d+)*/g;
 
 /**
  * The key two spellings of one license name share.
@@ -60,7 +61,7 @@ export function foldLicenseName(name: string): string {
     .replace(/^the (?=.)/, "")
     .replace(/(?<=.) license$/, "")
     .replace(VERSION_MARKER, "")
-    .replace(TRAILING_ZEROS, "");
+    .replace(VERSION_NUMBER, withoutTrailingZeros);
 }
 
 /** One published name of a license, with the expression it stands for. */

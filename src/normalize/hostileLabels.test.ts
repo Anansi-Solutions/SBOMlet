@@ -1,0 +1,80 @@
+import { describe, expect, test } from "bun:test";
+
+import { asRawLicense, widen } from "../../test/brandTestSupport";
+import { hedgesResemblance, namesNoLicense } from "./labelGuards";
+import { foldLicenseName } from "./licenseNames";
+import { normalizeRaw, statedTerms } from "./normalize";
+import { registeredExceptionNamedBy, statesException } from "./statedException";
+import type { RawLicense } from "../model/dependencies";
+
+const LENGTH = 200_000;
+const TIME_LIMIT_MS = 2_000;
+
+const filled = (unit: string): string => unit.repeat(Math.ceil(LENGTH / unit.length));
+
+const HOSTILE_LABELS: ReadonlyArray<readonly [shape: string, label: string]> = [
+  ["one letter", filled("a")],
+  ["opening parentheses", filled("(")],
+  ["closing parentheses", filled(")")],
+  ["one-letter words", filled("a ")],
+  ["angle-bracketed letters", filled("<a>")],
+  ["plus signs", filled("+")],
+  ["digits", filled("1")],
+  ["dots", filled(".")],
+  ["a version of zeros that ends in 1", `GPL 1${filled(".0")}.1`],
+  ["spaces between two words", `MIT${filled(" ")}x`],
+  ["semicolons between two words", `MIT${filled("; ")}x`],
+  ["unclosed bracketed addresses", filled("<https://a")],
+  ["commas", filled("MIT,")],
+  ["parenthesized names", filled("MIT (")],
+  ["ids without an operator", filled("MIT ")],
+  ["an exception", `GPL-2.0 with ${filled("classpath ")}`],
+];
+
+/** How long `run` takes, in milliseconds. */
+function elapsed(run: () => unknown): number {
+  const start = performance.now();
+
+  run();
+
+  return performance.now() - start;
+}
+
+describe("a long hostile label takes linear time", () => {
+  test.each(HOSTILE_LABELS)("normalizeRaw on 200,000 characters of %s", (_, label) => {
+    expect(elapsed(() => normalizeRaw(asRawLicense(label)))).toBeLessThan(TIME_LIMIT_MS);
+  });
+
+  const STEPS: ReadonlyArray<(label: string) => unknown> = [
+    namesNoLicense,
+    hedgesResemblance,
+    foldLicenseName,
+    statedTerms,
+    statesException,
+    registeredExceptionNamedBy,
+  ];
+
+  test.each(HOSTILE_LABELS)("each step of it alone, on %s", (_, label) => {
+    for (const step of STEPS) {
+      expect(elapsed(() => step(label))).toBeLessThan(TIME_LIMIT_MS);
+    }
+  });
+});
+
+describe("the length bounds", () => {
+  test("a label of 500 characters is read, a longer one is unknown", () => {
+    const marked = (length: number): RawLicense => asRawLicense("MIT".padEnd(length, "!"));
+
+    expect(widen(normalizeRaw(marked(500)).expression)).toBe("MIT");
+    expect(normalizeRaw(marked(501))).toEqual({ expression: null, source: "generator" });
+  });
+
+  test("an SPDX expression may be longer than a name, up to 5,000 characters", () => {
+    const joined = (count: number): RawLicense =>
+      asRawLicense(Array<string>(count).fill("MIT").join(" AND "));
+
+    expect(joined(625).length).toBe(4_995);
+    expect(widen(normalizeRaw(joined(625)).expression)).toBe("MIT");
+    expect(normalizeRaw(joined(626))).toEqual({ expression: null, source: "generator" });
+  });
+});
