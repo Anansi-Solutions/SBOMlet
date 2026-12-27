@@ -47,8 +47,9 @@ Two rules cover what lists of names miss:
 - **A web address** resolves in two cases. On spdx.org, opensource.org and
   licenses.nuget.org the path holds the SPDX id or expression. A few other pages
   are listed one by one: versioned pages that the Apache Software Foundation,
-  Creative Commons and the Eclipse Foundation keep for their own licenses. Any
-  other address is unknown, because the page behind it can change or cover several
+  Creative Commons and the Eclipse Foundation keep for their own licenses, and a
+  listed Creative Commons page stands for its legal code page too. Any other
+  address is unknown, because the page behind it can change or cover several
   licenses.
 - **A name without a version**, such as "CC0", resolves when 1.0 is the only
   version SPDX registers. This ranks above ORT's names.
@@ -91,7 +92,7 @@ resolved table is committed, so new data shows as a diff of the names it changes
 - **Bad / cost:** some unknown labels now resolve. A `[[clarify]]` entry justified
   by `license-not-found` then becomes stale, which rejects the policy.
 - **Bad / cost:** a clear label that no list spells the same way is unknown until
-  it is added, such as "MIT X11 License".
+  it is added, such as "Mozilla Public License v2 (MPL)".
 - **Bad / cost:** vendored files to refresh, and exclusions to review.
 
 ## See also
