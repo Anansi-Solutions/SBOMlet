@@ -59,7 +59,7 @@ the SAME `isUnknownLicense` predicate (`src/render/unknownLicense.ts`) that
 subtotal. The predicate is a single shared function, not two implementations
 kept in sync by hand, precisely so the two documents can never disagree about
 which packages are unknown: a package with a null-expression finding, a
-finding whose elected branch is composed entirely of `LicenseRef-`/
+finding whose expression is composed entirely of `LicenseRef-`/
 `DocumentRef-` leaves, or — before annotation — a package with zero license
 claims, all count as unknown. An imprecise finding (a bare family like `BSD`
 with no clause count) is present, not unknown, and never appears here.

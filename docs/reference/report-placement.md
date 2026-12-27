@@ -218,7 +218,7 @@ are the two sub-tables of Policy verdicts.
 | `imprecise-permissive-family` | bare `BSD` app package | Warnings + Imprecise licenses |
 | `unknown-license-counted` | [unknown] handling = "warn", no license | counted under Unknown license; Warnings; inventory row (app table) |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | counted under Unknown license; Warnings; inventory row; never Copyleft or Imprecise |
-| `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | Blocking, the reason naming `LicenseRef-Commercial` as not assessed; Production dependencies (app table) |
+| `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | Blocking, the reason naming `LicenseRef-Commercial` as not assessed; Production dependencies (app table); not counted under Unknown license |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | Blocking, then Production dependencies (app table) only |
 | `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | Production dependencies (app table) only |
 | `opaque-over-denied` | `LicenseRef-Commercial OR BUSL-1.1`, no exemption | Warnings; Production dependencies (app table) |

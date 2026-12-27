@@ -133,7 +133,8 @@ package with at least one occurrence inside a scanned container; which
 container each one came from, and whether that container is production or
 development, is what the [Containers](#containers) section and its
 per-container subsections show. Unknown license counts packages whose
-[finding](../glossary.md#license-finding) resolved to no expression. An
+[finding](../glossary.md#license-finding) resolved to no expression, or to one
+made only of `LicenseRef-`/`DocumentRef-` references. An
 [imprecise](../glossary.md#imprecise-family) finding is present, not unknown,
 so it is excluded from this count.
 

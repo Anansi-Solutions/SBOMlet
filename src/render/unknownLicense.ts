@@ -10,9 +10,10 @@ import { allLeavesAreRefs, type ExpressionNode } from "../normalize/expression";
 import type { PackageEntry } from "../model/dependencies";
 
 /**
- * Unknown-license predicate: a finding with a null expression, an elected branch composed entirely
- * of LicenseRef-/DocumentRef- leaves, or - pre-annotation - no finding and zero claims. An
- * imprecise finding is present, not unknown, so it is excluded.
+ * Unknown-license predicate: a finding with a null expression, an expression composed entirely of
+ * LicenseRef-/DocumentRef- leaves, or - pre-annotation - no finding and zero claims. An imprecise
+ * finding is present, not unknown, so it is excluded. Which OR branch was elected plays no part:
+ * one known license anywhere in the expression makes the package known.
  */
 export function isUnknownLicense(pkg: PackageEntry): boolean {
   const finding = pkg.finding;
@@ -26,26 +27,19 @@ export function isUnknownLicense(pkg: PackageEntry): boolean {
       return true;
     }
 
-    return electedIsRefOnly(finding.elected);
+    return isRefOnly(finding.expression);
   }
 
   return pkg.licenseClaims.length === 0;
 }
 
 /**
- * True when a finding's elected branch is composed ENTIRELY of LicenseRef-/DocumentRef- leaves.
- * Defensive: elected was rendered by renderNode(elect(...)) so it parses by construction; the catch
- * mirrors the policy engine's never-throws posture rather than crashing report generation.
+ * True when an expression is composed ENTIRELY of LicenseRef-/DocumentRef- leaves. The catch is
+ * defensive: a finding's expression parses by construction, and report generation must not crash.
  */
-function electedIsRefOnly(elected: string | null): boolean {
-  if (elected === null) {
-    return false;
-  }
-
+function isRefOnly(expression: string): boolean {
   try {
-    // The narrower allLeavesAreRefs, not hasRefLeaf: an AND that keeps a known conjunct alongside a
-    // ref carries real content and must not count as unknown here.
-    return allLeavesAreRefs(parseSpdx(elected) as ExpressionNode);
+    return allLeavesAreRefs(parseSpdx(expression) as ExpressionNode);
   } catch {
     return false;
   }

@@ -1527,6 +1527,12 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       slug,
       "it keeps its Production dependencies row",
     );
+    assertPlacement(
+      doc.includes("- Unknown license: 0") &&
+        !renderNotices(scoped).includes("## Packages with unknown licenses"),
+      slug,
+      "a package with a known alternative is not unknown in either document",
+    );
   },
 
   "opaque-alternative-follows-target": () => {
