@@ -74,7 +74,12 @@ import satisfies from "spdx-satisfies";
 import parseSpdx from "spdx-expression-parse";
 
 import { asSpdxLicenseLeaf, type SpdxLicenseLeaf } from "../../model/dependencies";
-import { isCopyleft, type ExpressionNode } from "../../normalize/expression";
+import {
+  hasRefLeaf,
+  isCopyleft,
+  renderNode,
+  type ExpressionNode,
+} from "../../normalize/expression";
 import { baseLeafId } from "../compat/classify";
 import { BUILTIN_DENY_RULES, BUILTIN_DENY_RULE_ID } from "./builtinDenylist";
 import type { DenyRule } from "../schema/deny";
@@ -186,10 +191,11 @@ function unionAllowlist(rules: ReadonlyArray<IndexedDenyRule>): SpdxLicenseLeaf[
 
 /**
  * How election ranks an OR branch, best first: covered by no deny rule, covered only by a shipped
- * default `[[allow_source_available]]` exempts, copyleft, covered by a deny rule still in force. A
- * leaf takes the worst rank that applies, so an exempted `SSPL-1.0` still ranks as copyleft.
+ * default `[[allow_source_available]]` exempts, copyleft, opaque (a `LicenseRef-`/`DocumentRef-`
+ * reference, whose terms the tool cannot assess), covered by a deny rule still in force. A leaf
+ * takes the worst rank that applies, so an exempted `SSPL-1.0` still ranks as copyleft.
  */
-export const BranchRank = { clean: 0, exempted: 1, copyleft: 2, denied: 3 } as const;
+export const BranchRank = { clean: 0, exempted: 1, copyleft: 2, opaque: 3, denied: 4 } as const;
 export type BranchRank = (typeof BranchRank)[keyof typeof BranchRank];
 
 /** Ranks a parsed expression: an OR by its best branch, an AND by its worst conjunct. */
@@ -220,6 +226,10 @@ export function branchRankers(policy: Policy): BranchRankers {
 
       if (leafDenied(leaf, inForce)) {
         return BranchRank.denied;
+      }
+
+      if (hasRefLeaf(node)) {
+        return BranchRank.opaque;
       }
 
       if (withCopyleft && isCopyleft(node)) {
@@ -258,6 +268,45 @@ export function withBestRankedBranches(node: ExpressionNode, rank: BranchRanker)
     conjunction: node.conjunction,
     right: withBestRankedBranches(node.right, rank),
   };
+}
+
+/** The operands of a run of nested ORs; any other node is its own single operand. */
+function orOperands(node: ExpressionNode): ExpressionNode[] {
+  return "license" in node || node.conjunction === "and"
+    ? [node]
+    : [...orOperands(node.left), ...orOperands(node.right)];
+}
+
+/**
+ * The opaque OR operands election passes over because a sibling is known, rendered in expression
+ * order: `LicenseRef-X` in `GPL-3.0-only OR LicenseRef-X`. Empty when no operand of the OR ranks
+ * better than opaque.
+ */
+export function passedOverOpaqueBranches(node: ExpressionNode, rank: BranchRanker): string[] {
+  if ("license" in node) {
+    return [];
+  }
+
+  if (node.conjunction === "and") {
+    return [
+      ...passedOverOpaqueBranches(node.left, rank),
+      ...passedOverOpaqueBranches(node.right, rank),
+    ];
+  }
+
+  const operands = orOperands(node);
+
+  if (!operands.some((operand) => rank(operand) < BranchRank.opaque)) {
+    return [];
+  }
+
+  const passedOver = operands.flatMap((operand) =>
+    rank(operand) === BranchRank.opaque
+      ? [renderNode(operand)]
+      : passedOverOpaqueBranches(operand, rank),
+  );
+
+  return [...new Set(passedOver)];
 }
 
 /** True when any leaf of the parsed expression satisfies the allowlist. */

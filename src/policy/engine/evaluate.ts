@@ -38,13 +38,14 @@
  *      profile, or on an imprecise/null finding, this lane is a no-op and today's walk is
  *      byte-identical.
  *   4. copyleft-flagged (isCopyleft on the elected branch - an OR with a permissive branch elects
- *      the permissive branch and is not copyleft; a deny-covered branch is never elected while
- *      another remains) and the occurrence target is or is under a suppressed path and the
- *      suppression is justified (the elected expression satisfies the workspace's declared license,
- *      or that license absorbs every copyleft leaf in it per workspaceAbsorbs) → suppressed,
- *      workspace.copyleft_suppressed[i]. A path match without that justification falls through to
- *      the normal default chain. A target-governed occurrence never reaches this tier at all (tier
- *      3 above decides it first), so a suppression entry a target governs is effectively dead there
+ *      the permissive branch and is not copyleft; a deny-covered or opaque branch is never elected
+ *      while a better-ranked one remains) and the occurrence target is or is under a suppressed
+ *      path and the suppression is justified (the elected expression satisfies the workspace's
+ *      declared license, or that license absorbs every copyleft leaf in it per workspaceAbsorbs) →
+ *      suppressed, workspace.copyleft_suppressed[i]. A path match without that justification falls
+ *      through to the normal default chain. A target-governed occurrence never reaches this tier at
+ *      all (tier 3 above decides it first), so a suppression entry a target governs is effectively
+ *      dead there
  *      - see policy/target.ts's suppressionOverlapNotices.
  *   5. Defaults: copyleft → fail (default:copyleft, reason names the elected expression and the
  *      occurrence target; an os-scope AGPL leaf escalates to default:agpl-container unless a
@@ -119,6 +120,7 @@ import {
   branchRankers,
   denyRuleAmong,
   exemptionAwareDenyRules,
+  passedOverOpaqueBranches,
   withBestRankedBranches,
   type BranchRankers,
   type DenyMatch,
@@ -161,6 +163,8 @@ interface Assessment {
   rawNode: ExpressionNode | null;
   /** isCopyleft on the elected node - the elected branch decides. */
   copyleft: boolean;
+  /** The unassessable OR branches a known one was elected over, which the verdict reason names. */
+  opaqueAlternatives: readonly string[];
   /**
    * The imprecise family token when the finding is imprecise, else undefined. An imprecise finding
    * has expression null so it never reaches satisfies(); this field routes it to the
@@ -175,12 +179,14 @@ const UNKNOWN_ASSESSMENT: Assessment = {
   electedNode: null,
   rawNode: null,
   copyleft: false,
+  opaqueAlternatives: [],
 };
 
 /**
  * Parse the finding's expression once and derive election + copyleft flag. Election ranks each OR
- * branch clean, exempted, copyleft, then denied ({@link BranchRank}) and takes the best-ranked one,
- * so `GPL-3.0-only OR BUSL-1.1` is judged on its GPL branch unless the policy exempts BUSL-1.1;
+ * branch clean, exempted, copyleft, opaque, then denied ({@link BranchRank}) and takes the
+ * best-ranked one, so `GPL-3.0-only OR BUSL-1.1` is judged on its GPL branch unless the policy
+ * exempts BUSL-1.1, and `GPL-3.0-only OR LicenseRef-Commercial` always is;
  * {@link elect} breaks ties among equally ranked branches. The expression was produced by the
  * normalizer (or validated policy schema via clarify), so it parses by construction; the defensive
  * catch keeps the never-throws posture by degrading to unknown instead of crashing the run.
@@ -213,6 +219,7 @@ function assessPackage(entry: PackageEntry, rankers: BranchRankers): Assessment 
       electedNode,
       rawNode: withBestRankedBranches(parsed, rankers.targetLane),
       copyleft: isCopyleft(electedNode),
+      opaqueAlternatives: passedOverOpaqueBranches(parsed, rankers.election),
     };
   } catch {
     return UNKNOWN_ASSESSMENT;
@@ -722,6 +729,32 @@ function overrideCitation(
   return undefined;
 }
 
+/**
+ * Adds to a verdict reached on a known branch that the expression also offers a license the tool
+ * cannot assess, and - unless the package passes anyway - how to accept the package under it.
+ * Applied before the scope downgrades, whose suffix must end the reason.
+ */
+function namingOpaqueAlternatives(verdict: Verdict, assessment: Assessment): Verdict {
+  const { opaqueAlternatives } = assessment;
+
+  if (opaqueAlternatives.length === 0) {
+    return verdict;
+  }
+
+  const several = opaqueAlternatives.length > 1;
+  const names = opaqueAlternatives.map((name) => `"${name}"`).join(", ");
+  const remedy =
+    verdict.status === "fail" || verdict.status === "warn"
+      ? ` - accept this package with a [[compatible]] entry if ` +
+        `${several ? "one of those licenses" : "that license"} applies to you`
+      : "";
+
+  return {
+    ...verdict,
+    reason: `${verdict.reason}; the alternative${several ? "s" : ""} ${names} cannot be assessed${remedy}`,
+  };
+}
+
 /** Reason suffix of a would-be fail that `[dev_dependencies] handling = "warn"` downgraded. */
 export const DEV_DOWNGRADE_REASON_SUFFIX =
   " — downgraded to warn: dev-only occurrence (dev_dependencies=warn)";
@@ -1015,9 +1048,9 @@ function denyOrExemptVerdict(
 
 /**
  * Default:unknown verdict for elected content that still carries a LicenseRef-/DocumentRef- leaf
- * after election. The OR tie-break in elect() already prefers a known assessable branch when one
- * exists (an ordinary "MIT OR LicenseRef-x" elects MIT and never reaches this function) - a ref
- * surviving election means either the finding is the ref, or an AND kept it alongside a known
+ * after election. Election ranks a known branch above an opaque one unless a deny rule covers it,
+ * so "GPL-3.0-only OR LicenseRef-x" elects GPL-3.0-only and never reaches this function - a ref
+ * surviving election means no undenied branch is known, or an AND kept the ref alongside a known
  * conjunct. Reuses the "default:unknown" rule id and [unknown] handling verbatim: the reference's
  * content is unknowable to the tool, so a confident default:ok would misrepresent an assessment
  * that never happened. Same dev/os downgrade semantics as unknownVerdict.
@@ -1098,17 +1131,22 @@ function demotedAgplContainerVerdict(
   entry: PackageEntry,
   occurrence: Occurrence,
   target: string,
-  elected: string,
+  assessment: Assessment,
   policy: Policy,
 ): Verdict {
   const failVerdict: Verdict = {
     ...base,
     status: "fail",
     rule: "default:copyleft",
-    reason: `copyleft license "${elected}" in container system package "${target}" carries an AGPL leaf that would normally escalate to the network-copyleft obligation, but ${declaredNetworkFalseBasis()}`,
+    reason: `copyleft license "${assessment.elected}" in container system package "${target}" carries an AGPL leaf that would normally escalate to the network-copyleft obligation, but ${declaredNetworkFalseBasis()}`,
   };
 
-  return applyScopeDowngrades(failVerdict, entry, occurrence, policy);
+  return applyScopeDowngrades(
+    namingOpaqueAlternatives(failVerdict, assessment),
+    entry,
+    occurrence,
+    policy,
+  );
 }
 
 /**
@@ -1140,12 +1178,15 @@ function copyleftVerdict(
     );
 
     if (justification !== undefined) {
-      return {
-        ...base,
-        status: "suppressed",
-        rule: `workspace.copyleft_suppressed[${index}]`,
-        reason: `copyleft "${assessment.elected}" suppressed in "${target}": ${justification} — workspace "${rule.path}" (${rule.description})`,
-      };
+      return namingOpaqueAlternatives(
+        {
+          ...base,
+          status: "suppressed",
+          rule: `workspace.copyleft_suppressed[${index}]`,
+          reason: `copyleft "${assessment.elected}" suppressed in "${target}": ${justification} — workspace "${rule.path}" (${rule.description})`,
+        },
+        assessment,
+      );
     }
   }
 
@@ -1158,26 +1199,25 @@ function copyleftVerdict(
     const profile = policy.target?.profile;
 
     if (profile !== undefined && !profile.network) {
-      return demotedAgplContainerVerdict(
-        base,
-        entry,
-        occurrence,
-        target,
-        assessment.elected,
-        policy,
-      );
+      return demotedAgplContainerVerdict(base, entry, occurrence, target, assessment, policy);
     }
 
-    return agplContainerVerdict(base, target, assessment.elected);
+    return namingOpaqueAlternatives(
+      agplContainerVerdict(base, target, assessment.elected),
+      assessment,
+    );
   }
 
   return applyScopeDowngrades(
-    {
-      ...base,
-      status: "fail",
-      rule: "default:copyleft",
-      reason: `copyleft license "${assessment.elected}" (from "${assessment.expression}") is not allowed in "${target}" and no compatible rule or workspace suppression applies`,
-    },
+    namingOpaqueAlternatives(
+      {
+        ...base,
+        status: "fail",
+        rule: "default:copyleft",
+        reason: `copyleft license "${assessment.elected}" (from "${assessment.expression}") is not allowed in "${target}" and no compatible rule or workspace suppression applies`,
+      },
+      assessment,
+    ),
     entry,
     occurrence,
     policy,
@@ -1231,6 +1271,8 @@ function targetVerdict(
     profileLabel: formatProfileLabel(profile),
     source: result.sources.join("; "),
   };
+  const decided = (status: Verdict["status"], rule: string, reason: string): Verdict =>
+    namingOpaqueAlternatives({ ...base, status, rule, reason }, assessment);
 
   switch (result.class) {
     case "compatible": {
@@ -1242,44 +1284,22 @@ function targetVerdict(
         policy,
       );
 
-      return (
-        citation ?? { ...base, status: "ok", rule: TARGET_RULE_OK, reason: targetOkReason(ctx) }
-      );
+      return citation ?? decided("ok", TARGET_RULE_OK, targetOkReason(ctx));
     }
 
     case "held-internal":
-      return {
-        ...base,
-        status: "ok",
-        rule: TARGET_RULE_INTERNAL_USE,
-        reason: targetInternalUseReason(ctx),
-      };
+      return decided("ok", TARGET_RULE_INTERNAL_USE, targetInternalUseReason(ctx));
     case "boundary":
-      return {
-        ...base,
-        status: "warn",
-        rule: TARGET_RULE_BOUNDARY,
-        reason: targetBoundaryReason(ctx),
-      };
+      return decided("warn", TARGET_RULE_BOUNDARY, targetBoundaryReason(ctx));
     case "incompatible":
       return applyDevScope(
-        {
-          ...base,
-          status: "fail",
-          rule: TARGET_RULE_INCOMPATIBLE,
-          reason: targetIncompatibleReason(ctx),
-        },
+        decided("fail", TARGET_RULE_INCOMPATIBLE, targetIncompatibleReason(ctx)),
         occurrence,
         policy,
       );
     case "residual": {
       const knob = policy.target?.unknownPair ?? "warn";
-      const verdict: Verdict = {
-        ...base,
-        status: knob,
-        rule: TARGET_RULE_UNKNOWN_PAIR,
-        reason: targetUnknownPairReason(ctx),
-      };
+      const verdict = decided(knob, TARGET_RULE_UNKNOWN_PAIR, targetUnknownPairReason(ctx));
 
       return knob === "fail" ? applyDevScope(verdict, occurrence, policy) : verdict;
     }
@@ -1478,19 +1498,22 @@ function verdictFor(
   // A LicenseRef-/DocumentRef- leaf that survived election is unassessed content, not a clean
   // permissive finding - route it through the same [unknown] handling as a genuine unknown rather
   // than a confident
-  // default:ok. elect()'s OR tie-break already moved a known branch out from
-  // under a sibling ref when one was electable, so anything reaching here either is the ref or is
-  // an AND that keeps one alongside a known conjunct.
+  // default:ok. Election already moved a known branch out from under a sibling ref when one was
+  // electable, so anything reaching here either is the ref or is an AND that keeps one alongside a
+  // known conjunct.
   if (assessment.electedNode !== null && hasRefLeaf(assessment.electedNode)) {
     return refUnknownVerdict(base, entry, occurrence, assessment, policy);
   }
 
-  return {
-    ...base,
-    status: "ok",
-    rule: "default:ok",
-    reason: `"${assessment.expression}" (elected "${assessment.elected}") carries no copyleft obligation in "${target}"`,
-  };
+  return namingOpaqueAlternatives(
+    {
+      ...base,
+      status: "ok",
+      rule: "default:ok",
+      reason: `"${assessment.expression}" (elected "${assessment.elected}") carries no copyleft obligation in "${target}"`,
+    },
+    assessment,
+  );
 }
 
 /**

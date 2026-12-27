@@ -186,7 +186,7 @@ helpers).
 
 ## Path index (verified end to end)
 
-The same 51 paths as
+The same 55 paths as
 [dependency-classification.md](./dependency-classification.md#path-index-verified-end-to-end),
 one row each, stating where the package lands in the markdown report instead
 of its Stage-1/Stage-2 outcome — the two tables share one slug set, verified
@@ -218,6 +218,10 @@ are the two sub-tables of Policy verdicts.
 | `imprecise-permissive-family` | bare `BSD` app package | Warnings + Imprecise licenses |
 | `unknown-license-counted` | [unknown] handling = "warn", no license | counted under Unknown license; Warnings; inventory row (app table) |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | counted under Unknown license; Warnings; inventory row; never Copyleft or Imprecise |
+| `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | Blocking, the reason naming `LicenseRef-Commercial` as not assessed; Production dependencies (app table) |
+| `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | Blocking, then Production dependencies (app table) only |
+| `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | Production dependencies (app table) only |
+| `opaque-over-denied` | `LicenseRef-Commercial OR BUSL-1.1`, no exemption | Warnings; Production dependencies (app table) |
 | `suppressed-workspace-copyleft` | absorption-justified `[[workspace.copyleft_suppressed]]` | suppressed-workspaces list in Copyleft and special notices; no flagged row |
 | `denied-license-terminal` | a `[[deny]]` match with a `[[compatible]]` rule that would otherwise accept it | Blocking (deny is terminal) |
 | `system-package-in-dev-container-counts-dev` | apk permissive package whose only container is dev-marked | counted Development-only (via the container's classification); System packages table under the Development-only subsection |

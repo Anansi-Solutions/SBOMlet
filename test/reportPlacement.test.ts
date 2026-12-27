@@ -79,6 +79,10 @@ const PLACEMENT_PATHS = [
   "imprecise-permissive-family",
   "unknown-license-counted",
   "licenseref-only-unknown",
+  "opaque-alternative-copyleft-fails",
+  "opaque-alternative-follows-target",
+  "opaque-alternative-accepted",
+  "opaque-over-denied",
   "suppressed-workspace-copyleft",
   "denied-license-terminal",
   "system-package-in-dev-container-counts-dev",
@@ -551,6 +555,20 @@ function targetProfileLines(
     "",
   ];
 }
+
+const DUAL_LICENSED_PURL = asPurl("pkg:npm/dual-licensed-lib@1.0.0");
+
+/** One production dependency offered under the GPL or a commercial license. */
+const DUAL_LICENSED_INPUT: ScenarioInput = {
+  targetIdentity: WORKSPACE,
+  components: [
+    {
+      name: "dual-licensed-lib",
+      purl: DUAL_LICENSED_PURL,
+      license: "GPL-3.0-only OR LicenseRef-Commercial",
+    },
+  ],
+};
 
 const SCENARIOS: Record<PlacementPath, () => void> = {
   "workspace-prod-permissive": () => {
@@ -1480,6 +1498,147 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
         !doc.includes("## Imprecise licenses (review / disambiguate)"),
       slug,
       "an unassessed LicenseRef is a warn under the unknown lane: a Warnings row, never a Copyleft or Imprecise row (the empty Imprecise section is omitted entirely)",
+    );
+  },
+
+  "opaque-alternative-copyleft-fails": () => {
+    const slug = "opaque-alternative-copyleft-fails";
+    const { doc, verdicts, scoped } = buildScenario([DUAL_LICENSED_INPUT], UNKNOWN_WARN);
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      DUAL_LICENSED_PURL,
+      WORKSPACE,
+      slug,
+      "app",
+      "fail",
+      "default:copyleft",
+    );
+    assertPlacement(
+      verdictRows(doc, "Blocking", "dual-licensed-lib").some((cells) =>
+        cells[7]?.includes('the alternative "LicenseRef-Commercial" cannot be assessed'),
+      ),
+      slug,
+      "the package is judged on its GPL branch and rows in the Blocking table, the reason naming the alternative that was not assessed",
+    );
+    assertPlacement(
+      appTableOnly(doc, "## Production dependencies").includes("dual-licensed-lib"),
+      slug,
+      "it keeps its Production dependencies row",
+    );
+  },
+
+  "opaque-alternative-follows-target": () => {
+    const slug = "opaque-alternative-follows-target";
+    const mit = buildScenario(
+      [DUAL_LICENSED_INPUT],
+      targetProfileLines("MIT", false, "external").join("\n"),
+    );
+    const gpl = buildScenario(
+      [DUAL_LICENSED_INPUT],
+      targetProfileLines("GPL-3.0-only", false, "external").join("\n"),
+    );
+
+    assertClassificationOutcome(
+      mit.scoped,
+      mit.verdicts,
+      DUAL_LICENSED_PURL,
+      WORKSPACE,
+      slug,
+      "app",
+      "fail",
+      "target:incompatible",
+    );
+    assertClassificationOutcome(
+      gpl.scoped,
+      gpl.verdicts,
+      DUAL_LICENSED_PURL,
+      WORKSPACE,
+      slug,
+      "app",
+      "ok",
+      "target:ok",
+    );
+    assertPlacement(
+      hasVerdictRow(mit.doc, "Blocking", "dual-licensed-lib"),
+      slug,
+      "a target the GPL branch is incompatible with rows the package in the Blocking table",
+    );
+    assertPlacement(
+      !section(gpl.doc, "## Policy verdicts").includes("dual-licensed-lib") &&
+        appTableOnly(gpl.doc, "## Production dependencies").includes("dual-licensed-lib"),
+      slug,
+      "a target that absorbs the GPL branch leaves only its inventory row",
+    );
+  },
+
+  "opaque-alternative-accepted": () => {
+    const slug = "opaque-alternative-accepted";
+    const { doc, verdicts, scoped } = buildScenario(
+      [DUAL_LICENSED_INPUT],
+      [
+        UNKNOWN_WARN,
+        "[[compatible]]",
+        'match = "package"',
+        'name = "dual-licensed-lib"',
+        'version = "1.0.0"',
+        'as-dependency-of = ["self"]',
+        'rationale = "license-reviewed"',
+        'where = ["/"]',
+        'comment = "used under the purchased commercial license"',
+        "",
+      ].join("\n"),
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      DUAL_LICENSED_PURL,
+      WORKSPACE,
+      slug,
+      "app",
+      "ok",
+      "compatible[0]",
+    );
+    assertPlacement(
+      !section(doc, "## Policy verdicts").includes("dual-licensed-lib") &&
+        appTableOnly(doc, "## Production dependencies").includes("dual-licensed-lib"),
+      slug,
+      "an accepted package keeps only its inventory row",
+    );
+  },
+
+  "opaque-over-denied": () => {
+    const slug = "opaque-over-denied";
+    const purl = asPurl("pkg:npm/ref-or-denied-lib@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            { name: "ref-or-denied-lib", purl, license: "LicenseRef-Commercial OR BUSL-1.1" },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "warn",
+      "default:unknown",
+    );
+    assertPlacement(
+      hasVerdictRow(doc, "Warnings", "ref-or-denied-lib") &&
+        appTableOnly(doc, "## Production dependencies").includes("ref-or-denied-lib"),
+      slug,
+      "the reference is elected over the denied branch, so its unknown warn rows in the Warnings table",
     );
   },
 

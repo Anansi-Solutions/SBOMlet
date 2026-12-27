@@ -59,6 +59,7 @@ import { AGPL_IDS, COPYLEFT_IDS } from "./copyleft";
 import { denyRuleFor } from "./deny";
 import {
   acceptedContainerNotices,
+  DEV_DOWNGRADE_REASON_SUFFIX,
   evaluate,
   unnecessaryClarifyEntries,
   unusedRuleIds,
@@ -2666,16 +2667,23 @@ describe("evaluate — election never picks a branch the deny set covers", () =>
     ["BUSL-1.1 OR Elastic-2.0 OR GPL-3.0-only", "warn", "allow_source_available[0]"],
     ["BUSL-1.1 OR GPL-3.0-only", "fail", "default:copyleft"],
     ["BUSL-1.1", "fail", "default:source-available"],
-  ])("ranks clean over exempted over copyleft over denied: %s", (expression, status, rule) => {
-    const exemptElastic =
-      '[[allow_source_available]]\nlicense = "Elastic-2.0"\nreason = "reviewed"\n';
-    const [verdict] = runEngine(
-      [pkgSpec("dual", expression, ["apps/web"])],
-      exemptElastic,
-    ).verdicts;
+    ["LicenseRef-x OR MIT", "ok", "default:ok"],
+    ["LicenseRef-x OR Elastic-2.0", "warn", "allow_source_available[0]"],
+    ["LicenseRef-x OR GPL-3.0-only", "fail", "default:copyleft"],
+    ["LicenseRef-x OR BUSL-1.1", "warn", "default:unknown"],
+  ])(
+    "ranks clean over exempted over copyleft over opaque over denied: %s",
+    (expression, status, rule) => {
+      const exemptElastic =
+        '[[allow_source_available]]\nlicense = "Elastic-2.0"\nreason = "reviewed"\n';
+      const [verdict] = runEngine(
+        [pkgSpec("dual", expression, ["apps/web"])],
+        exemptElastic,
+      ).verdicts;
 
-    expect([verdict?.status, verdict?.rule]).toEqual([status, rule]);
-  });
+      expect([verdict?.status, verdict?.rule]).toEqual([status, rule]);
+    },
+  );
 
   test("the target lane does not elect a denied branch either", () => {
     const [verdict] = runEngine(
@@ -2686,6 +2694,118 @@ describe("evaluate — election never picks a branch the deny set covers", () =>
     expect(verdict?.status).toBe("fail");
     expect(verdict?.rule).toBe("target:incompatible");
   });
+});
+
+describe("evaluate — a known license is judged before an opaque reference", () => {
+  const GPL_OR_COMMERCIAL = "GPL-3.0-only OR LicenseRef-Commercial";
+  const UNASSESSED = '; the alternative "LicenseRef-Commercial" cannot be assessed';
+  const REMEDY =
+    " - accept this package with a [[compatible]] entry if that license applies to you";
+  const target = (license: string): string =>
+    `[target]\nlicense = "${license}"\nnetwork = false\ndistribution = "external"\n`;
+
+  function verdictOn(
+    expression: string,
+    policyText: string,
+    occurrence: { target: string; dev: boolean } = { target: "apps/web", dev: false },
+  ): Verdict {
+    return runEngine([pkgSpec("dual", expression, [occurrence])], policyText).verdicts[0]!;
+  }
+
+  test.each([
+    ["no target", "", "fail", "default:copyleft", REMEDY],
+    ["an MIT target", target("MIT"), "fail", "target:incompatible", REMEDY],
+    ["a GPL-3.0-only target", target("GPL-3.0-only"), "ok", "target:ok", ""],
+    ["a proprietary target", target("proprietary"), "fail", "target:incompatible", REMEDY],
+  ])(
+    "GPL-or-commercial under %s is judged on its GPL branch",
+    (_, policyText, status, rule, remedy) => {
+      for (const expression of [GPL_OR_COMMERCIAL, "LicenseRef-Commercial OR GPL-3.0-only"]) {
+        const verdict = verdictOn(expression, policyText);
+
+        expect([verdict.status, verdict.rule]).toEqual([status, rule]);
+        expect(verdict.reason).toContain('"GPL-3.0-only"');
+        expect(verdict.reason.endsWith(`${UNASSESSED}${remedy}`)).toBe(true);
+      }
+    },
+  );
+
+  test("a dev-only occurrence downgrades, and the downgrade note stays last", () => {
+    const verdict = verdictOn(GPL_OR_COMMERCIAL, '[dev_dependencies]\nhandling = "warn"\n', {
+      target: "apps/web",
+      dev: true,
+    });
+
+    expect([verdict.status, verdict.rule]).toEqual(["warn", "default:copyleft"]);
+    expect(verdict.reason.endsWith(`${UNASSESSED}${REMEDY}${DEV_DOWNGRADE_REASON_SUFFIX}`)).toBe(
+      true,
+    );
+  });
+
+  test("MIT OR a reference still elects MIT and passes, naming what was not assessed", () => {
+    const verdict = verdictOn("MIT OR LicenseRef-Commercial", "");
+
+    expect([verdict.status, verdict.rule]).toEqual(["ok", "default:ok"]);
+    expect(verdict.reason).toContain('elected "MIT"');
+    expect(verdict.reason.endsWith(UNASSESSED)).toBe(true);
+  });
+
+  test("a reference inside one conjunct is an alternative to that conjunct only", () => {
+    const verdict = verdictOn("MIT AND (GPL-3.0-only OR LicenseRef-Commercial)", "");
+
+    expect([verdict.status, verdict.rule]).toEqual(["fail", "default:copyleft"]);
+    expect(verdict.reason).toContain(`${UNASSESSED}${REMEDY}`);
+  });
+
+  test("every opaque alternative is named", () => {
+    const verdict = verdictOn("LicenseRef-B OR GPL-3.0-only OR (MIT AND LicenseRef-A)", "");
+
+    expect(verdict.rule).toBe("default:copyleft");
+    expect(verdict.reason).toContain(
+      'the alternatives "LicenseRef-A AND MIT", "LicenseRef-B" cannot be assessed - accept this package with a [[compatible]] entry if one of those licenses applies to you',
+    );
+  });
+
+  test.each(["", target("MIT")])(
+    "an expression whose every branch is opaque stays unknown (policy %j)",
+    (policyText) => {
+      const verdict = verdictOn("LicenseRef-A OR LicenseRef-B", policyText);
+
+      expect([verdict.status, verdict.rule]).toEqual(["warn", "default:unknown"]);
+      expect(verdict.reason).not.toContain("the alternative");
+    },
+  );
+
+  test.each(["", target("MIT")])(
+    "a reference is elected over a denied branch and stays unknown (policy %j)",
+    (policyText) => {
+      const verdict = verdictOn("LicenseRef-X OR BUSL-1.1", policyText);
+
+      expect([verdict.status, verdict.rule]).toEqual(["warn", "default:unknown"]);
+      expect(verdict.reason).toContain('elected "LicenseRef-X"');
+    },
+  );
+
+  test.each(["", target("MIT")])(
+    "a [[compatible]] package entry accepts the package under the other license (policy %j)",
+    (policyText) => {
+      const accept = [
+        "[[compatible]]",
+        'match = "package"',
+        'name = "dual"',
+        'version = "1.0.0"',
+        'as-dependency-of = ["self"]',
+        'rationale = "license-reviewed"',
+        'where = ["/"]',
+        'comment = "used under the purchased commercial license"',
+        "",
+      ].join("\n");
+      const verdict = verdictOn(GPL_OR_COMMERCIAL, `${policyText}${accept}`);
+
+      expect([verdict.status, verdict.rule]).toEqual(["ok", "compatible[0]"]);
+      expect(verdict.reason).toContain("used under the purchased commercial license");
+    },
+  );
 });
 
 describe("evaluate — deny sees EVERY observed claim (#1/#5/#11: lossy combine must not hide a denied member)", () => {

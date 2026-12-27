@@ -145,7 +145,8 @@ A denied branch is never the one the rest of the policy judges. Election ranks
 each `OR` branch and picks among the best-ranked only: first a branch no deny
 rule covers, then one covered only by a default you exempted in
 [`[[allow_source_available]]`](#allow_source_available), then a copyleft branch,
-then one a deny rule still in force covers. So `GPL-3.0-only OR BUSL-1.1` is
+then an [opaque reference](#an-or-with-a-licence-the-tool-cannot-assess), then
+one a deny rule still in force covers. So `GPL-3.0-only OR BUSL-1.1` is
 judged on `GPL-3.0-only` and fails as copyleft, rather than passing on a branch
 the tool itself forbids; with `BUSL-1.1` exempted the same package elects
 `BUSL-1.1` and warns, citing the exemption.
@@ -175,6 +176,20 @@ Deny also sees through an override: if a `[[clarify]]` rewrote a denied
 licence into something benign, deny still fires on the original, pre-override
 observed value, so a source-available licence can never be laundered clean by
 a clarify entry.
+
+### An OR with a licence the tool cannot assess
+
+A `LicenseRef-` or `DocumentRef-` reference names terms the tool cannot read, so
+it is judged only when no known branch is left.
+`GPL-3.0-only OR LicenseRef-Commercial` ("GPL, or buy a commercial licence") is
+judged on `GPL-3.0-only`, and the outcome follows your [target profile](#target): with no
+profile it fails as `default:copyleft`, with the usual `[dev_dependencies]` and
+`[os_dependencies]` handling; under a `GPL-3.0-only` target it is `ok`; under an
+`MIT` or proprietary target distributed externally it fails as
+`target:incompatible`. The reason names the alternative that was not assessed. If
+you hold that licence, say so with a package-level
+[`[[compatible]]`](#compatible) entry. An expression with no known branch, or
+whose known branches are all denied, is handled by [`[unknown]`](#unknown).
 
 ## `[[allow_source_available]]`
 

@@ -126,7 +126,11 @@ highest to lowest:
    copyleft. The tree below. Election never picks an `OR` branch the deny
    set covers while another branch remains, so `GPL-3.0-only OR BUSL-1.1`
    lands here on its GPL branch; the target-compatibility lane above elects
-   from the same remaining branches. A branch only an
+   from the same remaining branches. Nor does it pick an opaque branch — a
+   `LicenseRef-`/`DocumentRef-` reference — while a known, undenied one
+   remains, in either lane: `GPL-3.0-only OR LicenseRef-Commercial` is judged
+   on its GPL branch, and the reason names the alternative that was not
+   assessed. A branch only an
    `[[allow_source_available]]` exemption lets through is preferred over
    copyleft: the package then takes the exemption's warn at tier 1.
 8. **The imprecise-family lane** — entered when the finding names only a
@@ -234,8 +238,10 @@ downgrades as the copyleft default does. Also entered when the elected
 expression still carries a `LicenseRef-`/`DocumentRef-` leaf after election (a
 bare ref, or an `AND` that keeps one alongside a known license) — an opaque
 reference's content is unknowable to the tool, so it is never silently
-`default:ok`; an `OR` with an electable known branch already resolves to that
-branch before this lane and never reaches it. A ref-carrying elected branch
+`default:ok`; an `OR` with a known branch no deny rule covers, copyleft or not,
+already resolves to that branch before this lane and never reaches it. An `OR`
+of an opaque reference and a denied licence elects the reference and lands
+here. A ref-carrying elected branch
 under a target-aware election falls through here too, from the
 target-compatibility lane above.
 
@@ -267,7 +273,7 @@ surfacing it on the finding).
 
 ## Path index (verified end to end)
 
-The same 51 paths as
+The same 55 paths as
 [report-placement.md](./report-placement.md#path-index-verified-end-to-end),
 one row each, stating the Stage-1/Stage-2 outcome (scope, verdict status,
 rule) instead of the markdown destination — the two tables share one slug
@@ -300,6 +306,10 @@ tables are about slug coverage, not about every classification being unique.
 | `imprecise-permissive-family` | bare `BSD` app package | `app · warn · default:imprecise` |
 | `unknown-license-counted` | [unknown] handling = "warn", no license | `app · warn · default:unknown` |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | `app · warn · default:unknown` |
+| `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | `app · fail · default:copyleft` |
+| `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | `app · fail · target:incompatible` then `app · ok · target:ok` |
+| `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | `app · ok · compatible[0]` |
+| `opaque-over-denied` | `LicenseRef-Commercial OR BUSL-1.1`, no exemption | `app · warn · default:unknown` |
 | `suppressed-workspace-copyleft` | absorption-justified `[[workspace.copyleft_suppressed]]` | `app · suppressed · workspace.copyleft_suppressed[0]` |
 | `denied-license-terminal` | a `[[deny]]` match with a `[[compatible]]` rule that would otherwise accept it | `app · fail · denied[0]` |
 | `system-package-in-dev-container-counts-dev` | apk permissive package whose only container is dev-marked | `os · ok · default:ok` |

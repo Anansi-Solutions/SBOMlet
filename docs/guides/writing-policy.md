@@ -200,6 +200,26 @@ share these fields with a `packages` list. Every field, the rationale list, and
 the `AND`-rejection rule:
 [policy.md#compatible](../reference/policy.md#compatible).
 
+### Use a dual-licensed package under its commercial licence
+
+A package offered as `GPL-3.0-only OR LicenseRef-Commercial` is judged on its GPL
+branch, because the tool cannot read the commercial terms. If you bought the
+commercial licence, accept the package and record that:
+
+```toml
+[[compatible]]
+match = "package"
+name = "report-engine"
+version = "4.2.0"
+as-dependency-of = ["self"]
+rationale = "license-reviewed"
+where = ["apps/studio"]
+comment = "Used under the purchased commercial licence, not the GPL."
+```
+
+How the branches of an `OR` are ranked:
+[policy.md](../reference/policy.md#an-or-with-a-licence-the-tool-cannot-assess).
+
 ### Naming the parents honestly
 
 At package level `as-dependency-of` is required too: the packages whose use of

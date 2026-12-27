@@ -114,11 +114,15 @@ branch is denied (an electable branch defeats it), while an AND is denied
 when any conjunct is denied (a conjunct can't be elected away). The policy
 engine ranks the branches before `elect()` picks: first a branch no deny rule
 covers, then one only an `[[allow_source_available]]` exemption lets through,
-then copyleft, then one a deny rule still in force covers; `elect()` only
-breaks ties within the best rank. So `GPL-3.0-only OR BUSL-1.1` elects the GPL
-branch and is judged as copyleft, `MIT OR BUSL-1.1` elects `MIT`, and with
-`BUSL-1.1` exempted `GPL-3.0-only OR BUSL-1.1` elects `BUSL-1.1` and takes the
-exemption's warning. When a [target profile](#target-profile) governs the
+then copyleft, then an opaque one — a `LicenseRef-`/`DocumentRef-` reference,
+whose terms the tool cannot assess — then one a deny rule still in force
+covers; `elect()` only breaks ties within the best rank. So
+`GPL-3.0-only OR BUSL-1.1` elects the GPL branch and is judged as copyleft,
+`MIT OR BUSL-1.1` elects `MIT`, and with `BUSL-1.1` exempted
+`GPL-3.0-only OR BUSL-1.1` elects `BUSL-1.1` and takes the exemption's warning.
+`GPL-3.0-only OR LicenseRef-Commercial` elects the GPL branch too, and the
+[verdict](#verdict)'s reason names the alternative it could not assess: relying
+on that one is for you to state, with a package-level `[[compatible]]` entry. When a [target profile](#target-profile) governs the
 occurrence, election becomes target-aware: the preference for a non-copyleft
 branch can pick a DIFFERENT branch than the untargeted walk would, because
 "non-copyleft" isn't always the branch that best serves the declared target —
