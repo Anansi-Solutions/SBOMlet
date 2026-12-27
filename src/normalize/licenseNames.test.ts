@@ -177,6 +177,31 @@ describe("the license name table", () => {
     ).toEqual([]);
   });
 
+  test("no excluded name resolves through another name of the same source", () => {
+    expect(
+      EXCLUDED_NAMES.filter(({ source, name }) => publishedNameOf(name)?.source === source),
+    ).toEqual([]);
+  });
+
+  test("the Creative Commons terms a name states are those of its license", () => {
+    const TERMS: ReadonlyArray<readonly [term: string, words: RegExp]> = [
+      ["BY", /\battribution\b|\bby\b/i],
+      ["NC", /\bnon-?\s?commercial\b|\bnc\b/i],
+      ["ND", /\bno-?\s?deriv(?:ative)?s?\b|\bnd\b/i],
+      ["SA", /\bshare-?\s?alike\b|\bsa\b/i],
+    ];
+    const termsOf = (text: string): string[] =>
+      TERMS.filter(([, words]) => words.test(text)).map(([term]) => term);
+    const isCreativeCommons = ({ name, expression }: PublishedName): boolean =>
+      /^CC-(?:BY|NC|ND|SA)\b/.test(expression) || /\bcreative ?commons\b|^cc\b/i.test(name);
+    const listed = LISTED.filter(isCreativeCommons);
+
+    expect(listed.length).toBeGreaterThan(100);
+    expect(
+      listed.filter(({ name, expression }) => termsOf(name).join() !== termsOf(expression).join()),
+    ).toEqual([]);
+  });
+
   test("every target parses, is canonical, and names no replaceable deprecated id", () => {
     const deprecated = new Set([
       ...DEPRECATED_ID_SUCCESSOR.keys(),
@@ -274,12 +299,19 @@ describe("the license name table", () => {
             .every((id) => versionTerms(id).every((term) => stated.includes(term)));
     };
 
+    // `afl2` is a spelling of the listed `afl2.0`.
+    const versionedKeys = new Set(
+      LISTED_NAMES.filter(({ name, expression }) => statesVersion(name, expression)).map(
+        ({ name }) => foldLicenseName(name),
+      ),
+    );
+
     expect(
       LISTED_NAMES.filter(
         ({ name, expression }) =>
           !spdxKeys.has(foldLicenseName(name)) &&
           !statesYear(name) &&
-          !statesVersion(name, expression) &&
+          !versionedKeys.has(foldLicenseName(name)) &&
           leafIds(parse(expression) as ExpressionNode).ids.some(hasOtherVersions),
       ),
     ).toEqual([]);
@@ -358,6 +390,8 @@ describe("the license name table", () => {
     ["CC0 1.0 Universal", "CC0-1.0"],
     ["GNU LGPL (GNU Lesser General Public License), V2.1 or later", "LGPL-2.1-or-later"],
     ["AFLv2.1", "AFL-2.1"],
+    ["afl2", "AFL-2.0"],
+    ["Python Software Foundation License", "PSF-2.0"],
     ["MIT -or- Apache License 2.0", "Apache-2.0 OR MIT"],
     ["https://www.eclipse.org/legal/epl-v20.html", "EPL-2.0"],
   ])("the ORT name %p is %p", (label, expression) => {
@@ -374,6 +408,10 @@ describe("the license name table", () => {
     ["jQuery license", undefined],
     ["Eclipse Distribution License", undefined],
     ["Perl Artistic v2", undefined],
+    ["AL 2.0", undefined],
+    ["AL-2.0", undefined],
+    ["Python Software Foundation", undefined],
+    ["The Python Software Foundation.", undefined],
     ["Eclipse Public License", undefined],
     ["MIT, 2-clause BSD", undefined],
     ["http://www.gnu.org/copyleft/lesser.html", undefined],

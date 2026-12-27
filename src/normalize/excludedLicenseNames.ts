@@ -390,11 +390,6 @@ const EXCLUSIONS: readonly Exclusion[] = [
   },
   {
     source: "ort",
-    reason: "writes its version without a dot, which the checks cannot read; afl2.0 is listed",
-    names: [["afl2", "AFL-2.0"]],
-  },
-  {
-    source: "ort",
     reason: "reads as the GPL or the Library GPL, with no version",
     names: [["GNU General Public Library", "GPL-3.0-or-later"]],
   },
@@ -405,6 +400,11 @@ const EXCLUSIONS: readonly Exclusion[] = [
       ["Creative Commons 3.0", "CC-BY-3.0"],
       ["Creative Commons Public Domain", "CC-PDDC"],
     ],
+  },
+  {
+    source: "ort",
+    reason: "also abbreviates the Artistic License, which has a version 2.0",
+    names: [["AL 2.0", "Apache-2.0"]],
   },
   {
     source: "ort",

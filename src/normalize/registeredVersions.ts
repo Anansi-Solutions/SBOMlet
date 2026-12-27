@@ -1,5 +1,6 @@
 /** Which SPDX ids are versions of one license, read from the ids themselves. */
 import { CANONICAL_LICENSE_ID } from "./spdxCasing";
+import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 
 /** The GNU grant an id ends in; `GPL-2.0-only`, `GPL-2.0+` and `GPL-2.0` are one version. */
 const GRANT = /(?:-(?:only|or-later)|\+)$/;
@@ -14,8 +15,13 @@ const withoutGrant = (id: string): string => id.toLowerCase().replace(GRANT, "")
 
 const withoutVersion = (id: string): string => withoutGrant(id).replace(VERSION_IN_ID, "");
 
+/**
+ * Every registered id. The packages with the ids and the names can hold different SPDX releases.
+ */
+const REGISTERED_IDS = new Set([...CANONICAL_LICENSE_ID.values(), ...SPDX_LICENSE_NAMES.keys()]);
+
 /** Id without version → the registered ids, current and deprecated, that share it. */
-const VERSIONS_BY_LICENSE = Array.from(CANONICAL_LICENSE_ID.values()).reduce(
+const VERSIONS_BY_LICENSE = Array.from(REGISTERED_IDS).reduce(
   (versions, id) =>
     versions.set(
       withoutVersion(id),
