@@ -1650,5 +1650,11 @@
     "unlicence": "Unlicense",
     "unlicense ( unlicense )": "Unlicense",
     "vovida license 1": "VSL-1.0"
+  },
+  "own": {
+    "bsd 3 clause berkeley": "BSD-3-Clause",
+    "original bsd": "BSD-4-Clause",
+    "psf license 2": "PSF-2.0",
+    "psfl": "PSF-2.0"
   }
 }

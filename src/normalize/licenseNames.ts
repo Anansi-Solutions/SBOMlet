@@ -1,8 +1,8 @@
 /**
  * Resolves a declared license name ("Apache License 2.0") to the SPDX expression that registers it,
- * by exact lookup in the names SPDX, ScanCode LicenseDB and the OSS Review Toolkit (ORT) publish. A
- * name none of them publishes has no entry: nothing here matches part of a label or picks the
- * closest one.
+ * by exact lookup in the names SPDX, ScanCode LicenseDB and the OSS Review Toolkit (ORT) publish,
+ * then in the few this project adds. A name in none of them has no entry: nothing here matches part
+ * of a label or picks the closest one.
  */
 import { asRawLicense, type CanonicalLicense } from "../model/dependencies";
 import {
@@ -16,6 +16,7 @@ import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { NAME_SOURCES, type NameSource } from "./nameSources";
+import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
 import { stemOfOnlyVersion } from "./registeredVersions";
 import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { statesException } from "./statedException";
@@ -166,9 +167,16 @@ function ortNames(): PublishedName[] {
     }));
 }
 
+/** The names this project adds, checked against the other sources by the tests. */
+const ownNames: readonly PublishedName[] = OWN_LICENSE_NAMES.map(({ name, id }) => ({
+  source: "own",
+  name,
+  expression: canonicalizeExpression(asRawLicense(id)),
+}));
+
 /**
- * Every published name before exclusions: SPDX ids and names, ScanCode's names, SPDX's without
- * their version, and ORT's names.
+ * Every name before exclusions: SPDX ids and names, ScanCode's names, SPDX's without their version,
+ * ORT's names, and this project's own.
  *
  * An SPDX name is listed whatever words it holds (`Good Luck With That Public License`). A
  * deprecated id that joins an exception, or another source's name that states one, is left out:
@@ -189,6 +197,7 @@ export const PUBLISHED_NAMES: readonly PublishedName[] = [
     Array.from(SCANCODE_LICENSE_NAMES, ([id, names]) => [id, names.filter(isReachable)] as const),
   ),
   ...[...versionlessNames(), ...ortNames()].filter(({ name }) => isReachable(name)),
+  ...ownNames,
 ];
 
 /** The lookup table, and the keys left out of it because their names disagree. */
@@ -196,11 +205,11 @@ export interface LicenseNameTable {
   /** The published name each key resolves to: that of the most authoritative source having it. */
   published: ReadonlyMap<string, PublishedName>;
   /**
-   * Keys that the names of the sources above ORT, or ORT's where none of those has the key, give
-   * different expressions; these resolve to nothing.
+   * Keys the names of equal standing give different expressions; these resolve to nothing. The
+   * sources above ORT stand equal, then come ORT's names, then this project's own.
    */
   contested: ReadonlyMap<string, readonly PublishedName[]>;
-  /** ORT names whose key another source resolves to another expression, which stands. */
+  /** Names of ORT or this project whose key a source above resolves to another expression. */
   overruled: readonly PublishedName[];
 }
 
@@ -228,8 +237,11 @@ export function buildLicenseNameTable(
 
   for (const [key, same] of namesByKey) {
     const ranked = NAME_SOURCES.flatMap((source) => same.filter((name) => name.source === source));
-    const aboveOrt = ranked.filter(({ source }) => source !== "ort");
-    const deciding = aboveOrt.length > 0 ? aboveOrt : ranked;
+    const deciding =
+      [
+        ranked.filter(({ source }) => source !== "ort" && source !== "own"),
+        ranked.filter(({ source }) => source === "ort"),
+      ].find((names) => names.length > 0) ?? ranked;
     const [preferred] = deciding;
 
     if (new Set(deciding.map(({ expression }) => expression)).size > 1) {

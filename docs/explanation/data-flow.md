@@ -317,7 +317,8 @@ qualifies the name (`GPL 2.0 (or later)`, `BSD (3 clause)`) is read with it. Oth
    a hedged family label is imprecise;
 8. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
    without their version (`CC0`) where 1.0 is the only one registered, then in the
-   names ORT lists; a name the table leaves out on purpose
+   names ORT lists, then in the few names this project adds
+   (`normalize/ownLicenseNames.ts`); a name the table leaves out on purpose
    (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
 9. otherwise unknown.

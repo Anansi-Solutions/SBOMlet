@@ -49,6 +49,10 @@ Two rules cover what lists of names miss:
 - **A name without a version**, such as "CC0", resolves when 1.0 is the only
   version SPDX registers. This ranks above ORT's names.
 
+A small list of our own comes last, for common labels whose meaning is clear but
+that nothing above covers, such as "Original BSD License". A test fails when
+another source or rule already answers an entry, which keeps the list short.
+
 Use restrictions and hedges are checked before anything but SPDX's names, so
 "MIT-like" is not MIT. Two spellings are one name when they differ only in case,
 separators, or words such as "the" and "version".
@@ -67,8 +71,8 @@ resolved table is committed, so new data shows as a diff of the names it changes
   license. "GNU GPLv3", guessed as `-or-later` before, is now `-only`.
 - **Bad / cost:** some unknown labels now resolve. A `[[clarify]]` entry justified
   by `license-not-found` then becomes stale, which rejects the policy.
-- **Bad / cost:** a clear label that no list spells the same way is unknown, such
-  as "Apache License Version 2.0, January 2004".
+- **Bad / cost:** a clear label that no list spells the same way is unknown until
+  it is added, such as "Apache License Version 2.0, January 2004".
 - **Bad / cost:** vendored files to refresh, and exclusions to review.
 
 ## See also
@@ -78,5 +82,5 @@ resolved table is committed, so new data shows as a diff of the names it changes
 - Data: `src/policy/compat/license-name-table.json`,
   `src/policy/compat/PROVENANCE.md`
 - Code: `src/normalize/licenseNames.ts`, `src/normalize/licenseAddress.ts`,
-  `src/normalize/registeredVersions.ts`,
+  `src/normalize/registeredVersions.ts`, `src/normalize/ownLicenseNames.ts`,
   `src/normalize/excludedLicenseNames.ts`, `src/normalize/normalize.ts`

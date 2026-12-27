@@ -26,9 +26,11 @@ import {
   PRECISE_LABEL_FIXUP,
   statedTerms,
 } from "./normalize";
+import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
 import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { hasOtherVersions, stemOfOnlyVersion } from "./registeredVersions";
 import { narrowSpdxLicenseNames, SPDX_LICENSE_NAMES } from "./spdxLicenseList";
+import { licenseAtAddress } from "./licenseAddress";
 import { statesException } from "./statedException";
 
 describe("foldLicenseName", () => {
@@ -395,4 +397,62 @@ describe("the versions SPDX registers of one license", () => {
       expect(normalizeRaw(asRawLicense(label)).expression).toBeNull();
     },
   );
+});
+
+describe("the project's own license names", () => {
+  test("no own name repeats one that another source, a rule or an exclusion already answers", () => {
+    const published = PUBLISHED_NAMES.filter(({ source }) => source !== "own");
+    const { published: others } = buildLicenseNameTable(published, EXCLUDED_NAMES);
+    const excluded = new Set(EXCLUDED_NAMES.map(({ name }) => foldLicenseName(name)));
+    const answered = (name: string): boolean =>
+      others.has(foldLicenseName(name)) ||
+      excluded.has(foldLicenseName(name)) ||
+      licenseAtAddress(name) !== undefined;
+
+    expect(OWN_LICENSE_NAMES.filter(({ name }) => answered(name))).toEqual([]);
+  });
+
+  test("no two own names are spellings of one name", () => {
+    const keys = OWN_LICENSE_NAMES.map(({ name }) => foldLicenseName(name));
+
+    expect(keys).toEqual([...new Set(keys)]);
+  });
+
+  test("every own name gives the license for a stated reason, by a current SPDX id", () => {
+    for (const { name, id, reason } of OWN_LICENSE_NAMES) {
+      expect(normalizeRaw(asRawLicense(name))).toEqual({ expression: canon(id), source: "named" });
+      expect(SPDX_LICENSE_NAMES.has(id)).toBe(true);
+      expect(DEPRECATED_ID_SUCCESSOR.has(id) || DEPRECATED_ID_RENAME.has(id)).toBe(false);
+      expect(DEPRECATED_IDS_KEPT.has(id)).toBe(false);
+      expect(reason.trim()).not.toBe("");
+    }
+  });
+
+  test("an own name yields to an ORT name with the same key", () => {
+    const names: PublishedName[] = [
+      { source: "own", name: "Example", expression: canon("ISC") },
+      { source: "ort", name: "Example License", expression: canon("MIT") },
+    ];
+    const { published, contested } = buildLicenseNameTable(names, []);
+
+    expect(published.get("example")?.source).toBe("ort");
+    expect(contested.size).toBe(0);
+  });
+
+  test.each([
+    ["CC0", "CC0-1.0"],
+    ["PSF", "PSF-2.0"],
+    ["PSFL", "PSF-2.0"],
+    ["PSF License Version 2", "PSF-2.0"],
+    ["CPL", "CPL-1.0"],
+    ["Boost", "BSL-1.0"],
+    ["FreeBSD License", "BSD-2-Clause-Views"],
+    ["Original BSD License", "BSD-4-Clause"],
+    ["BSD-3-clause-Berkeley", "BSD-3-Clause"],
+    ["https://opensource.org/licenses/MIT", "MIT"],
+    ["https://licenses.nuget.org/MIT", "MIT"],
+    ["https://www.apache.org/licenses/LICENSE-2.0.html", "Apache-2.0"],
+  ])("the common label %p is %p, whichever source has it", (label, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(label)).expression)).toBe(expected);
+  });
 });
