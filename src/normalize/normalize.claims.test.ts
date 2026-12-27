@@ -915,6 +915,50 @@ describe("normalizeRaw — imprecise family labels", () => {
     });
   });
 
+  test.each([
+    "BSD 2.0",
+    "BSD-2.0",
+    "BSD2.0",
+    "BSD v2",
+    "BSDv2",
+    "BSD v. 2",
+    "BSD version 2",
+    "BSD, Version 2",
+    "BSD (2)",
+    "BSD (v2)",
+    "BSD (2.0)",
+    "BSD 2.0 License",
+    "BSD License 2.0",
+    "BSD License v2",
+    "The BSD License, Version 2.0",
+    "BSD 3.0",
+    "BSD v3",
+    "BSD License 3.0",
+    "BSD License (3)",
+  ])("the number in %p is written as a version, not a clause count", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: null,
+      source: "generator",
+      imprecise: true,
+      impreciseFamily: "BSD",
+    });
+  });
+
+  test.each([
+    ["BSD 2", "BSD-2-Clause"],
+    ["BSD2", "BSD-2-Clause"],
+    ["BSD-3", "BSD-3-Clause"],
+    ["BSD3", "BSD-3-Clause"],
+    ["BSD 3 Clause", "BSD-3-Clause"],
+    ["BSD (3-clause)", "BSD-3-Clause"],
+    ["BSD (3 clause)", "BSD-3-Clause"],
+    ["BSD License 3", "BSD-3-Clause"],
+    ["(BSD 2)", "BSD-2-Clause"],
+    ["BSD 4.3 RENO License", "BSD-4.3RENO"],
+  ])("the number in %p is a clause count or part of an SPDX name: %p", (raw, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
+  });
+
   test('"Apache Software License" (no version) is imprecise family "Apache", not a guessed Apache-2.0', () => {
     const result = normalizeRaw(asRawLicense("Apache Software License"));
 

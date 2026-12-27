@@ -310,7 +310,8 @@ qualifies the name (`GPL 2.0 (or later)`, `BSD (3 clause)`) is read with it. Oth
    Review Toolkit (ORT). Any other address is unknown;
 3. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
    family label like `BSD`, `Apache`, or `GPL` is recorded faithfully as
-   imprecise and never guessed into a precise SPDX id;
+   imprecise and never guessed into a precise SPDX id. A number written as a version
+   after `BSD` (`BSD 2.0`, `BSD v2`) is not a clause count, so it changes nothing;
 4. precise-label and Debian shorthand fixups that no published name covers;
 5. unknown for a list of licenses separated by commas, semicolons or colons;
 6. an exact lookup in SPDX's license ids and names, which ignores case, separators,

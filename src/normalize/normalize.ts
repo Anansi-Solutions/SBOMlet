@@ -127,6 +127,25 @@ export const AMBIGUOUS_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
   ["eupl", "EUPL"],
 ]);
 
+/** The folded key of a bare BSD name and one number: `BSD 2`, `BSD License (2.0)`. */
+const BSD_WITH_NUMBER = /^bsd(?: license)? (?:(\() )?\d+(?:\.\d+)*(?: \))?$/;
+
+/**
+ * True for a BSD label whose number is written as a version, with a `v`, a dot or parentheses:
+ * `BSD 2.0`, `BSD v2`, `BSD (2)`. It is no clause count: "BSD License 2.0" is an old name of the
+ * 3-clause license. The bare number of `BSD 2` is one.
+ */
+function statesBsdVersion(label: string): boolean {
+  const [numbered, parenthesis] = BSD_WITH_NUMBER.exec(foldLicenseName(label)) ?? [];
+
+  return numbered !== undefined && (parenthesis !== undefined || /v|\.\d/i.test(label));
+}
+
+/** The imprecise family `label` names and nothing more, or undefined. */
+function bareFamilyOf(label: string): LicenseFamily | undefined {
+  return statesBsdVersion(label) ? "BSD" : AMBIGUOUS_FAMILY.get(foldLicenseName(label));
+}
+
 /**
  * Labels that name one SPDX expression exactly but that no published name table lists, keyed by the
  * case-folded trimmed label: MySQL's Universal FOSS exception label. A label {@link
@@ -357,7 +376,7 @@ function byName(label: string): NormalizeResult | undefined {
   }
 
   // A bare family is present but imprecise: never a clause count it lacks, never unknown.
-  const family = AMBIGUOUS_FAMILY.get(foldLicenseName(trimmed));
+  const family = bareFamilyOf(trimmed);
 
   if (family !== undefined) {
     return familyResult(family);
@@ -407,6 +426,21 @@ function onlyQualifies(text: string): boolean {
 }
 
 /**
+ * The reading two halves of a label share: the license or imprecise family both name, unknown when
+ * they name two licenses, or undefined when either names none.
+ */
+function agreedReading(nameText: string, otherText: string): NormalizeResult | undefined {
+  const name = byName(nameText);
+  const other = byName(otherText);
+
+  if (name?.expression && other?.expression) {
+    return name.expression === other.expression ? { ...name, source: "named" } : UNKNOWN_RESULT;
+  }
+
+  return name?.imprecise && name.impreciseFamily === other?.impreciseFamily ? name : undefined;
+}
+
+/**
  * The reading of a label that ends in a parenthetical, or undefined when the parenthetical does not
  * settle it:
  *
@@ -421,6 +455,10 @@ function withParenthetical(label: string): NormalizeResult | undefined {
     return undefined;
   }
 
+  if (statesBsdVersion(label)) {
+    return familyResult("BSD");
+  }
+
   const nameText = label.slice(0, open);
   const parentheticalText = label.slice(open + 1, -1);
 
@@ -430,18 +468,7 @@ function withParenthetical(label: string): NormalizeResult | undefined {
     return qualified?.expression ? { ...qualified, source: "named" } : undefined;
   }
 
-  const name = byName(nameText);
-  const parenthetical = byName(parentheticalText);
-
-  if (name?.expression && parenthetical?.expression) {
-    return name.expression === parenthetical.expression
-      ? { ...name, source: "named" }
-      : UNKNOWN_RESULT;
-  }
-
-  return name?.imprecise && name.impreciseFamily === parenthetical?.impreciseFamily
-    ? name
-    : undefined;
+  return agreedReading(nameText, parentheticalText);
 }
 
 /**
