@@ -649,6 +649,36 @@ export function purlEcosystem(purl: string): string {
 }
 
 /**
+ * The purl's namespace: the segments between its type and its name, as written ("debian" in
+ * "pkg:deb/debian/bash@5.2").
+ */
+export function purlNamespace(purl: string): string | undefined {
+  const segments = (purl.split(/[@?#]/, 1)[0] as string).split("/");
+
+  return segments.length > 2 ? segments.slice(1, -1).join("/") : undefined;
+}
+
+/**
+ * The percent-decoded value of one purl qualifier ("pkg:deb/debian/bash@5.2?distro=debian-13").
+ *
+ * @returns undefined when the qualifier is absent, empty or not decodable.
+ */
+export function purlQualifier(purl: string, key: string): string | undefined {
+  const query = (purl.split("#", 1)[0] as string).split("?").slice(1).join("?");
+  const pair = query.split("&").find((candidate) => candidate.startsWith(`${key}=`));
+
+  if (pair === undefined || pair.length === key.length + 1) {
+    return undefined;
+  }
+
+  try {
+    return decodeURIComponent(pair.slice(key.length + 1));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The display name a purl carries: its namespace and name, percent-decoded and joined with a slash
  * ("pkg:npm/%40acme/ui@0.0.0-use.local" -> "@acme/ui"). Qualifiers and subpaths are dropped.
  *
