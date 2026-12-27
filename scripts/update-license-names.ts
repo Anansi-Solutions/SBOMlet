@@ -43,7 +43,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The index entries naming a registered SPDX license id; exceptions and `LicenseRef-` are not. */
+/**
+ * The current index entries naming a registered SPDX license id. Exceptions and `LicenseRef-` ids
+ * are not registered licenses, and a deprecated record is one ScanCode has replaced.
+ */
 export function registeredLicensesOf(index: unknown): readonly RegisteredLicense[] {
   if (!Array.isArray(index)) {
     throw new Error("scancode-licensedb-index.json: expected a JSON array at the document root");
@@ -52,6 +55,10 @@ export function registeredLicensesOf(index: unknown): readonly RegisteredLicense
   return index.flatMap((entry: unknown): RegisteredLicense[] => {
     const licenseKey = isPlainObject(entry) ? entry["license_key"] : undefined;
     const spdxId = isPlainObject(entry) ? entry["spdx_license_key"] : undefined;
+
+    if (isPlainObject(entry) && entry["is_deprecated"] === true) {
+      return [];
+    }
 
     if (typeof spdxId !== "string" || !REGISTERED_LICENSE_IDS.has(spdxId)) {
       return [];

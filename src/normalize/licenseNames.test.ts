@@ -3,18 +3,31 @@ import { describe, expect, test } from "bun:test";
 import parse from "spdx-expression-parse";
 
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
+import { EXCLUDED_NAMES } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import {
   buildLicenseNameTable,
-  EXCLUDED_NAMES,
   foldLicenseName,
   LICENSE_NAME_TABLE,
+  narrowSpdxLicenseNames,
   PUBLISHED_NAMES,
   type PublishedName,
   publishedNameOf,
+  SPDX_LICENSE_NAMES,
 } from "./licenseNames";
-import { AMBIGUOUS_FAMILY, DEBIAN_SHORTHAND, PRECISE_LABEL_FIXUP } from "./normalize";
-import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
+import {
+  AMBIGUOUS_FAMILY,
+  DEBIAN_SHORTHAND,
+  keepsStatedTerms,
+  PRECISE_LABEL_FIXUP,
+  statedTerms,
+} from "./normalize";
+import {
+  CANONICAL_LICENSE_ID,
+  DEPRECATED_ID_RENAME,
+  DEPRECATED_ID_SUCCESSOR,
+  DEPRECATED_IDS_KEPT,
+} from "./spdxCasing";
 import { statesException } from "./statedException";
 
 describe("foldLicenseName", () => {
@@ -66,6 +79,11 @@ describe("foldLicenseName", () => {
     expect(foldLicenseName("The")).toBe("the");
   });
 });
+
+const EXCLUDED = new Set(EXCLUDED_NAMES.map(({ source, name }) => `${source}\0${name}`));
+const LISTED_NAMES = PUBLISHED_NAMES.filter(
+  ({ source, name }) => !EXCLUDED.has(`${source}\0${name}`),
+);
 
 describe("the license name table", () => {
   test("no name stands for two licenses unless an exclusion settles it", () => {
@@ -121,16 +139,50 @@ describe("the license name table", () => {
     expect(fixups.filter((label) => publishedNameOf(label))).toEqual([]);
   });
 
-  test("a name that states an or-later grant resolves to an expression that keeps it", () => {
-    const excluded = new Set(EXCLUDED_NAMES.map(({ name }) => name));
-
+  test("no name states a term that neither its SPDX id nor that id's SPDX name carries", () => {
     expect(
-      PUBLISHED_NAMES.filter(
+      LISTED_NAMES.filter(
         ({ name, expression }) =>
-          /\bor later\b/i.test(name) && !excluded.has(name) && !expression.includes("-or-later"),
+          !keepsStatedTerms(name, `${expression} ${SPDX_LICENSE_NAMES.get(expression) ?? ""}`),
       ),
     ).toEqual([]);
   });
+
+  test("no ScanCode name leaves open which of several registered versions it means", () => {
+    const withoutGrant = (id: string): string => id.replace(/-(?:only|or-later)$/, "");
+    const withoutVersion = (id: string): string =>
+      withoutGrant(id).replace(/-[1-9]\d*(?:\.\d+)*(?=-(?!Clause)|$)/g, "");
+    const registeredIds = new Set(
+      [...CANONICAL_LICENSE_ID.values()]
+        .filter((id) => !DEPRECATED_ID_SUCCESSOR.has(id) && !DEPRECATED_ID_RENAME.has(id))
+        .map(withoutGrant),
+    );
+    const hasSeveralVersions = (id: string): boolean =>
+      [...registeredIds].filter((other) => withoutVersion(other) === withoutVersion(id)).length > 1;
+    const spdxKeys = new Set(
+      PUBLISHED_NAMES.filter(({ source }) => source === "spdx").map(({ name }) =>
+        foldLicenseName(name),
+      ),
+    );
+    const statesVersion = (name: string): boolean =>
+      /\b\d{4}(?:\d{4})?\b/.test(name) || [...statedTerms(name)].some((term) => /^v\d/.test(term));
+
+    expect(
+      LISTED_NAMES.filter(
+        ({ name, expression }) =>
+          !spdxKeys.has(foldLicenseName(name)) &&
+          !statesVersion(name) &&
+          hasSeveralVersions(expression),
+      ),
+    ).toEqual([]);
+  });
+
+  test.each([[[]], [{ MIT: "MIT License" }], [{ MIT: {} }], [{ MIT: { name: " " } }]])(
+    "a malformed SPDX license list is rejected: %p",
+    (raw) => {
+      expect(() => narrowSpdxLicenseNames(raw)).toThrow(/spdx\.json/);
+    },
+  );
 
   test("a name both lists publish is SPDX's, whichever comes first", () => {
     const names: PublishedName[] = [

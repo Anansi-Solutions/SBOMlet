@@ -91,7 +91,7 @@ when a dependency's license id is absent from both OSADL tables.
 - **Retrieval URL:** https://scancode-licensedb.aboutcode.org/<license_key>.json, one request per entry of
   scancode-licensedb-index.json that carries a registered SPDX license id
 - **Retrieval timestamp:** 2026-12-27T10:38:34.360Z
-- **sha256:** `3d9e7e4ad2872d1686d6e3cd306be659e179f262561a0d2574c0beb74e57b919` (of the derived file)
+- **sha256:** `8d5cccc8d798175268cd2c8f795258015895f05ebccf1c7cbe62d7f3ac6aa36c` (of the derived file)
 - **Data license:** Creative Commons Attribution 4.0 International
   (CC-BY-4.0), as stated at https://scancode-licensedb.aboutcode.org/help.html
 - **Attribution:** ScanCode LicenseDB, part of the AboutCode project

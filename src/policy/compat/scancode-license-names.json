@@ -999,19 +999,6 @@
     "GNU General Public License 2.0 or later",
     "GPL 2.0 or later"
   ],
-  "GPL-2.0-with-GCC-exception": [
-    "GPL 2.0 or later with GCC LInking exception",
-    "GPL 2.0 or later with GCC Runtime Library exception"
-  ],
-  "GPL-2.0-with-autoconf-exception": [
-    "GPL 2.0 with Autoconf exception"
-  ],
-  "GPL-2.0-with-classpath-exception": [
-    "GPL 2.0 with classpath exception"
-  ],
-  "GPL-2.0-with-font-exception": [
-    "GPL 2.0 with font exception"
-  ],
   "GPL-3.0-only": [
     "GNU General Public License 3.0",
     "GPL 3.0"
@@ -1019,12 +1006,6 @@
   "GPL-3.0-or-later": [
     "GNU General Public License 3.0 or later",
     "GPL 3.0 or later"
-  ],
-  "GPL-3.0-with-GCC-exception": [
-    "GPL 3.0 with GCC runtime library exception"
-  ],
-  "GPL-3.0-with-autoconf-exception": [
-    "GPL 3.0 with Autoconf exception"
   ],
   "Game-Programming-Gems": [
     "Dante Treglia License"
@@ -2281,9 +2262,6 @@
   "dvipdfm": [
     "dvipdfm License"
   ],
-  "eCos-2.0": [
-    "GPL 2.0 or later with eCos Exception"
-  ],
   "eGenix": [
     "eGenix Public License 1.1.0"
   ],
@@ -2402,9 +2380,6 @@
   ],
   "wwl": [
     "WWL License"
-  ],
-  "wxWindows": [
-    "wxWindows Library Licence 3.1"
   ],
   "xinetd": [
     "xinetd License"

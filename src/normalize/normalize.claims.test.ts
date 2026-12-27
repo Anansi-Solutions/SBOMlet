@@ -489,8 +489,8 @@ describe("normalizeRaw — a published license name", () => {
   });
 
   test("a ScanCode name no guard stops resolves before spdx-correct guesses", () => {
-    expect(normalizeRaw(asRawLicense("Flex License v2.5"))).toEqual({
-      expression: canon("BSD-3-Clause-flex"),
+    expect(normalizeRaw(asRawLicense("CMU Computing Services License"))).toEqual({
+      expression: canon("BSD-Attribution-HPND-disclaimer"),
       source: "named",
     });
   });

@@ -8,12 +8,13 @@ import { join } from "node:path";
 
 import { asRawLicense, type CanonicalLicense } from "../model/dependencies";
 import { SCANCODE_LICENSE_NAMES } from "../policy/compat/data";
+import { EXCLUDED_NAMES, type ExcludedName } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { statesException } from "./statedException";
 
-/** Read from disk, never imported, for the reason spdxCasing.ts gives for its own lists. */
+/** The SPDX license list: each id with its official name. */
 const SPDX_LICENSE_LIST_FILE = join(
   import.meta.dir,
   "..",
@@ -73,82 +74,6 @@ export interface PublishedName {
   expression: CanonicalLicense;
 }
 
-/** A published name left out of the table, and why. */
-export interface ExcludedName {
-  source: PublishedName["source"];
-  name: string;
-  /** The expression the source gives the name. */
-  expression: string;
-  reason: string;
-}
-
-/** Published names that would resolve a label to a license it does not identify. */
-export const EXCLUDED_NAMES: readonly ExcludedName[] = [
-  // One name, two licenses: the name SPDX itself registers wins.
-  {
-    source: "scancode",
-    name: "X11 License",
-    expression: "ICU",
-    reason: "SPDX registers this name for X11",
-  },
-  {
-    source: "scancode",
-    name: "FSF-Unlimited",
-    expression: "FSFULLR",
-    reason: "SPDX registers this name for FSFUL",
-  },
-  {
-    source: "scancode",
-    name: "OpenSSL License",
-    expression: "OpenSSL-standalone",
-    reason: "SPDX registers this name for OpenSSL",
-  },
-  {
-    source: "scancode",
-    name: "Python Software Foundation License v2",
-    expression: "Python-2.0",
-    reason: "SPDX registers this name for PSF-2.0",
-  },
-  // The name states a term the expression drops.
-  {
-    source: "scancode",
-    name: "Brian Gladman Dual BSD-GPL",
-    expression: "Brian-Gladman-3-Clause",
-    reason: "drops the GPL alternative",
-  },
-  // The name fits several licenses.
-  {
-    source: "scancode",
-    name: "Berkeley Software License Agreement",
-    expression: "BSD-4.3TAHOE",
-    reason: "reads as the BSD family, with no clause count",
-  },
-  {
-    source: "scancode",
-    name: "Brian Gladman License",
-    expression: "Brian-Gladman-2-Clause",
-    reason: "a 3-clause version is registered too",
-  },
-  {
-    source: "scancode",
-    name: "Norwegian Licence for Open Government Data",
-    expression: "NLOD-1.0",
-    reason: "version 2.0 is registered too",
-  },
-  {
-    source: "scancode",
-    name: "Regexp License",
-    expression: "Spencer-86",
-    reason: "the 1994 and 1999 versions are registered too",
-  },
-  {
-    source: "scancode",
-    name: "Henry Spencer Regexp License",
-    expression: "Spencer-94",
-    reason: "the 1986 and 1999 versions are registered too",
-  },
-];
-
 function namesOf(
   source: PublishedName["source"],
   namesById: Iterable<readonly [id: string, names: readonly string[]]>,
@@ -167,10 +92,30 @@ function namesOf(
   );
 }
 
-const SPDX_LICENSES = JSON.parse(readFileSync(SPDX_LICENSE_LIST_FILE, "utf8")) as Record<
-  string,
-  { name: string }
->;
+/** Read an id→name map from the parsed spdx.json, whose every entry must carry a name. */
+export function narrowSpdxLicenseNames(raw: unknown): ReadonlyMap<string, string> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new Error("spdx-license-list/spdx.json: expected a JSON object at the document root");
+  }
+
+  return new Map(
+    Object.entries(raw).map(([id, license]: [string, unknown]) => {
+      const name =
+        typeof license === "object" && license !== null && "name" in license && license.name;
+
+      if (typeof name !== "string" || name.trim() === "") {
+        throw new Error(`spdx-license-list/spdx.json: "${id}" has no name`);
+      }
+
+      return [id, name];
+    }),
+  );
+}
+
+/** SPDX license id → the license's name in the SPDX license list. */
+export const SPDX_LICENSE_NAMES: ReadonlyMap<string, string> = narrowSpdxLicenseNames(
+  JSON.parse(readFileSync(SPDX_LICENSE_LIST_FILE, "utf8")),
+);
 
 /**
  * Every published name before exclusions: SPDX ids and names, then ScanCode's names. Those that
@@ -180,7 +125,7 @@ const SPDX_LICENSES = JSON.parse(readFileSync(SPDX_LICENSE_LIST_FILE, "utf8")) a
 export const PUBLISHED_NAMES: readonly PublishedName[] = [
   ...namesOf(
     "spdx",
-    Object.entries(SPDX_LICENSES).map(([id, { name }]) => [id, [id, name]] as const),
+    Array.from(SPDX_LICENSE_NAMES, ([id, name]) => [id, [id, name]] as const),
   ),
   ...namesOf("scancode", SCANCODE_LICENSE_NAMES),
 ];

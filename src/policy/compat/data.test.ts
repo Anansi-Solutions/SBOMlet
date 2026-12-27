@@ -594,6 +594,15 @@ describe("vendored ScanCode license names", () => {
     ).toEqual([MIT]);
   });
 
+  test("a record ScanCode marks deprecated is not looked up", () => {
+    expect(
+      registeredLicensesOf([
+        { license_key: "mit", spdx_license_key: "MIT", is_deprecated: false },
+        { license_key: "wxwindows", spdx_license_key: "wxWindows", is_deprecated: true },
+      ]),
+    ).toEqual([MIT]);
+  });
+
   test("a license key that is not a plain file name is rejected before it reaches a URL", () => {
     expect(() =>
       registeredLicensesOf([{ license_key: "../mit?x", spdx_license_key: "MIT" }]),

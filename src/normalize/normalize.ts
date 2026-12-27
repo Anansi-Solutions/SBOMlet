@@ -230,7 +230,7 @@ function statedFamilies(text: string): ReadonlySet<string> {
  * The terms a label or SPDX expression states about its license: family names, versions with
  * trailing `.0` dropped, and an or-later grant. `GPLv2+` states gpl, 2, or-later.
  */
-function statedTerms(text: string): ReadonlySet<string> {
+export function statedTerms(text: string): ReadonlySet<string> {
   const unglued = text.replace(FAMILY_NAME, "$1 ");
   const versions = Array.from(
     unglued.matchAll(STATED_VERSION),
@@ -246,7 +246,7 @@ function statedTerms(text: string): ReadonlySet<string> {
  * (`Modified BSD License` to BSD-3-Clause) without changing it. A dropped family (`MIT/GPL` to
  * GPL-3.0-or-later), version (`Eclipse Public License 2.0` to EPL-1.0), or or-later grant fails.
  */
-function keepsStatedTerms(raw: string, corrected: string): boolean {
+export function keepsStatedTerms(raw: string, corrected: string): boolean {
   const kept = statedTerms(corrected);
 
   return [...statedTerms(raw)].every((term) => kept.has(term));
