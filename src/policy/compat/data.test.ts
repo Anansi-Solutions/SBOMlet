@@ -12,6 +12,7 @@ import {
   diffEntries,
   diffMatrix,
   type InterTierGateResult,
+  LICENSE_NAMES_HEADING,
   licenseNamesSectionOf,
   renderProvenance,
   sha256Hex,
@@ -21,9 +22,11 @@ import {
 } from "../../../scripts/update-compat-data";
 import {
   licenseNamesOf,
+  parseLicense,
   registeredLicensesOf,
   renderLicenseNames,
   withLicenseNamesProvenance,
+  withRetries,
 } from "../../../scripts/update-license-names";
 import { interTierDisagreements } from "./consistency";
 import {
@@ -623,9 +626,64 @@ describe("vendored ScanCode license names", () => {
     { key: "mit", spdx_license_key: "ISC", name: "MIT License", short_name: "MIT" },
     { key: "mit", spdx_license_key: "MIT", name: " ", short_name: "MIT" },
     { key: "mit", spdx_license_key: "MIT", name: "MIT License" },
-    "<html>",
+    { key: "mit", spdx_license_key: "MIT", name: "MIT\u0000", short_name: "MIT" },
+    { key: "mit", spdx_license_key: "MIT", name: "MIT\nLicense", short_name: "MIT" },
+    { key: "mit", spdx_license_key: "MIT", name: "M".repeat(201), short_name: "MIT" },
   ])("a download that is not the expected license is rejected: %p", (downloaded) => {
     expect(() => licenseNamesOf(downloaded, MIT)).toThrow(/mit\.json/);
+  });
+
+  test("a page that is not JSON is rejected, naming the license", () => {
+    expect(() => parseLicense("<html>Down for maintenance</html>", MIT)).toThrow(
+      /mit\.json: not JSON/,
+    );
+  });
+
+  test("a names file outside the size gate is rejected", () => {
+    expect(() =>
+      assertWithinSizeGate(Buffer.byteLength(NAMES_TEXT), SIZE_GATES.licenseNames),
+    ).not.toThrow();
+    expect(() => assertWithinSizeGate(10_000, SIZE_GATES.licenseNames)).toThrow(
+      /scancode-license-names\.json/,
+    );
+  });
+
+  test("a failed request is retried with growing pauses, then given up on", async () => {
+    const pauses: number[] = [];
+    const pause = (ms: number): Promise<void> => {
+      pauses.push(ms);
+
+      return Promise.resolve();
+    };
+    let calls = 0;
+    const failingUntil = (success: number) => (): Promise<string> => {
+      calls += 1;
+
+      return calls < success ? Promise.reject(new Error(`call ${calls}`)) : Promise.resolve("ok");
+    };
+
+    expect(await withRetries(failingUntil(3), pause)).toBe("ok");
+    expect(pauses).toEqual([1000, 2000]);
+
+    calls = 0;
+    pauses.length = 0;
+
+    await expect(withRetries(failingUntil(Infinity), pause)).rejects.toThrow("call 4");
+    expect(pauses).toEqual([1000, 2000, 4000]);
+  });
+
+  test("the license-names section states when the index it was built from was retrieved", () => {
+    const source = { retrievalUrl: "u", retrievedAt: "names-date", sha256: "s" };
+    const provenance = [
+      "## scancode-licensedb-index.json",
+      "- **Retrieval timestamp:** index-date",
+      LICENSE_NAMES_HEADING,
+    ].join("\n");
+    const section = licenseNamesSectionOf(withLicenseNamesProvenance(provenance, source));
+
+    expect(section).toContain("names-date");
+    expect(section).toContain("index-date");
+    expect(() => withLicenseNamesProvenance("", source)).toThrow(/PROVENANCE\.md/);
   });
 
   test.each([[[]], [{ MIT: [] }], [{ MIT: "MIT License" }], [{ MIT: [""] }]])(

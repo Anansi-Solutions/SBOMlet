@@ -10,6 +10,9 @@ license-name-table.json is generated from it and the SPDX license list by the
 `license-names:table` task. Nothing in the automated test or build pipeline
 fetches these files over the network.
 
+The data license of every source below is CC-BY-4.0; its text is at
+https://creativecommons.org/licenses/by/4.0/legalcode.
+
 ## osadl-matrix.json
 
 - **Retrieval URL:** https://www.osadl.org/fileadmin/checklists/matrix.json
@@ -93,13 +96,16 @@ when a dependency's license id is absent from both OSADL tables.
 - **Retrieval URL:** https://scancode-licensedb.aboutcode.org/<license_key>.json, one request per entry of
   scancode-licensedb-index.json that carries a registered SPDX license id
 - **Retrieval timestamp:** 2026-12-27T10:38:34.360Z
+- **Index retrieval timestamp:** 2026-08-14T00:11:42Z (of the
+  scancode-licensedb-index.json that listed the licenses)
 - **sha256:** `8d5cccc8d798175268cd2c8f795258015895f05ebccf1c7cbe62d7f3ac6aa36c` (of the derived file)
 - **Data license:** Creative Commons Attribution 4.0 International
   (CC-BY-4.0), as stated at https://scancode-licensedb.aboutcode.org/help.html
 - **Attribution:** ScanCode LicenseDB, part of the AboutCode project
   (https://scancode-licensedb.aboutcode.org/).
 - **Modifications:** derived - only the `name` and `short_name` fields are
-  kept, grouped by SPDX id, deduplicated and sorted.
+  kept, grouped by SPDX id, deduplicated and sorted; records ScanCode marks
+  deprecated are left out.
 
 The names ScanCode records for each SPDX license id. SBOMlet resolves a
 declared license name to its SPDX id through them. Update the file with the

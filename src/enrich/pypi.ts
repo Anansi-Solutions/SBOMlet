@@ -43,8 +43,8 @@ function resolveFromClassifiers(classifiers: readonly string[]): PypiResolution 
     }
 
     if (isAmbiguousTroveClassifier(classifier)) {
-      // The label after "OSI Approved :: " is the raw correct() resolves downstream ("BSD License"
-      // → BSD-2-Clause), flagged LOW because the classifier alone cannot pin the precise variant.
+      // The label after "OSI Approved :: " is the raw normalizeRaw reads as an imprecise family
+      // ("BSD License" → BSD), flagged LOW because the classifier cannot pin the precise variant.
       const label = classifier.split(" :: ").at(-1) ?? classifier;
 
       return { raw: asRawLicense(label), via: "classifier", confidence: "low" };

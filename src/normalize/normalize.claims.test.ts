@@ -21,6 +21,10 @@ import type { LicenseClaim, LicenseClaimKind } from "../model/dependencies";
 
 type CorpusClass = "exact" | "named" | "corrected" | "none" | "imprecise";
 
+/** The source normalizeRaw reports for a value of this class. */
+const sourceOf = (klass: CorpusClass): NormalizeResult["source"] =>
+  klass === "named" || klass === "corrected" ? klass : "generator";
+
 // The full 33-row live corpus (3616 packages, captured 2026-06-11):
 // every distinct (kind, raw) value the real repo produces, with the expected
 // Normalized column. [raw, kind, expectedExpression, class]
@@ -88,7 +92,7 @@ describe("normalizeRaw — live 33-value corpus", () => {
       const result = normalizeRaw(asRawLicense(raw));
 
       expect(result.expression).toBe(expected === null ? null : canon(expected));
-      expect(result.source).toBe(klass === "named" ? "named" : "generator");
+      expect(result.source).toBe(sourceOf(klass));
     });
   }
 
@@ -959,7 +963,7 @@ describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
       const result = normalizeRaw(asRawLicense(raw));
 
       expect(result.expression).toBe(expected === null ? null : canon(expected));
-      expect(result.source).toBe(klass === "named" ? "named" : "generator");
+      expect(result.source).toBe(sourceOf(klass));
     }
 
     // And the canonical TARGETs themselves still parse as exact (not re-corrected).

@@ -12,9 +12,11 @@ import { join } from "node:path";
 import { narrowScancodeLicenseNames } from "../src/policy/compat/data";
 import { CANONICAL_LICENSE_ID } from "../src/normalize/spdxCasing";
 import {
+  assertWithinSizeGate,
   fetchVerbatim,
   LICENSE_NAMES_HEADING,
   sha256Hex,
+  SIZE_GATES,
   type ProvenanceEntry,
 } from "./update-compat-data";
 
@@ -25,6 +27,12 @@ const COMPAT_DIR = join(import.meta.dir, "..", "src", "policy", "compat");
 const INDEX_PATH = join(COMPAT_DIR, "scancode-licensedb-index.json");
 const NAMES_PATH = join(COMPAT_DIR, "scancode-license-names.json");
 const PROVENANCE_PATH = join(COMPAT_DIR, "PROVENANCE.md");
+
+/** Over twice the longest name on record; anything longer is not a name. */
+const MAX_NAME_LENGTH = 200;
+
+/** The pauses, in milliseconds, before a failed download is tried again. */
+const RETRY_PAUSES = [1000, 2000, 4000];
 
 /** A LicenseDB key becomes a URL path segment, so only the characters LicenseDB uses pass. */
 const LICENSE_KEY_SHAPE = /^[a-z0-9][a-z0-9._+-]*$/;
@@ -74,6 +82,17 @@ export function registeredLicensesOf(index: unknown): readonly RegisteredLicense
   });
 }
 
+/** The JSON value of one downloaded license file; upstream can answer with an HTML page and 200. */
+export function parseLicense(text: string, { licenseKey }: RegisteredLicense): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(
+      `${licenseKey}.json: not JSON, starts with ${JSON.stringify(text.slice(0, 40))}`,
+    );
+  }
+}
+
 /** The `name` and `short_name` of one downloaded license, checked against its index entry. */
 export function licenseNamesOf(downloaded: unknown, expected: RegisteredLicense): string[] {
   const { licenseKey, spdxId } = expected;
@@ -93,6 +112,12 @@ export function licenseNamesOf(downloaded: unknown, expected: RegisteredLicense)
       throw new Error(`${licenseKey}.json: missing or empty "${field}"`);
     }
 
+    if (value.length > MAX_NAME_LENGTH || /\p{Cc}/u.test(value)) {
+      throw new Error(
+        `${licenseKey}.json: "${field}" has a control character or over ${MAX_NAME_LENGTH} characters`,
+      );
+    }
+
     return value.trim();
   });
 }
@@ -106,12 +131,20 @@ export function renderLicenseNames(namesById: ReadonlyMap<string, readonly strin
   return `${JSON.stringify(Object.fromEntries(sorted), null, 2)}\n`;
 }
 
+const INDEX_RETRIEVAL_TIMESTAMP =
+  /^## scancode-licensedb-index\.json$[^]*?^- \*\*Retrieval timestamp:\*\* (\S+)$/m;
+
 /** PROVENANCE.md with its license-names section, always the last one, replaced or appended. */
 export function withLicenseNamesProvenance(
   provenance: string,
   entry: Omit<ProvenanceEntry, "upstreamTimestamp">,
 ): string {
   const [otherSections = ""] = provenance.split(LICENSE_NAMES_HEADING);
+  const indexRetrievedAt = INDEX_RETRIEVAL_TIMESTAMP.exec(otherSections)?.[1];
+
+  if (indexRetrievedAt === undefined) {
+    throw new Error("PROVENANCE.md: no retrieval timestamp for scancode-licensedb-index.json");
+  }
 
   return `${otherSections.trimEnd()}
 
@@ -120,18 +153,37 @@ ${LICENSE_NAMES_HEADING}
 - **Retrieval URL:** ${entry.retrievalUrl}, one request per entry of
   scancode-licensedb-index.json that carries a registered SPDX license id
 - **Retrieval timestamp:** ${entry.retrievedAt}
+- **Index retrieval timestamp:** ${indexRetrievedAt} (of the
+  scancode-licensedb-index.json that listed the licenses)
 - **sha256:** \`${entry.sha256}\` (of the derived file)
 - **Data license:** Creative Commons Attribution 4.0 International
   (CC-BY-4.0), as stated at https://scancode-licensedb.aboutcode.org/help.html
 - **Attribution:** ScanCode LicenseDB, part of the AboutCode project
   (https://scancode-licensedb.aboutcode.org/).
 - **Modifications:** derived - only the \`name\` and \`short_name\` fields are
-  kept, grouped by SPDX id, deduplicated and sorted.
+  kept, grouped by SPDX id, deduplicated and sorted; records ScanCode marks
+  deprecated are left out.
 
 The names ScanCode records for each SPDX license id. SBOMlet resolves a
 declared license name to its SPDX id through them. Update the file with the
 maintainer-only \`license-names:update\` task.
 `;
+}
+
+/** The result of `attempt`, tried again after each of {@link RETRY_PAUSES} while it fails. */
+export async function withRetries<T>(
+  attempt: () => Promise<T>,
+  pause: (ms: number) => Promise<void>,
+): Promise<T> {
+  for (const ms of RETRY_PAUSES) {
+    try {
+      return await attempt();
+    } catch {
+      await pause(ms);
+    }
+  }
+
+  return attempt();
 }
 
 /** Download every license's names, a few at a time. */
@@ -143,8 +195,9 @@ async function downloadNames(
 
   const drainQueue = async (): Promise<void> => {
     for (let license = queue.shift(); license !== undefined; license = queue.shift()) {
-      const { text } = await fetchVerbatim(`${LICENSEDB_URL}/${license.licenseKey}.json`);
-      const names = licenseNamesOf(JSON.parse(text), license);
+      const url = `${LICENSEDB_URL}/${license.licenseKey}.json`;
+      const { text } = await withRetries(() => fetchVerbatim(url), Bun.sleep);
+      const names = licenseNamesOf(parseLicense(text, license), license);
 
       namesById.set(license.spdxId, [...(namesById.get(license.spdxId) ?? []), ...names]);
     }
@@ -162,6 +215,7 @@ async function main(): Promise<void> {
 
   const text = renderLicenseNames(await downloadNames(licenses));
 
+  assertWithinSizeGate(Buffer.byteLength(text, "utf8"), SIZE_GATES.licenseNames);
   narrowScancodeLicenseNames(JSON.parse(text), "downloaded license names");
 
   if (text === readFileSync(NAMES_PATH, "utf8")) {
@@ -181,7 +235,7 @@ async function main(): Promise<void> {
   console.log("wrote scancode-license-names.json and PROVENANCE.md");
   console.log(
     "Run the full suite now. A name that resolves to two licenses fails the license-name table " +
-      "tests: review it by hand and record the outcome in src/normalize/licenseNames.ts.",
+      "tests: review it by hand and record the outcome in src/normalize/excludedLicenseNames.ts.",
   );
 }
 

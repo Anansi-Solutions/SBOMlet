@@ -4,10 +4,9 @@
  * The data is a literal, reviewable table - never fetched at runtime. The `trove-classifiers`
  * package is PyPI-only (404 on npm) and a runtime fetch would be non-deterministic, so under the
  * supply-chain gate this stays a small vendored static map. It only covers the cases `spdx-correct`
- * MISSES: the "Python Software Foundation License" label, the "ISC License (ISCL)" label, and the
- * bare "ISC license"/"ISC License" label (correct() returns null for all three; the last is the
- * suffix false-negative that dropped pexpect to unknown). A handful of precise classifiers
- * (MIT/ISC/MPL) are included for exact resolution where the `license` field is empty.
+ * MISSES: the "Python Software Foundation License" and "ISC License (ISCL)" labels (correct()
+ * returns null for both). A handful of precise classifiers (MIT/ISC/MPL) are included for exact
+ * resolution where the `license` field is empty.
  *
  * This map is the PyPI resolver's Layer 3, consulted only after `info.license_expression` and
  * `info.license` fail. Resolvers return the RAW SPDX string from this map; they never call
@@ -28,11 +27,6 @@ export const TROVE_TO_SPDX: ReadonlyArray<readonly [classifier: string, spdx: st
   // Gaps spdx-correct misses (correct() returns null for these labels):
   ["License :: OSI Approved :: Python Software Foundation License", "Python-2.0"],
   ["License :: OSI Approved :: ISC License (ISCL)", "ISC"],
-  // The bare "ISC license"/"ISC License" label: spdx-correct returns null for it (the suffix
-  // false-negative that dropped pexpect to unknown), while bare "ISC" parses. Carry both casings so
-  // a registry-supplied label resolves to the precise ISC id.
-  ["ISC license", "ISC"],
-  ["ISC License", "ISC"],
   // Precise classifiers (used when the license field is empty):
   ["License :: OSI Approved :: MIT License", "MIT"],
   ["License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"],

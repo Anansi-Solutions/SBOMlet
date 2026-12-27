@@ -3,9 +3,9 @@ name: Compatibility data update
 # Updates the vendored license data (the OSADL matrix, the OSADL copyleft class
 # table, the ScanCode LicenseDB index and license names) from their fixed
 # upstream URLs and opens a PR with whatever changed. Monthly plus manual
-# dispatch -- the upstream tables move on roughly that cadence. The update task
-# size-gates, validates, and runs the inter-tier disagreement gate before it
-# writes anything; a newly introduced disagreement aborts the task, which fails
+# dispatch -- the upstream tables move on roughly that cadence. Both update tasks
+# size-gate and validate before they write anything, and the first also runs the
+# inter-tier disagreement gate; a new disagreement aborts the task, which fails
 # this run visibly rather than opening a PR. The updated data reaches the
 # default branch only through a reviewable PR, never an unreviewed direct commit
 # -- and an update that flips a verdict leaves the committed dogfood stale, so

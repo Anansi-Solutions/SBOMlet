@@ -62,6 +62,7 @@ export const SIZE_GATES = {
   matrix: { label: "osadl-matrix.json", minBytes: 250_000, maxBytes: 1_000_000 },
   copyleft: { label: "osadl-copyleft.json", minBytes: 4_400, maxBytes: 50_000 },
   scancode: { label: "scancode-licensedb-index.json", minBytes: 950_000, maxBytes: 5_000_000 },
+  licenseNames: { label: "scancode-license-names.json", minBytes: 45_000, maxBytes: 500_000 },
 } as const satisfies Record<string, SizeGate>;
 
 /** Throw if a downloaded file's byte length falls outside its size gate. */
@@ -291,6 +292,9 @@ scancode-license-names.json is derived, as its section below states, and
 license-name-table.json is generated from it and the SPDX license list by the
 \`license-names:table\` task. Nothing in the automated test or build pipeline
 fetches these files over the network.
+
+The data license of every source below is CC-BY-4.0; its text is at
+https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ## osadl-matrix.json
 
