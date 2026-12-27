@@ -275,9 +275,11 @@ Source: `src/collectors/registry.ts`, `src/collectors/dispatch.ts`,
 
 The normalizer turns a raw [license claim](../glossary.md#license-claim) into a
 [license finding](../glossary.md#license-finding) that carries its own
-provenance. Each claim runs through a fixed sequence: an exact SPDX parse, then
+provenance. A registry key in front of the claim, such as `License ::`, is dropped,
+and a name repeated in parentheses, as in `MIT License (MIT)`, is read once. Each
+claim then runs through a fixed sequence: an exact SPDX parse, then
 an imprecise-family intercept, a precise-label fixup, a Debian/DEP-5 shorthand
-map, a check for a comma-separated list, an exact lookup in SPDX's license names,
+map, a check for a list of licenses, an exact lookup in SPDX's license names,
 the use-restriction and hedge guards, an exact lookup in ScanCode LicenseDB's
 names, a guarded `spdx-correct` guess, and finally unknown. It relies on
 `spdx-expression-parse`, `spdx-license-list`, `spdx-correct`, and

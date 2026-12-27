@@ -1,8 +1,8 @@
 /**
  * Raw license claim → LicenseFinding with mandatory provenance.
  *
- * Pipeline per claim: raw → exact SPDX parse → imprecise-family intercept → literal fixups → comma
- * lists → SPDX's license names → use-restriction and hedge guards → ScanCode's license names →
+ * Pipeline per claim: raw → exact SPDX parse → imprecise-family intercept → literal fixups → lists
+ * → SPDX's license names → use-restriction and hedge guards → ScanCode's license names →
  * spdx-correct guess → unknown. A label that states an exception has the license before its `with`
  * read by the same steps. correct() never sees input an earlier step resolves, so only its own
  * guesses carry source "corrected".
@@ -58,6 +58,18 @@ const MAX_LABEL_LENGTH = 500;
 
 /** The most characters an SPDX expression may have: room for some 200 licenses. */
 const MAX_EXPRESSION_LENGTH = 5_000;
+
+/**
+ * The key a registry or manifest writes before a license: PyPI's `License :: OSI Approved ::`,
+ * `license:`, `license=`, `SPDX-License-Identifier:`.
+ */
+const REGISTRY_KEY =
+  /^(?:license\s*::\s*(?:osi approved\s*::\s*)?|(?:license|spdx-license-identifier)\s*[:=]\s*)/i;
+
+/**
+ * A mark that separates the licenses of a list, `MIT; ISC`; not a colon of or before an address.
+ */
+const LIST_SEPARATOR = /[,;]|:(?!\/\/|\s*https?:\/\/)/;
 
 /** Spelled-out GNU family words, keyed to the short family name they stand for. */
 const SPELLED_GNU_FAMILY: ReadonlyMap<string, string> = new Map([
@@ -172,19 +184,19 @@ function spdxCorrectGuess(label: string): string | null {
 }
 
 /**
- * True when a comma-bearing raw value is a list of licenses - every comma-separated part is
+ * True when a raw value is a list of licenses - it has separators and every part between them is
  * independently license-like (parses, is a published name, or corrects). Such lists must never
  * reach the name lookup, where "MIT, CMU" spells MIT-CMU, nor correct(): correct("MIT,Apache-2.0")
  * returns "Apache-2.0", silently dropping MIT. A comma inside a single license name ("Apache
  * License, Version 2.0") is not a list - its parts ("Version 2.0") are not license-like - and stays
  * correctable.
  */
-function isCommaLicenseList(value: string): boolean {
-  if (!value.includes(",")) {
+function isLicenseList(value: string): boolean {
+  if (!LIST_SEPARATOR.test(value)) {
     return false;
   }
 
-  return value.split(",").every((part) => {
+  return value.split(LIST_SEPARATOR).every((part) => {
     const candidate = part.trim();
 
     if (candidate === "") {
@@ -384,7 +396,7 @@ function byName(label: string): NormalizeResult | undefined {
     return { expression: canonicalizeExpression(asRawLicense(fixup)), source: "named" };
   }
 
-  if (isCommaLicenseList(trimmed)) {
+  if (isLicenseList(trimmed)) {
     return UNKNOWN_RESULT;
   }
 
@@ -416,8 +428,30 @@ function byName(label: string): NormalizeResult | undefined {
 }
 
 /**
+ * The license a label names twice, as `Mozilla Public License 2.0 (MPL 2.0)` does; unknown when the
+ * parenthetical names another license, as in `MIT (CMU)`. Undefined when either half names none.
+ */
+function namedTwice(label: string): NormalizeResult | undefined {
+  const open = label.lastIndexOf("(");
+
+  if (open < 1 || !label.endsWith(")")) {
+    return undefined;
+  }
+
+  const name = byName(label.slice(0, open))?.expression;
+  const parenthetical = byName(label.slice(open + 1, -1))?.expression;
+
+  if (!name || !parenthetical) {
+    return undefined;
+  }
+
+  return name === parenthetical ? { expression: name, source: "named" } : UNKNOWN_RESULT;
+}
+
+/**
  * Normalize one raw license string: what its name says, else the license and exception it states,
- * else a guarded spdx-correct guess, else unknown. `[[clarify]]` is the escape hatch.
+ * else a guarded spdx-correct guess, else unknown. A registry key before the name is ignored.
+ * `[[clarify]]` is the escape hatch.
  *
  * Every non-null result is CANONICAL: the resolved text flows through {@link
  * canonicalizeExpression} before it leaves, so there is no intermediate verbatim-normalized state
@@ -435,7 +469,16 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
     return exactExpression(label) ?? UNKNOWN_RESULT;
   }
 
-  return byName(label) ?? (statesException(label) ? withStatedException(label) : guessed(label));
+  const name = label.replace(REGISTRY_KEY, "");
+  const result =
+    namedTwice(name) ??
+    byName(name) ??
+    (statesException(name) ? withStatedException(name) : guessed(name));
+
+  // An id behind a registry key is not the raw value itself.
+  return name !== label && result.expression !== null && result.source === "generator"
+    ? { ...result, source: "named" }
+    : result;
 }
 
 const UNKNOWN_FINDING: LicenseFinding = {

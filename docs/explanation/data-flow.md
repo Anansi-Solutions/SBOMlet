@@ -295,14 +295,18 @@ one [`LicenseFinding`](../glossary.md#license-finding) to every package,
 including the packages with no claims at all. For each package it runs every raw
 claim string through `normalizeRaw`. A string over 500 characters is license text
 rather than a name: it is unknown unless it is an SPDX expression, which may have
-up to 5,000. Otherwise `normalizeRaw` tries, in order:
+up to 5,000. A registry key in front of the name (`License :: OSI Approved ::`,
+`license:`, `license=`, `SPDX-License-Identifier:`) is dropped. Where a
+parenthetical follows (`MIT License (MIT)`) and both halves name a license, the
+result is that license when they agree and unknown when they do not. Otherwise
+`normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
 2. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
    family label like `BSD`, `Apache`, or `GPL` is recorded faithfully as
    imprecise and never guessed into a precise SPDX id;
 3. precise-label and Debian shorthand fixups that no published name covers;
-4. unknown for a comma-separated list of licenses;
+4. unknown for a list of licenses separated by commas, semicolons or colons;
 5. an exact lookup in SPDX's license ids and names, which ignores case, separators,
    and words such as "the" and "version";
 6. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and

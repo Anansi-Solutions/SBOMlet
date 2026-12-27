@@ -53,6 +53,9 @@ describe("foldLicenseName", () => {
     ["GPL3", "GPL 3.0"],
     ["LGPLv2.1", "LGPL 2.1"],
     ["GPLv2+", "GPL-2.0+"],
+    ["(Apache License 2.0)", "Apache License 2.0"],
+    ["MIT License;", "MIT"],
+    ["Sun PPP License (2000)", "Sun PPP License(2000)"],
   ])("%p and %p are one name", (a, b) => {
     expect(foldLicenseName(a)).toBe(foldLicenseName(b));
   });
@@ -67,6 +70,10 @@ describe("foldLicenseName", () => {
     ["~MIT~", "MIT"],
     ["MIT-like", "MIT"],
     ["MIT (modified)", "MIT"],
+    ["MIT (CMU)", "MIT CMU"],
+    ["MIT; CMU", "MIT CMU"],
+    ["MIT: CMU", "MIT CMU"],
+    ["MIT) CMU", "MIT CMU"],
   ])("%p and %p are two names", (a, b) => {
     expect(foldLicenseName(a)).not.toBe(foldLicenseName(b));
   });

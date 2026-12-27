@@ -210,44 +210,27 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     });
   });
 
-  test('juniversalchardet\'s PARALLEL "GNU LESSER GENERAL PUBLIC LICENSE, version 3 (LGPL-3.0)" stays an honest UNKNOWN — an asymmetry with its GPL sibling above, locked as-observed', () => {
+  test("juniversalchardet's LGPL label names LGPL-3.0-only twice, in words and as an id", () => {
     const result = normalizeRaw(
       asRawLicense("GNU LESSER GENERAL PUBLIC LICENSE, version 3 (LGPL-3.0)"),
     );
 
-    // LOCKED: despite the identical structure and an explicit "(LGPL-3.0)"
-    // hint, correct() fails to resolve this one while its GPL sibling (same
-    // POM, same author, same wording pattern) DOES resolve — an inconsistent
-    // guess/no-guess split, flagged to 17-06.
-    expect(result.expression).toBeNull();
-    expect(result.source).toBe("generator");
+    expect(result).toEqual({ expression: canon("LGPL-3.0-only"), source: "named" });
   });
 
-  test("the juniversalchardet triple claim: each of the three raws normalizes SEPARATELY, and the genuinely-unknown LGPL member collapses the WHOLE app-scope finding to unknown (app-scope all-or-nothing, INV-04's conservative posture)", () => {
+  test("juniversalchardet's three claims all resolve and combine into one expression", () => {
     const claims: LicenseClaim[] = [
       claim("Mozilla Public License Version 1.1", "name"),
       claim("GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)", "name"),
       claim("GNU LESSER GENERAL PUBLIC LICENSE, version 3 (LGPL-3.0)", "name"),
     ];
-    // Each claim's OWN normalizeRaw outcome is exactly the three locks above
-    // — never joined, never guessed at the claim level.
-    const perClaim = claims.map((c) => normalizeRaw(c.raw).expression);
-
-    expect(perClaim.map((e) => widen(e))).toEqual(["MPL-1.1", "GPL-3.0-or-later", null]);
-
     const { model } = annotateFindings(modelOf(pkg("juniversalchardet", "2.5.0", claims)), []);
-    const finding = model.packages[0]!.finding;
+    const finding = model.packages[0]!.finding!;
 
-    // LOCKED: two of three sub-licenses resolve, but the third's genuine
-    // unknown forces the combined app-scope finding to unknown — partial
-    // knowledge never hides a potential obligation (findingFromClaims).
-    expect(finding).toEqual({
-      expression: null,
-      elected: null,
-      source: "generator",
-      confidence: "none",
-      observedExpressions: [canon("GPL-3.0-or-later"), canon("MPL-1.1")],
-    });
+    expect(widen(finding.expression)).toBe("GPL-3.0-or-later AND LGPL-3.0-only AND MPL-1.1");
+    expect(finding.correctedFrom).toEqual([
+      asRawLicense("GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)"),
+    ]);
   });
 });
 
@@ -275,12 +258,17 @@ describe("normalizeRaw — guards", () => {
     expect(normalizeRaw(asRawLicense("   ")).expression).toBeNull();
   });
 
-  test.each(["MIT,Apache-2.0", "MIT, CMU", "HPND, DOC"])(
-    "the comma list %p is unknown, never the one license its words also spell",
-    (raw) => {
-      expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
-    },
-  );
+  test.each([
+    "MIT,Apache-2.0",
+    "MIT, CMU",
+    "HPND, DOC",
+    "MIT; CMU",
+    "MIT: CMU",
+    "HPND; DOC",
+    "Apache-2.0; MIT",
+  ])("the list %p is unknown, never the one license its words also spell", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+  });
 });
 
 describe("normalizeRaw — a correction must keep what the label states", () => {
@@ -323,7 +311,7 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
-  test.each(["MIT -> see LICENSE", "MIT => BUSL", "License = MIT", "MIT <2015>"])(
+  test.each(["MIT -> see LICENSE", "MIT => BUSL", "MIT = Expat", "MIT <2015>"])(
     "%p holds a comparison mark, so it is unknown even without a version",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
@@ -333,7 +321,8 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   test.each([
     ["MIT <https://opensource.org/licenses/MIT>", "MIT"],
     ["Apache License 2.0 <http://www.apache.org/licenses/LICENSE-2.0>", "Apache-2.0"],
-  ])("the angle brackets around the address in %p are no comparison", (raw, expected) => {
+    ["MIT License: https://opensource.org/licenses/MIT", "MIT"],
+  ])("the address in %p is neither a comparison nor a second license", (raw, expected) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canon(expected),
       source: "corrected",
@@ -512,11 +501,8 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     ["Apache Software License 2.0", "Apache-2.0"],
     ["Apache Public License 2.0", "Apache-2.0"],
     ["Apache License Version 2.0, January 2004", "Apache-2.0"],
-    ["The MIT License (MIT)", "MIT"],
-    ["MIT (X11)", "MIT"],
     ["New BSD License", "BSD-3-Clause"],
     ["Modified BSD License", "BSD-3-Clause"],
-    ["Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"],
     ["Zlib/libpng", "Zlib"],
     ["zlib/libpng License", "Zlib"],
   ])("spdx-correct resolves the alias or respelling %p to %p", (raw, expected) => {
@@ -573,6 +559,78 @@ describe("normalizeRaw — a published license name", () => {
       expression: canon(expected),
       source: "named",
     });
+  });
+
+  test.each([
+    ["License :: OSI Approved :: MIT License", "MIT"],
+    ["License :: OSI Approved :: GNU Affero General Public License v3", "AGPL-3.0-only"],
+    ["License :: The Unlicense (Unlicense)", "Unlicense"],
+    ["license: MIT", "MIT"],
+    ["license=MIT", "MIT"],
+    ['license = "Apache-2.0"', "Apache-2.0"],
+    ["SPDX-License-Identifier: MIT OR Apache-2.0", "Apache-2.0 OR MIT"],
+  ])("the registry key in %p is not part of the name %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test("a registry key does not hide what follows it", () => {
+    const family = normalizeRaw(asRawLicense("License :: OSI Approved :: BSD License"));
+
+    expect(family.impreciseFamily).toBe("BSD");
+
+    for (const raw of [
+      "License: UNLICENSED",
+      "license=>=2",
+      "License :: Other/Proprietary License",
+    ]) {
+      expect(normalizeRaw(asRawLicense(raw)).expression).toBeNull();
+    }
+  });
+
+  test.each(["license:", "License :: OSI Approved ::", "SPDX-License-Identifier:"])(
+    "the registry key %p with nothing after it is unknown",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+    },
+  );
+
+  test.each([
+    ["MIT License (MIT)", "MIT"],
+    ["The MIT License (MIT)", "MIT"],
+    ["Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"],
+    ["GNU General Public License v3 (GPLv3)", "GPL-3.0-only"],
+    ["GNU General Public License v3 or later (GPLv3+)", "GPL-3.0-or-later"],
+    ["License :: OSI Approved :: GNU Lesser General Public License v3 (LGPLv3)", "LGPL-3.0-only"],
+    ["Microsoft Reciprocal License (MS-RL)", "MS-RL"],
+  ])("%p names %p twice", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each(["MIT (CMU)", "MIT (X11)", "HPND (DOC)", "Apache License 2.0 (MIT)"])(
+    "%p names two licenses, so it is unknown",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+    },
+  );
+
+  test.each([
+    ["Apache License 2.0 (see the NOTICE file)", "Apache-2.0"],
+    ["Elastic License 2.0 (ELv2)", "Elastic-2.0"],
+  ])("a parenthetical that names no license leaves %p to the later steps", (raw, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
+  });
+
+  test.each([
+    ["(BSD)", "BSD"],
+    ["GPL;", "GPL"],
+  ] as const)("the marks around %p are no part of the name", (raw, family) => {
+    expect(normalizeRaw(asRawLicense(raw)).impreciseFamily).toBe(family);
   });
 
   test.each([

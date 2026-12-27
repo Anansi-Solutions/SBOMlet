@@ -40,7 +40,8 @@ We look the name up, in two lists whose authority decides their place:
 - **ScanCode LicenseDB's names** describe a license text ("CMU Style"). They are
   looked up only after the use-restriction and hedge guards.
 
-A comma list is never looked up. In "GPL 2.0 with Classpath exception" the
+A list of licenses is never looked up. A registry key such as `License ::` is
+dropped first, and "X (Y)" is a license when X and Y both name it. In "GPL 2.0 with Classpath exception" the
 license is looked up alone, and the exception is attached when it names one
 registered exception: "GPL-2.0 with GCC exception" leaves open which is meant.
 `spdx-correct` stays last, still guarded, for spellings such as "New BSD
@@ -48,7 +49,7 @@ License". Only its results carry the `(corrected from "…")` note.
 
 Two spellings are one name when they differ in case, separators, "the", a final
 "license", the "version" before a number, or a final `.0`. Any other character
-counts, so "GPL (>= 2.0)" is not "GPL 2.0".
+counts, parentheses, `;` and `:` included, so "MIT (CMU)" is not `MIT-CMU`.
 
 Tests keep the table honest. They fail when a name stands for two licenses, when
 it states a family, version or later-versions grant its license does not carry,

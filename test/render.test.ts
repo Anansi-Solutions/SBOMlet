@@ -4102,7 +4102,7 @@ describe("License column: a corrected finding names the label it was corrected f
   test("the marker truncates each label to 80 characters and names at most 3", () => {
     const labels = [
       "Apache Software License 2.0",
-      "The MIT License (MIT)",
+      "Simplified BSD License",
       "New BSD License",
       "Zlib/libpng",
     ];

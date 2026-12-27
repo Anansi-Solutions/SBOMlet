@@ -26,7 +26,10 @@ const SPDX_LICENSE_LIST_FILE = join(
 );
 
 /** Characters that only separate words; a dot between two digits belongs to a version. */
-const SEPARATORS = /(?:[\s\-_,()"'“”‘’:;]|(?<!\d)\.|\.(?!\d))+/g;
+const SEPARATORS = /(?:[\s\-_,"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
+
+/** Marks that can set two licenses apart: `MIT (CMU)` and `MIT; CMU` are not MIT-CMU. */
+const DIVIDERS = /[();:]/g;
 
 /**
  * `version` or `v` standing before a number, or `v` glued to one: `version 2.0`, `v 2.0`, `v2.0`.
@@ -35,6 +38,26 @@ const VERSION_MARKER = /\b(?:version |v ?)(?=\d)/g;
 
 /** A number or dotted version: `3`, `3.0`, `1.0.5`. */
 const VERSION_NUMBER = /\d+(?:\.\d+)*/g;
+
+/** `key`, its words separated by one space, without the dividers that stand around the whole. */
+function withoutOuterDividers(key: string): string {
+  const words = key.split(" ");
+  const isDivider = (word: string | undefined): boolean =>
+    word !== undefined && word.length === 1 && "();:".includes(word);
+  let start = 0;
+  let end = words.length;
+
+  while (isDivider(words[start])) {
+    start++;
+  }
+
+  // The parenthesis that ends `Sun PPP License (2000)` closes one inside the name.
+  while (end > start && isDivider(words[end - 1]) && (start > 0 || words[end - 1] !== ")")) {
+    end--;
+  }
+
+  return words.slice(start, end).join(" ");
+}
 
 /**
  * The key two spellings of one license name share.
@@ -48,15 +71,19 @@ const VERSION_NUMBER = /\d+(?:\.\d+)*/g;
  * - the `.0` a version ends in: `GPL 3.0` is `GPL 3`.
  *
  * `licence` anywhere else is respelled `license`, and a number glued to a family name is set apart
- * (`GPLv3` is `GPL v3`). Every other character is part of the key, so `GPL 2.0+`, `GPL (>= 2.0)`
- * and `MIT*` equal no name written without the mark.
+ * (`GPLv3` is `GPL v3`). Every other character is part of the key, so `GPL 2.0+`, `MIT*` and
+ * `MIT (CMU)` equal no name written without the mark; only a parenthesis, `;` or `:` around the
+ * whole name is dropped.
  */
 export function foldLicenseName(name: string): string {
-  return name
+  const spaced = name
     .toLowerCase()
     .replace(FAMILY_NAME, "$1 ")
+    .replace(DIVIDERS, " $& ")
     .replace(SEPARATORS, " ")
-    .trim()
+    .trim();
+
+  return withoutOuterDividers(spaced)
     .replace(/(?<![^ ])licence(?![^ ])/g, "license")
     .replace(/^the (?=.)/, "")
     .replace(/(?<=.) license$/, "")
