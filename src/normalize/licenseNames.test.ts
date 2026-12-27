@@ -105,6 +105,12 @@ describe("the license name table", () => {
     expect([...LICENSE_NAME_TABLE.published.keys()].filter(statesException)).toEqual([]);
   });
 
+  test("every imprecise-family label is written as the folded key it is looked up by", () => {
+    const labels = [...AMBIGUOUS_FAMILY.keys()];
+
+    expect(labels.map(foldLicenseName)).toEqual(labels);
+  });
+
   test("no key is a label the imprecise-family intercept handles", () => {
     expect([...AMBIGUOUS_FAMILY.keys()].filter((label) => publishedNameOf(label))).toEqual([]);
   });

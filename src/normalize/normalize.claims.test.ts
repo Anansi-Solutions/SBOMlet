@@ -255,6 +255,13 @@ describe("normalizeRaw — guards", () => {
     expect(normalizeRaw(asRawLicense("SEE LICENSE IN LICENSE.md")).expression).toBeNull();
   });
 
+  test.each(["+", " + ", "++", "(", ")", ",", "+,+", "-", "."])(
+    "the punctuation-only or broken label %p is unknown and never throws",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+    },
+  );
+
   test("empty and whitespace input degrade to unknown without throwing", () => {
     expect(normalizeRaw(asRawLicense("")).expression).toBeNull();
     expect(normalizeRaw(asRawLicense("   ")).expression).toBeNull();
@@ -536,6 +543,24 @@ describe("normalizeRaw — imprecise family labels", () => {
     expect(result.expression).toBeNull();
     expect(result.imprecise).toBe(true);
     expect(result.impreciseFamily).toBe("BSD");
+  });
+
+  test.each([
+    ["The BSD License", "BSD"],
+    ["BSD Licence", "BSD"],
+    ["BSD-License", "BSD"],
+    ["Apache License", "Apache"],
+    ["The Apache Software License", "Apache"],
+    ["The GNU General Public License", "GPL"],
+    ["GNU Lesser General Public", "LGPL"],
+    ["The AGPL Licence", "AGPL"],
+  ] as const)("%p spells the imprecise %p family", (raw, family) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: null,
+      source: "generator",
+      imprecise: true,
+      impreciseFamily: family,
+    });
   });
 
   test('"Apache Software License" (no version) is imprecise family "Apache", not a guessed Apache-2.0', () => {

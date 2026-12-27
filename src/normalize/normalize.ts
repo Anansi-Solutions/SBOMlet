@@ -44,7 +44,7 @@ import {
   type ExpressionNode,
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
-import { publishedNameOf, type PublishedName } from "./licenseNames";
+import { foldLicenseName, publishedNameOf, type PublishedName } from "./licenseNames";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 
 /**
@@ -103,35 +103,30 @@ const HEDGEABLE_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
  * would otherwise GUESS to a precise variant (correct("BSD")/correct("BSD License") → BSD-2-Clause;
  * correct("Apache Software License")/correct("Apache") → Apache-2.0). We intercept these BEFORE
  * correct() and represent them faithfully as the imprecise family, never the guess. The key is the
- * case-folded trimmed raw; the value is the family token carried on the finding.
+ * label folded by {@link foldLicenseName}, so `The BSD Licence` is `bsd`; the value is the family
+ * token carried on the finding.
  *
  * Small, reviewable, literal - the copyleft.ts / trove.ts idiom. Labels that carry a version
  * ("Apache License, Version 2.0") are deliberately ABSENT: they name one license.
  */
 export const AMBIGUOUS_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
   ["bsd", "BSD"],
-  ["bsd license", "BSD"],
   ["apache", "Apache"],
-  ["apache software license", "Apache"],
+  ["apache software", "Apache"],
   // Bare GNU-family labels: correct() GUESSES these to a precise variant (correct("GPL") →
   // GPL-3.0-or-later) - a confident-but-wrong copyleft id. Represented faithfully as the imprecise
   // family so the policy engine routes them to the could-be-copyleft review lane
   // (COULD_BE_COPYLEFT_FAMILIES) rather than a fabricated copyleft fail.
   ["gpl", "GPL"],
-  ["gpl license", "GPL"],
   ["agpl", "AGPL"],
-  ["agpl license", "AGPL"],
   ["lgpl", "LGPL"],
-  ["lgpl license", "LGPL"],
-  // Spelled-out GNU family names, both spellings: all carry no version, and correct() guesses a
-  // precise id from every one - including a family FLIP for the British "GNU Lesser General Public
-  // Licence" (→ GPL-3.0-or-later, dropping "Lesser"). Real Maven POMs carry exactly these labels.
-  ["gnu general public license", "GPL"],
-  ["gnu general public licence", "GPL"],
-  ["gnu lesser general public license", "LGPL"],
-  ["gnu lesser general public licence", "LGPL"],
-  ["gnu affero general public license", "AGPL"],
-  ["gnu affero general public licence", "AGPL"],
+  // Spelled-out GNU family names, in the folded form that drops "license" or "licence": all carry
+  // no version, and correct() guesses a precise id from every one - including a family FLIP for the
+  // British "GNU Lesser General Public Licence" (→ GPL-3.0-or-later, dropping "Lesser"). Real Maven
+  // POMs carry exactly these labels.
+  ["gnu general public", "GPL"],
+  ["gnu lesser general public", "LGPL"],
+  ["gnu affero general public", "AGPL"],
   // Bare EUPL: EUPL is STRONG copyleft, but spdx-correct cross-maps the bare label to the
   // PERMISSIVE "UPL-1.0" (Universal Permissive License) - a copyleft→permissive mis-guess that
   // would silently pass the gate (default:ok). Intercept it as the imprecise copyleft family so it
@@ -140,7 +135,6 @@ export const AMBIGUOUS_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
   // stay copyleft (precise path), OSL/CeCILL/EPL/CC-BY-SA/GFDL/RPL/APSL correct() to null (unknown,
   // gated).
   ["eupl", "EUPL"],
-  ["eupl license", "EUPL"],
 ]);
 
 /**
@@ -181,6 +175,15 @@ function isBareConnective(raw: string): boolean {
   return SPDX_CONNECTIVES.has(raw.trim().toLowerCase());
 }
 
+/** The id spdx-correct guesses for `label`, or null; it throws on some labels, such as `+`. */
+function spdxCorrectGuess(label: string): string | null {
+  try {
+    return correct(label);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * True when a comma-bearing raw value is a list of licenses - every comma-separated part is
  * independently license-like (parses, is a published name, or corrects). Such lists must never
@@ -208,7 +211,7 @@ function isCommaLicenseList(value: string): boolean {
       /* not an exact id/expression */
     }
 
-    return publishedNameOf(candidate) !== undefined || correct(candidate) !== null;
+    return publishedNameOf(candidate) !== undefined || spdxCorrectGuess(candidate) !== null;
   });
 }
 
@@ -349,7 +352,7 @@ function guardedResult(label: string, published: PublishedName | undefined): Nor
     return { expression: published.expression, source: "named" };
   }
 
-  const guess = correct(label); // never throws on non-empty input
+  const guess = spdxCorrectGuess(label);
 
   if (guess === null) {
     return UNKNOWN_RESULT;
@@ -398,10 +401,9 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
     /* fall through */
   }
 
-  const folded = trimmed.toLowerCase();
   // Intercept an ambiguous family label BEFORE correct() can fabricate a clause count.
   // Present-but-imprecise - never the guess, never unknown.
-  const family = AMBIGUOUS_FAMILY.get(folded);
+  const family = AMBIGUOUS_FAMILY.get(foldLicenseName(trimmed));
 
   if (family !== undefined) {
     return {
@@ -412,6 +414,7 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
     };
   }
 
+  const folded = trimmed.toLowerCase();
   const fixup = PRECISE_LABEL_FIXUP.get(folded) ?? DEBIAN_SHORTHAND.get(folded);
 
   if (fixup !== undefined) {
