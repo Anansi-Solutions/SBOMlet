@@ -15,8 +15,6 @@ already rejects a guess that loses something the text states, which turns a
 wrong answer into "unknown" but never into the right one. The library has had no
 functional change since March 2023.
 
-This record settles where the translation comes from.
-
 ## Decision drivers
 
 - A precise id in the report should mean the source named that license
@@ -26,50 +24,52 @@ This record settles where the translation comes from.
 
 ## Considered options
 
-1. **Keep guessing, with the guard.** Every new kind of wrong guess needs another
-   hand-written exception.
-2. **Switch to another library.** The one other guesser found on npm,
-   `license-expressions`, calls `spdx-correct` itself and inherits its guesses.
-   The remaining candidates know few or no names.
-3. **Copy `spdx-correct`'s own alias table.** The wrong guesses come from its
-   family-word step. Without that step the table resolves too few names to be
-   useful.
+1. **Keep guessing, with the guard.** Each kind of wrong guess needs an exception.
+2. **Switch to another library.** `license-expressions`, the one other guesser
+   found on npm, calls `spdx-correct` itself. The rest know few or no names.
+3. **Copy `spdx-correct`'s own alias table.** Without the family-word step it
+   resolves too few names to be useful.
 4. **Look names up in published tables,** and guess only when they have no entry.
 
 ## Decision
 
-We look the name up. The names come from two maintained lists: SPDX's own, which
-the tool already installs, and ScanCode LicenseDB's, of which we commit a copy.
-Differences in case, punctuation, and words such as "the" and "version" are
-ignored. Anything else has to match in full.
+We look the name up, in two lists whose authority decides their place:
 
-`spdx-correct` stays as the last step, still guarded, because the lists do not
-cover every spelling in use: "New BSD License" is in neither. Only its results
-carry the `(corrected from "…")` note in the report, so the note now marks a
-guess worth checking.
+- **SPDX's ids and names** come first. SPDX assigns the ids, so its name for a
+  license settles the matter, even one that says "NonCommercial" or "variant".
+- **ScanCode LicenseDB's names** describe a license text ("CMU Style"). They are
+  looked up only after the use-restriction, hedge and stated-exception guards.
 
-When two lists give one name to two licenses, the name resolves to neither until
-a maintainer records which entry to leave out, with a reason. A test fails while
-such a conflict is open.
+A comma list is never looked up, and no name stating an exception is listed.
+`spdx-correct` stays last, still guarded, for spellings such as "New BSD
+License". Only its results carry the `(corrected from "…")` note.
 
-The OSS Review Toolkit's hand-curated mapping would add more spellings. It is
-left out for now: some of its entries contradict readings the tool has already
-settled, so each needs a review of its own.
+Two spellings are one name when they differ in case, separators, "the", a final
+"license", the "version" before a number, or a final `.0`. Any other character
+counts, so "GPL (>= 2.0)" is not "GPL 2.0".
+
+Tests keep the table honest. They fail when a name stands for two licenses, when
+it states a family, version or later-versions grant its license does not carry,
+or when it leaves open which of several versions it means. Such a name is left
+out, with a reason. The resolved table is committed, so new data shows as a diff
+of the names it changes.
 
 ## Consequences
 
-- **Good:** the names SPDX publishes resolve to the license they name, and only a
-  spelling outside every table still depends on a guess.
-- **Bad / cost:** one more vendored file, refreshed by the monthly data workflow
-  with about 700 small requests, and a short list of excluded names to review
-  when the data changes.
-- **Neutral:** a GNU license name that states a version but no "or later" is the
-  `-only` id, as both lists have it. The guesser chose `-or-later` for version 3.
+- **Good:** a name SPDX publishes resolves to its license, unless it states an
+  exception, and only spellings outside both lists depend on a guess.
+- **Bad / cost:** upgrading changes outcomes. Labels that were unknown now
+  resolve, so a `[[clarify]]` entry justified by `license-not-found` can become
+  stale, and the policy is rejected until the entry is removed.
+- **Bad / cost:** a vendored file, refreshed monthly with about 700 requests, and
+  exclusions to review. Some leave out a correct name, such as "WTFPL 2.0".
+- **Neutral:** a GNU name with a version but no "or later" is the `-only` id, as
+  both lists have it, however the version is written ("GPLv3", "GPL 3.0").
 
 ## See also
 
 - Related: [ADR-0007](0007-honest-residual.md),
   [ADR-0015](0015-abstain-over-fragile-parsing.md)
-- Data: `src/policy/compat/PROVENANCE.md`
-- Code: `src/normalize/licenseNames.ts`, `src/normalize/normalize.ts`,
-  `scripts/update-license-names.ts`
+- Data: `src/policy/compat/license-name-table.json`
+- Code: `src/normalize/licenseNames.ts`,
+  `src/normalize/excludedLicenseNames.ts`, `src/normalize/normalize.ts`

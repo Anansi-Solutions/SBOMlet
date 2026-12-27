@@ -299,11 +299,15 @@ claim string through `normalizeRaw`, which tries, in order:
 2. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
    family label like `BSD`, `Apache`, or `GPL` is recorded faithfully as
    imprecise and never guessed into a precise SPDX id;
-3. an exact lookup in the license names SPDX and ScanCode LicenseDB publish, which
-   ignores case, punctuation, and words such as "the" and "version";
-4. precise-label and Debian shorthand fixups those names do not cover;
-5. a guarded `spdx-correct` guess;
-6. otherwise unknown.
+3. precise-label and Debian shorthand fixups that no published name covers;
+4. unknown for a comma-separated list of licenses;
+5. an exact lookup in SPDX's license ids and names, which ignores case, separators,
+   and words such as "the" and "version";
+6. the guards: a use restriction is unknown, a hedged family label is imprecise,
+   and a stated exception must name one registered SPDX exception;
+7. the same lookup in the names ScanCode LicenseDB publishes;
+8. a guarded `spdx-correct` guess;
+9. otherwise unknown.
 
 Step 2 applies the [honest-residual](../glossary.md#honest-residual) rule: the
 tool surfaces "this is some BSD" as a visible gap rather than inventing a clause

@@ -242,9 +242,11 @@ the honest-residual principle.
 
 `exact` means the raw value parsed as a valid SPDX expression verbatim.
 `named` means the raw value is a known name of the license, found by exact
-lookup: a name SPDX or ScanCode LicenseDB publishes, such as `"Apache License,
-Version 2.0"` for `Apache-2.0`, or a built-in entry such as Debian's `"Expat"`
-for `MIT`. `corrected` means no table lists the value and `spdx-correct` guessed
+lookup: a name SPDX publishes, such as `"Apache License, Version 2.0"` for
+`Apache-2.0`; a name ScanCode LicenseDB publishes, when the value carries no use
+restriction or hedge; or a built-in entry such as Debian's `"Expat"` for `MIT`.
+A value that states an exception is never `named`, except the built-in MySQL
+label. `corrected` means no table lists the value and `spdx-correct` guessed
 the id it means, turning `"New BSD License"` into `BSD-3-Clause`. When several
 claims combine, one corrected claim makes the finding `corrected`, and otherwise
 one named claim makes it `named`. A correction is kept only
