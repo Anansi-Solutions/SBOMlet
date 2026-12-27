@@ -448,13 +448,14 @@ command in place of a date, and on a policy run its section order is fixed: the
 H1 title (the `[document].title` from the policy, or the default), the dateless
 auto-generated header comment, the optional `[document].preamble` paragraph, the
 `Copyleft notice rules are configured in <policy>.` pointer line, the
-package-counts block (with a per-ecosystem column), the *Problematic licenses*
-table (every fail and warn verdict, then the non-blocking summary of the warns),
-the *Copyleft and special notices* section (the suppressed-workspaces list and
-the accepted container AGPL notices, when any), the *Imprecise licenses*
+package-counts block (with a per-ecosystem column), the *Policy verdicts*
+section (a Blocking table of the fail verdicts, then a Warnings table of the
+warn verdicts with their non-blocking summary), the *Copyleft and special
+notices* section when it has an entry (the suppressed-workspaces list and the
+accepted container AGPL notices), the *Imprecise licenses*
 review section when any package is imprecise, and finally the summary tables
-split into Production, Development-only, and Docker image packages. The problematic
-table carries a `Why` provenance column; the three summary tables
+split into Production, Development-only, and Docker image packages. The verdict
+tables carry a `Why` provenance column; the three summary tables
 carry Name, Ecosystem, Version, License, and Used in. Every value interpolated
 from SBOM data or the policy file routes through one cell-escaping function, a
 Markdown-injection mitigation that escapes pipes, backticks, and brackets,

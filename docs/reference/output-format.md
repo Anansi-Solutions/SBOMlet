@@ -91,8 +91,8 @@ Sections appear in this order:
 | Section | Heading | Shown when |
 | --- | --- | --- |
 | Package counts | `**Package counts:**` | always |
-| Problematic licenses | `## Problematic licenses` | policy run only |
-| Copyleft and special notices | `## Copyleft and special notices` | policy run only |
+| Policy verdicts | `## Policy verdicts` | policy run only |
+| Copyleft and special notices | `## Copyleft and special notices` | policy run only, and only when it has an entry |
 | Target compatibility | `## Target compatibility` | policy run only, and only when the target lane held an occurrence for internal use |
 | Imprecise licenses | `## Imprecise licenses (review / disambiguate)` | any [imprecise](../glossary.md#imprecise-family) package exists |
 | Assessment conflicts | `## Assessment conflicts` | any conflict marker exists |
@@ -100,7 +100,7 @@ Sections appear in this order:
 | Production dependencies | `## Production dependencies` | always |
 | Development-only dependencies | `## Development-only dependencies` | always |
 
-A run without a policy omits the policy pointer line, the Problematic section,
+A run without a policy omits the policy pointer line, the Policy verdicts section,
 and the Copyleft section; every container then classifies `production`, the
 conservative default. The Containers index and the two summary sections always
 render their heading and table header even when they hold no rows, so the
@@ -243,40 +243,44 @@ There is no standalone Docker section any more: every container package is
 listed under Production or Development-only by that container's
 classification.
 
-### Problematic licenses
+### Policy verdicts
 
 A self-contained gate report, rendered on a policy run only, before the copyleft
-section so the gate-blocking findings sit near the top.
+section so the blocking verdicts sit near the top.
 
-It is a table of every `fail` and `warn` [verdict](../glossary.md#verdict),
-grouped so one row is one (severity, purl, rule, reason) group with its
-targets deduplicated and joined. Fail rows come first, then warn rows; within
-each, rows sort by rule, then package, then targets. A package with a fail at
-one [occurrence](../glossary.md#occurrence) and a warning at another gets one
-row of each, and each row's Used-in cell names only the occurrences its own
-verdicts decided. When there is no `fail`, the line
-`✅ No blocking policy violations.` comes first, followed by the table when
-any warning exists. The columns:
+It has two sub-sections:
+
+- `### Blocking` is a table of every `fail` [verdict](../glossary.md#verdict).
+  It has a row exactly when the [gate](../glossary.md#the-gate-check) fails.
+  With no `fail`, the line `✅ No blocking policy violations.` stands in for
+  the table.
+- `### Warnings` is a table of every `warn` verdict, none of which fails the
+  gate. With no `warn`, the sub-heading is omitted too.
+
+In both tables one row is one (purl, rule, reason) group with its targets
+deduplicated and joined, and rows sort by rule, then package, then targets. A
+package with a fail at one [occurrence](../glossary.md#occurrence) and a
+warning at another gets one row in each table, and each row's Used-in cell
+names only the occurrences its own verdicts decided. The columns:
 
 | Column | Contents |
 | --- | --- |
-| Severity | `fail` (blocks the gate) or `warn` (does not) |
 | Rule | the [policy lane](../glossary.md#policy-lanes) rule that decided the verdict |
 | Name, Ecosystem, Version, License | as in the summary tables |
 | Used in | the group's targets, deduplicated and sorted |
 | Why | per-row [provenance](../glossary.md#dependency-provenance), see below |
 | Reason | the verdict's reason string |
 
-After the table, when any `warn` verdicts exist, the
-[non-blocking summary](../glossary.md#non-blocking-summary) rolls them up by
+After the Warnings table, the
+[non-blocking summary](../glossary.md#non-blocking-summary) rolls it up by
 coarse category (copyleft, target, unknown, source-available, other) with a
 count each. A parenthetical counts the warnings that `[dev_dependencies]` or
 `[os_dependencies]` downgraded from a fail, and is omitted when none were.
-Every counted warning is a `warn` row of the table above, so the line always
+Every counted warning is behind a row of the Warnings table, so the line always
 points there. For example:
 
 ```text
-_Non-blocking: 12 copyleft warning(s), 3 unknown warning(s) (4 dev-downgraded). Detailed under Problematic licenses._
+_Non-blocking: 12 copyleft warning(s), 3 unknown warning(s) (4 dev-downgraded). Detailed under Warnings._
 ```
 
 The line is omitted when there are no warnings. `generate` and `check` also
@@ -287,7 +291,7 @@ here keeps a row (its inventory table, its container subsection, Imprecise
 licenses, Assessment conflicts) is placement, normatively defined in
 [report-placement.md](./report-placement.md#invariants).
 
-This table is also where the AGPL container escalation
+The Blocking table is also where the AGPL container escalation
 (`default:agpl-container`) always surfaces, scoped to SYSTEM packages — the
 verdict-level rule that keeps an AGPL obligation from being softened by
 [`[os_dependencies]`](policy.md#os_dependencies) is
@@ -296,8 +300,9 @@ document's.
 
 ### Copyleft and special notices
 
-Rendered on a policy run only. It holds notices, not verdict rows: a copyleft
-`fail` or `warn` rows in [Problematic licenses](#problematic-licenses) above.
+Rendered on a policy run only, and only when one of its two lists has an entry;
+otherwise no heading renders at all. It holds notices, not verdict rows: a
+copyleft `fail` or `warn` rows in [Policy verdicts](#policy-verdicts) above.
 
 When the policy suppresses any workspaces, the list of them comes first. These
 are workspaces themselves distributed under a [copyleft](../glossary.md#copyleft)
@@ -309,11 +314,9 @@ Then, when a container system package's AGPL obligation was accepted via
 [`[[compatible]]`](policy.md#compatible), or demoted to `ok` by a declared
 `network = false`, a bullet list of those acceptances, each naming the rule and
 its reason. A package that fails at another occurrence is left out of it; its
-fail is in Problematic licenses.
+fail is in the Blocking table.
 
-When neither list renders, the section is the line
-`✅ No copyleft or special notices.` Which packages land in either list is
-placement, normatively defined in
+Which packages land in either list is placement, normatively defined in
 [report-placement.md](./report-placement.md#narrative-sections-verdict--or-finding-driven-deduped).
 
 ### Target compatibility
@@ -322,7 +325,7 @@ Rendered only on a policy run whose `[target]` table activates the
 compatibility lane, and only when the lane held at least one occurrence for
 internal use; otherwise no heading renders at all. A `target:boundary`,
 `target:unknown-pair`, or `target:incompatible` verdict, `warn` or `fail`, rows
-in [Problematic licenses](#problematic-licenses) instead. See
+in [Policy verdicts](#policy-verdicts) instead. See
 [policy.md#target](policy.md#target) for the profile shape and
 [dependency-classification.md](./dependency-classification.md) for how a
 verdict lands in one of the lane's five outcomes.
@@ -344,7 +347,7 @@ and the declared or registry quick check, or a cross-image license-claim
 divergence — two or more docker occurrences of the same purl declaring
 different licenses. Finding-level, like Imprecise
 licenses in the section table above: it renders whether or not the run used a
-policy, unlike Problematic licenses and Copyleft and special notices. The
+policy, unlike Policy verdicts and Copyleft and special notices. The
 section, and each trigger's own sub-table below, is omitted entirely, not
 rendered empty, when no package carries that kind of marker.
 
@@ -387,7 +390,7 @@ Which packages carry a marker is placement, normatively defined in
 [report-placement.md](./report-placement.md#narrative-sections-verdict--or-finding-driven-deduped).
 On a policy run, a conflicted package also fails — as a `conflict:scancode`
 or `conflict:cross-image-claims` row depending on the trigger — in
-[Problematic licenses](#problematic-licenses) above — the one case exempt
+[the Blocking table](#policy-verdicts) above — the one case exempt
 from that section's usual dedup against the narrative sections, since a
 conflict is always a fail
 ([report-placement.md](./report-placement.md#invariants)). The conflict

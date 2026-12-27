@@ -1632,9 +1632,9 @@ function acceptsAgplObligation(rule: string): boolean {
  * Accepted-AGPL container notices: one entry per os-scope package carrying the AGPL obligation with
  * at least one occurrence whose verdict is an acceptance - status "ok" via {@link
  * acceptsAgplObligation}. A package with no accepted occurrence contributes nothing; a package also
- * carrying a fail elsewhere is still returned here - the render layer applies the Problematic
- * dedup, matching how the flagged-copyleft rows dedup today. Sorted by purl (compareCodeUnits) for
- * determinism; each notice's targets are deduped and sorted the same way.
+ * carrying a fail elsewhere is still returned here - the render layer drops the notice of a purl
+ * with a fail verdict. Sorted by purl (compareCodeUnits) for determinism; each notice's targets are
+ * deduped and sorted the same way.
  */
 export function acceptedContainerNotices(
   model: CanonicalDependencies,

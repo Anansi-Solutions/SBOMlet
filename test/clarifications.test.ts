@@ -337,7 +337,7 @@ describe("an imported entry on the reader-facing surfaces", () => {
     );
   });
 
-  test("a fail on an imported entry rows in the Problematic roll-up like any other", () => {
+  test("a fail on an imported entry rows in the Blocking table like any other", () => {
     const { model } = annotateFindings(
       modelOf(pkg("choice-lib", "1.0.0", [claim("MIT", "spdx-id")])),
       [],
@@ -357,10 +357,10 @@ describe("an imported entry on the reader-facing surfaces", () => {
     };
     const markdown = renderMarkdown(model, view);
 
-    expect(markdown).toContain("## Problematic licenses");
+    expect(markdown).toContain("### Blocking");
     // The Rule cell escapes brackets, as it does for every other id shape.
-    expect(markdown.slice(markdown.indexOf("## Problematic licenses"))).toContain(
-      "| fail | clarifications:invalid\\[0\\] | choice-lib |",
+    expect(markdown.slice(markdown.indexOf("### Blocking"))).toContain(
+      "| clarifications:invalid\\[0\\] | choice-lib |",
     );
   });
 });

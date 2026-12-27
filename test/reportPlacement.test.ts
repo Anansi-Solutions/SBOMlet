@@ -73,7 +73,7 @@ const PLACEMENT_PATHS = [
   "app-copyleft-prod-container",
   "app-copyleft-dev-container",
   "app-copyleft-workspace-dev",
-  "problematic-dedup-keeps-inventory",
+  "blocking-row-keeps-inventory",
   "fail-and-warn-one-package",
   "imprecise-copyleft-family",
   "imprecise-permissive-family",
@@ -485,9 +485,20 @@ function containerPartition(block: string): {
       };
 }
 
-/** The Problematic licenses rows naming package `name`, each split into its trimmed cells. */
-function problematicRows(doc: string, name: string): string[][] {
-  return section(doc, "## Problematic licenses")
+type VerdictTable = "Blocking" | "Warnings";
+
+/** One sub-table of Policy verdicts, or "" when the document does not render it. */
+function verdictTable(doc: string, table: VerdictTable): string {
+  const verdicts = section(doc, "## Policy verdicts");
+  const heading = `### ${table}\n`;
+  const start = verdicts.indexOf(heading);
+
+  return start === -1 ? "" : (verdicts.slice(start + heading.length).split("\n### ")[0] ?? "");
+}
+
+/** The rows of one verdict table naming package `name`, each split into its trimmed cells. */
+function verdictRows(doc: string, table: VerdictTable, name: string): string[][] {
+  return verdictTable(doc, table)
     .split("\n")
     .filter((line) => line.startsWith("| "))
     .map((line) =>
@@ -496,12 +507,19 @@ function problematicRows(doc: string, name: string): string[][] {
         .split("|")
         .map((cell) => cell.trim()),
     )
-    .filter((cells) => cells[2] === name);
+    .filter((cells) => cells[1] === name);
 }
 
-/** True when Problematic licenses carries a row of this severity for package `name`. */
-function hasProblematicRow(doc: string, name: string, severity: "fail" | "warn"): boolean {
-  return problematicRows(doc, name).some((cells) => cells[0] === severity);
+/** True when the verdict table carries a row for package `name`. */
+function hasVerdictRow(doc: string, table: VerdictTable, name: string): boolean {
+  return verdictRows(doc, table, name).length > 0;
+}
+
+/** The Copyleft and special notices section, or "" when the document does not render it. */
+function copyleftNotices(doc: string): string {
+  const heading = "## Copyleft and special notices";
+
+  return doc.includes(heading) ? section(doc, heading) : "";
 }
 
 const UNKNOWN_WARN = ["[unknown]", 'handling = "warn"', ""].join("\n");
@@ -733,9 +751,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("mystery-pkg"),
+      hasVerdictRow(doc, "Blocking", "mystery-pkg"),
       slug,
-      'a copyleft package on an unrecognized purl ecosystem baked into a production container fails "default:copyleft" and rows in Problematic (the allowlist fails safe)',
+      'a copyleft package on an unrecognized purl ecosystem baked into a production container fails "default:copyleft" and rows in the Blocking table (the allowlist fails safe)',
     );
     const { system, application } = containerPartition(containerSubsection(doc, PROD_CONTAINER));
 
@@ -771,14 +789,14 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      hasProblematicRow(doc, "gpl-tool", "warn"),
+      hasVerdictRow(doc, "Warnings", "gpl-tool"),
       slug,
-      "an os-downgraded warn rows in Problematic licenses with Severity warn",
+      "an os-downgraded warn rows in the Warnings table",
     );
     assertPlacement(
-      !section(doc, "## Copyleft and special notices").includes("gpl-tool"),
+      !doc.includes("## Copyleft and special notices"),
       slug,
-      "routine system copyleft (non-AGPL) is excluded from the Copyleft section regardless of verdict",
+      "routine system copyleft (non-AGPL) is no Copyleft notice, so with nothing else to list the section does not render beside the warning",
     );
     const { system } = containerPartition(containerSubsection(doc, PROD_CONTAINER));
 
@@ -814,9 +832,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("gpl-tool"),
+      hasVerdictRow(doc, "Blocking", "gpl-tool"),
       slug,
-      "the fail rows in Problematic licenses",
+      "the fail rows in the Blocking table",
     );
   },
 
@@ -845,10 +863,10 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      !section(doc, "## Problematic licenses").includes("gpl-tool") &&
-        !section(doc, "## Copyleft and special notices").includes("gpl-tool"),
+      !section(doc, "## Policy verdicts").includes("gpl-tool") &&
+        !copyleftNotices(doc).includes("gpl-tool"),
       slug,
-      "an ignored os-scope copyleft package is neither Problematic nor a Copyleft notice",
+      "an ignored os-scope copyleft package is neither a verdict row nor a Copyleft notice",
     );
     const { system } = containerPartition(containerSubsection(doc, PROD_CONTAINER));
 
@@ -884,7 +902,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:agpl-container",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("agpl-daemon"),
+      hasVerdictRow(doc, "Blocking", "agpl-daemon"),
       slug,
       'an AGPL system package fails "default:agpl-container" even under os_dependencies = "warn" — the warn knob cannot soften the container AGPL escalation',
     );
@@ -924,7 +942,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "ok",
       "compatible[0]",
     );
-    const copyleft = section(doc, "## Copyleft and special notices");
+    const copyleft = copyleftNotices(doc);
 
     assertPlacement(
       copyleft.includes("agpl-daemon") && copyleft.includes("accepted via compatible\\[0\\]"),
@@ -932,9 +950,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "an accepted AGPL system package renders as a non-blocking notice in Copyleft and special notices",
     );
     assertPlacement(
-      !section(doc, "## Problematic licenses").includes("agpl-daemon"),
+      !section(doc, "## Policy verdicts").includes("agpl-daemon"),
       slug,
-      "an accepted AGPL system package must not row in Problematic",
+      "an accepted AGPL system package must not row in Policy verdicts",
     );
     assertPlacement(
       verdicts.every((v) => v.status !== "fail"),
@@ -974,14 +992,14 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:agpl-container",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("relay-imprecise"),
+      hasVerdictRow(doc, "Blocking", "relay-imprecise"),
       slug,
-      'an imprecise bare-"AGPL" system package fails "default:agpl-container" and rows in Problematic',
+      'an imprecise bare-"AGPL" system package fails "default:agpl-container" and rows in the Blocking table',
     );
     assertPlacement(
       section(doc, "## Imprecise licenses (review / disambiguate)").includes("relay-imprecise"),
       slug,
-      "it also rows in Imprecise licenses — the overlap with Problematic is by design",
+      "it also rows in Imprecise licenses — the overlap with Policy verdicts is by design",
     );
   },
 
@@ -1025,7 +1043,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "ok",
       "compatible[0]",
     );
-    const copyleft = section(doc, "## Copyleft and special notices");
+    const copyleft = copyleftNotices(doc);
 
     assertPlacement(
       copyleft.includes("relay-imprecise") && copyleft.includes("accepted via compatible\\[0\\]"),
@@ -1038,9 +1056,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "it still rows in Imprecise licenses regardless of the accepted verdict",
     );
     assertPlacement(
-      !section(doc, "## Problematic licenses").includes("relay-imprecise"),
+      !section(doc, "## Policy verdicts").includes("relay-imprecise"),
       slug,
-      "an accepted package must not row in Problematic",
+      "an accepted package must not row in Policy verdicts",
     );
   },
 
@@ -1084,14 +1102,14 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:agpl-container",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("shared-agpl-daemon"),
+      hasVerdictRow(doc, "Blocking", "shared-agpl-daemon"),
       slug,
-      "the unaccepted occurrence's fail rows the purl in Problematic",
+      "the unaccepted occurrence's fail rows the purl in the Blocking table",
     );
     assertPlacement(
-      !section(doc, "## Copyleft and special notices").includes("shared-agpl-daemon"),
+      !copyleftNotices(doc).includes("shared-agpl-daemon"),
       slug,
-      "a purl already in Problematic never also shows an accepted-AGPL notice",
+      "a purl with a Blocking row never also shows an accepted-AGPL notice",
     );
   },
 
@@ -1120,9 +1138,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("metrics-tool"),
+      hasVerdictRow(doc, "Blocking", "metrics-tool"),
       slug,
-      "a golang copyleft package baked into a production container fails default:copyleft and rows in Problematic",
+      "a golang copyleft package baked into a production container fails default:copyleft and rows in the Blocking table",
     );
     const { application } = containerPartition(containerSubsection(doc, PROD_CONTAINER));
 
@@ -1158,10 +1176,10 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      hasProblematicRow(doc, "dev-tool-lib", "warn") &&
-        !section(doc, "## Copyleft and special notices").includes("dev-tool-lib"),
+      hasVerdictRow(doc, "Warnings", "dev-tool-lib") &&
+        !copyleftNotices(doc).includes("dev-tool-lib"),
       slug,
-      "an app-ecosystem copyleft package in a [[docker.development]] container dev-downgrades to a Problematic warn row, not a Copyleft row",
+      "an app-ecosystem copyleft package in a [[docker.development]] container dev-downgrades to a Warnings row, not a Copyleft row",
     );
     const devSection = section(doc, "## Development-only dependencies");
 
@@ -1203,10 +1221,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      hasProblematicRow(doc, "doc-tool", "warn") &&
-        !section(doc, "## Copyleft and special notices").includes("doc-tool"),
+      hasVerdictRow(doc, "Warnings", "doc-tool") && !copyleftNotices(doc).includes("doc-tool"),
       slug,
-      "a workspace dev-dependency copyleft package dev-downgrades to warn and rows in Problematic licenses, not in Copyleft and special notices",
+      "a workspace dev-dependency copyleft package dev-downgrades to warn and rows in the Warnings table, not in Copyleft and special notices",
     );
     assertPlacement(
       appTableOnly(doc, "## Development-only dependencies").includes("doc-tool"),
@@ -1215,8 +1232,8 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
     );
   },
 
-  "problematic-dedup-keeps-inventory": () => {
-    const slug = "problematic-dedup-keeps-inventory";
+  "blocking-row-keeps-inventory": () => {
+    const slug = "blocking-row-keeps-inventory";
     const purl = asPurl("pkg:npm/prod-copyleft@1.0.0");
     const { doc, verdicts, scoped } = buildScenario(
       [
@@ -1239,12 +1256,12 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("prod-copyleft"),
+      hasVerdictRow(doc, "Blocking", "prod-copyleft"),
       slug,
-      "a workspace production copyleft package fails default:copyleft and rows in Problematic",
+      "a workspace production copyleft package fails default:copyleft and rows in the Blocking table",
     );
     assertPlacement(
-      !section(doc, "## Copyleft and special notices").includes("prod-copyleft"),
+      !copyleftNotices(doc).includes("prod-copyleft"),
       slug,
       "a failing package never rows in Copyleft and special notices",
     );
@@ -1287,20 +1304,20 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "warn",
       "default:copyleft",
     );
-    const rows = problematicRows(doc, "split-copyleft");
+    const blocking = verdictRows(doc, "Blocking", "split-copyleft");
+    const warnings = verdictRows(doc, "Warnings", "split-copyleft");
 
     assertPlacement(
-      rows.length === 2 &&
-        rows[0]?.[0] === "fail" &&
-        rows[0][6] === WORKSPACE &&
-        rows[1]?.[0] === "warn" &&
-        rows[1][6] === WORKSPACE_B,
+      blocking.length === 1 &&
+        blocking[0]?.[5] === WORKSPACE &&
+        warnings.length === 1 &&
+        warnings[0]?.[5] === WORKSPACE_B,
       slug,
-      "the package gets a fail row naming only the production workspace, then a warn row naming only the dev workspace",
+      "the package gets a Blocking row naming only the production workspace and a Warnings row naming only the dev workspace",
     );
     assertPlacement(
       appTableOnly(doc, "## Production dependencies").includes("split-copyleft") &&
-        !section(doc, "## Copyleft and special notices").includes("split-copyleft"),
+        !copyleftNotices(doc).includes("split-copyleft"),
       slug,
       "it keeps its Production dependencies row and never rows in Copyleft and special notices",
     );
@@ -1335,10 +1352,10 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       'a bare "GPL" app package warns "default:imprecise-copyleft" and rows in Imprecise licenses',
     );
     assertPlacement(
-      hasProblematicRow(doc, "bare-gpl-lib", "warn") &&
-        !section(doc, "## Copyleft and special notices").includes("bare-gpl-lib"),
+      hasVerdictRow(doc, "Warnings", "bare-gpl-lib") &&
+        !copyleftNotices(doc).includes("bare-gpl-lib"),
       slug,
-      "the imprecise-copyleft warn also rows in Problematic licenses, and never in Copyleft and special notices",
+      "the imprecise-copyleft warn also rows in the Warnings table, and never in Copyleft and special notices",
     );
   },
 
@@ -1371,10 +1388,10 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       'a bare "BSD" app package warns "default:imprecise" and rows in Imprecise licenses',
     );
     assertPlacement(
-      hasProblematicRow(doc, "bare-bsd-lib", "warn") &&
-        !section(doc, "## Copyleft and special notices").includes("bare-bsd-lib"),
+      hasVerdictRow(doc, "Warnings", "bare-bsd-lib") &&
+        !copyleftNotices(doc).includes("bare-bsd-lib"),
       slug,
-      "the warn also rows in Problematic licenses, never in Copyleft and special notices",
+      "the warn also rows in the Warnings table, never in Copyleft and special notices",
     );
   },
 
@@ -1407,9 +1424,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       'a package with no license claim under [unknown] handling = "warn" counts under Unknown license',
     );
     assertPlacement(
-      hasProblematicRow(doc, "unknown-lib", "warn"),
+      hasVerdictRow(doc, "Warnings", "unknown-lib"),
       slug,
-      "its default:unknown warn rows in Problematic licenses",
+      "its default:unknown warn rows in the Warnings table",
     );
     assertPlacement(
       appTableOnly(doc, "## Production dependencies").includes("unknown-lib"),
@@ -1458,11 +1475,11 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "it still keeps its inventory row in the Production dependencies app table",
     );
     assertPlacement(
-      hasProblematicRow(doc, "licenseref-only-lib", "warn") &&
-        !section(doc, "## Copyleft and special notices").includes("licenseref-only-lib") &&
+      hasVerdictRow(doc, "Warnings", "licenseref-only-lib") &&
+        !copyleftNotices(doc).includes("licenseref-only-lib") &&
         !doc.includes("## Imprecise licenses (review / disambiguate)"),
       slug,
-      "an unassessed LicenseRef is a warn under the unknown lane: a Problematic warn row, never a Copyleft or Imprecise row (the empty Imprecise section is omitted entirely)",
+      "an unassessed LicenseRef is a warn under the unknown lane: a Warnings row, never a Copyleft or Imprecise row (the empty Imprecise section is omitted entirely)",
     );
   },
 
@@ -1504,7 +1521,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "suppressed",
       "workspace.copyleft_suppressed[0]",
     );
-    const copyleft = section(doc, "## Copyleft and special notices");
+    const copyleft = copyleftNotices(doc);
 
     assertPlacement(
       copyleft.includes(suppressedWorkspace) && copyleft.includes("AGPL-3.0-only"),
@@ -1556,9 +1573,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "denied[0]",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("denied-pkg"),
+      hasVerdictRow(doc, "Blocking", "denied-pkg"),
       slug,
-      "the denied verdict rows in Problematic",
+      "the denied verdict rows in the Blocking table",
     );
   },
 
@@ -1625,9 +1642,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "conflict:scancode",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("disputed-lib"),
+      hasVerdictRow(doc, "Blocking", "disputed-lib"),
       slug,
-      "an unresolved in-depth-vs-quick-check disagreement is a fail verdict, so it rows in Problematic licenses",
+      "an unresolved in-depth-vs-quick-check disagreement is a fail verdict, so it rows in the Blocking table",
     );
     const conflicts = section(doc, "## Assessment conflicts");
 
@@ -1678,14 +1695,14 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "override:stale[clarify]",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("moved-on-lib"),
+      hasVerdictRow(doc, "Blocking", "moved-on-lib"),
       slug,
-      "a clarify entry whose recorded detection no longer holds is a fail verdict, so it rows in Problematic licenses",
+      "a clarify entry whose recorded detection no longer holds is a fail verdict, so it rows in the Blocking table",
     );
     assertPlacement(
       !doc.includes("BSD-3-Clause"),
       slug,
-      "the stale expression is never applied, so the recorded license reaches no part of the report - not the Problematic section, not the inventory row",
+      "the stale expression is never applied, so the recorded license reaches no part of the report - not the Policy verdicts section, not the inventory row",
     );
     assertPlacement(
       appTableOnly(doc, "## Production dependencies").includes("moved-on-lib"),
@@ -1724,9 +1741,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "conflict:cross-image-claims",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("shared-daemon"),
+      hasVerdictRow(doc, "Blocking", "shared-daemon"),
       slug,
-      "a cross-image claim divergence is a fail verdict, so it rows in Problematic licenses like any other fail",
+      "a cross-image claim divergence is a fail verdict, so it rows in the Blocking table like any other fail",
     );
     const conflicts = section(doc, "## Assessment conflicts");
 
@@ -1797,9 +1814,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:incompatible",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("target-incompatible-prod"),
+      hasVerdictRow(doc, "Blocking", "target-incompatible-prod"),
       slug,
-      "a target:incompatible fail on a production occurrence rows in Problematic licenses",
+      "a target:incompatible fail on a production occurrence rows in the Blocking table",
     );
   },
 
@@ -1828,10 +1845,10 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:incompatible",
     );
     assertPlacement(
-      hasProblematicRow(doc, "target-dev-downgrade", "warn") &&
+      hasVerdictRow(doc, "Warnings", "target-dev-downgrade") &&
         !doc.includes("## Target compatibility"),
       slug,
-      "a dev-downgraded target:incompatible (warn) rows in Problematic licenses, and no Target compatibility section renders for it",
+      "a dev-downgraded target:incompatible (warn) rows in the Warnings table, and no Target compatibility section renders for it",
     );
     assertPlacement(
       appTableOnly(doc, "## Development-only dependencies").includes("target-dev-downgrade"),
@@ -1867,7 +1884,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:incompatible",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("target-apache-gpl2"),
+      hasVerdictRow(doc, "Blocking", "target-apache-gpl2"),
       slug,
       "a permissive dependency the target's own compatibility matrix rejects fails target:incompatible — the case today's copyleft-only lane cannot see",
     );
@@ -1938,10 +1955,10 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:boundary",
     );
     assertPlacement(
-      hasProblematicRow(doc, "target-proprietary-boundary", "warn") &&
+      hasVerdictRow(doc, "Warnings", "target-proprietary-boundary") &&
         !doc.includes("## Target compatibility"),
       slug,
-      "weak copyleft under a proprietary target warns target:boundary and rows in Problematic licenses, not Target compatibility",
+      "weak copyleft under a proprietary target warns target:boundary and rows in the Warnings table, not Target compatibility",
     );
     assertPlacement(
       appTableOnly(doc, "## Production dependencies").includes("target-proprietary-boundary"),
@@ -1971,9 +1988,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:unknown-pair",
     );
     assertPlacement(
-      hasProblematicRow(warnRun.doc, "target-unknown-pair", "warn"),
+      hasVerdictRow(warnRun.doc, "Warnings", "target-unknown-pair"),
       slug,
-      "a matrix-uncovered pair warns target:unknown-pair by default and rows in Problematic licenses as a warn",
+      "a matrix-uncovered pair warns target:unknown-pair by default and rows in the Warnings table",
     );
 
     const failPolicy = [
@@ -2001,9 +2018,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:unknown-pair",
     );
     assertPlacement(
-      hasProblematicRow(failRun.doc, "target-unknown-pair", "fail"),
+      hasVerdictRow(failRun.doc, "Blocking", "target-unknown-pair"),
       slug,
-      'unknown_pair = "fail" turns the same residual into a Problematic fail row',
+      'unknown_pair = "fail" turns the same residual into a Blocking row',
     );
   },
 
@@ -2068,8 +2085,8 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:incompatible",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("target-internal-network-agpl") &&
-        section(doc, "## Problematic licenses").includes("network-deployed"),
+      hasVerdictRow(doc, "Blocking", "target-internal-network-agpl") &&
+        verdictTable(doc, "Blocking").includes("network-deployed"),
       slug,
       "network = true keeps the AGPL class in scope regardless of distribution — the MIT target cannot absorb it, and the reason names the network-deployed basis",
     );
@@ -2169,7 +2186,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:incompatible",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("target-internal-nondist-conflict"),
+      hasVerdictRow(doc, "Blocking", "target-internal-nondist-conflict"),
       slug,
       'the internal-use hold floor: a non-copyleft-driven incompatibility (obligation "none") is never rescued by internal distribution',
     );
@@ -2222,10 +2239,10 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:ok",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("target-workspace-divergence") &&
-        section(doc, "## Problematic licenses").includes(WORKSPACE),
+      hasVerdictRow(doc, "Blocking", "target-workspace-divergence") &&
+        verdictTable(doc, "Blocking").includes(WORKSPACE),
       slug,
-      "the any-fail rule escalates the shared purl to Problematic, the reason naming workspace A's (the failing MIT target's) profile",
+      "the any-fail rule rows the shared purl in the Blocking table, the reason naming workspace A's (the failing MIT target's) profile",
     );
     assertPlacement(
       appTableOnly(doc, "## Production dependencies").includes("target-workspace-divergence"),
@@ -2301,7 +2318,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:agpl-container",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("target-os-agpl-true"),
+      hasVerdictRow(doc, "Blocking", "target-os-agpl-true"),
       slug,
       "network = true keeps the container AGPL escalation exactly as it is today — now declared, not guessed",
     );
@@ -2368,14 +2385,14 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
     assertPlacement(
       system.includes("target-os-agpl-false-precise") &&
         system.includes("target-os-agpl-false-imprecise") &&
-        hasProblematicRow(doc, "target-os-agpl-false-precise", "warn") &&
-        hasProblematicRow(doc, "target-os-agpl-false-imprecise", "warn") &&
-        problematicRows(doc, "target-os-agpl-false-precise").every(
-          (cells) => cells[1] === "default:copyleft",
+        hasVerdictRow(doc, "Warnings", "target-os-agpl-false-precise") &&
+        hasVerdictRow(doc, "Warnings", "target-os-agpl-false-imprecise") &&
+        verdictRows(doc, "Warnings", "target-os-agpl-false-precise").every(
+          (cells) => cells[0] === "default:copyleft",
         ) &&
-        !section(doc, "## Copyleft and special notices").includes("target-os-agpl-false-precise"),
+        !copyleftNotices(doc).includes("target-os-agpl-false-precise"),
       slug,
-      "the demoted warn rows in its container's System packages table and as a default:copyleft warn in Problematic licenses, exactly like routine non-AGPL system copyleft",
+      "the demoted warn rows in its container's System packages table and as a default:copyleft row in the Warnings table, exactly like routine non-AGPL system copyleft",
     );
   },
 
@@ -2412,11 +2429,11 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "a non-AGPL os-scope copyleft package's verdict reason is byte-identical with or without a declared target — only the AGPL-container escalation ever consults the network flag",
     );
     assertPlacement(
-      hasProblematicRow(targetRun.doc, "target-os-scope-untouched", "warn") &&
-        section(targetRun.doc, "## Problematic licenses") ===
-          section(noTargetRun.doc, "## Problematic licenses"),
+      hasVerdictRow(targetRun.doc, "Warnings", "target-os-scope-untouched") &&
+        section(targetRun.doc, "## Policy verdicts") ===
+          section(noTargetRun.doc, "## Policy verdicts"),
       slug,
-      "its warn row in Problematic licenses is byte-identical with or without a declared target",
+      "its row in the Warnings table is byte-identical with or without a declared target",
     );
   },
 
@@ -2449,7 +2466,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "the target-compatibility lane decides the occurrence before the suppression check ever runs — the verdict is target:ok, never suppressed",
     );
     assertPlacement(
-      !section(doc, "## Copyleft and special notices").includes("target-supersedes-suppression"),
+      !copyleftNotices(doc).includes("target-supersedes-suppression"),
       slug,
       "the package never rows as a suppressed copyleft finding",
     );
@@ -2495,7 +2512,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "ok",
       "default:copyleft",
     );
-    const copyleft = section(doc, "## Copyleft and special notices");
+    const copyleft = copyleftNotices(doc);
 
     assertPlacement(
       copyleft.includes("target-os-agpl-ignored") && copyleft.includes("network = false"),
@@ -2503,9 +2520,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       'a network=false-demoted AGPL row landing ok via os_dependencies = "ignore" still gets notice-style visibility — never silently absent',
     );
     assertPlacement(
-      !section(doc, "## Problematic licenses").includes("target-os-agpl-ignored"),
+      !section(doc, "## Policy verdicts").includes("target-os-agpl-ignored"),
       slug,
-      "the demoted-and-accepted package must not row in Problematic",
+      "the demoted-and-accepted package must not row in Policy verdicts",
     );
   },
 
@@ -2560,9 +2577,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "target:internal-use",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("target-held-survives-purl-fail"),
+      hasVerdictRow(doc, "Blocking", "target-held-survives-purl-fail"),
       slug,
-      "workspace A's fail rows in Problematic licenses",
+      "workspace A's fail rows in the Blocking table",
     );
     assertPlacement(
       section(doc, "## Target compatibility").includes("target-held-survives-purl-fail") &&
@@ -2648,13 +2665,11 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "the reason leads with the chain and the package that arrives through it, before the entry's own terms - the package that carries the collateral failure is not the cause",
     );
 
-    const problematic = section(doc, "## Problematic licenses");
-
     assertPlacement(
-      problematic.includes("voided-compatible-gpl-lib") &&
-        problematic.includes("voided-compatible-mpl-lib"),
+      hasVerdictRow(doc, "Blocking", "voided-compatible-gpl-lib") &&
+        hasVerdictRow(doc, "Blocking", "voided-compatible-mpl-lib"),
       slug,
-      "every package the entry governs in that workspace rows in Problematic licenses, not only the one that arrives around the judged introducer",
+      "every package the entry governs in that workspace rows in the Blocking table, not only the one that arrives around the judged introducer",
     );
     assertPlacement(
       appTableOnly(doc, "## Production dependencies").includes("voided-compatible-mpl-lib"),
@@ -2707,12 +2722,12 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "the failure names the values the entry can legally move to",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("choice-lib"),
+      hasVerdictRow(doc, "Blocking", "choice-lib"),
       slug,
-      "a clarify entry the current signal disproves is a fail verdict, so it rows in Problematic licenses",
+      "a clarify entry the current signal disproves is a fail verdict, so it rows in the Blocking table",
     );
     assertPlacement(
-      section(doc, "## Problematic licenses").includes("ISC"),
+      verdictTable(doc, "Blocking").includes("ISC"),
       slug,
       "the recorded detections still hold, so the entry's expression was applied and is what the row shows - the ISC leaf is in the entry and in no source",
     );

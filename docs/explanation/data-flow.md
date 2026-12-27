@@ -384,11 +384,11 @@ completely.
 
 `renderMarkdown` produces `THIRD_PARTY_LICENSES.md` in a locked order: the H1,
 the dateless auto-generated header, an optional author preamble, the policy
-pointer line on a policy run, the package counts, the problematic-licenses
-roll-up, the copyleft section, the imprecise-licenses review section, and finally
+pointer line on a policy run, the package counts, the policy verdicts,
+the copyleft section when it has an entry, the imprecise-licenses review section, and finally
 the summary tables split into Production, Development-only, and Docker image
 packages. Each table carries `Name`, `Ecosystem`, `Version`, `License`, and `Used in`;
-the problematic table adds a `Why` column carrying per-row
+the two verdict tables add a `Why` column carrying per-row
 [provenance](../glossary.md#dependency-provenance) — `direct`, an introducer
 chain like `a → b → c`, or the "—" residual when the source carried no usable
 graph. Every interpolated value routes through an escape against Markdown
@@ -406,17 +406,17 @@ document serial number and the metadata timestamp so the export is deterministic
 and schema-valid by construction.
 
 A `Verdict` reaches the Markdown in three ways. A `fail` or `warn` verdict is
-grouped by `(severity, purl, rule, reason)` into one row of the
-problematic-licenses table, fail rows first, where the "Used in" and "Why" cells
-name only that row's occurrences. A `warn` verdict is also counted in the
-non-blocking summary under that table. An `ok` verdict renders only when it
+grouped by `(purl, rule, reason)` into one row of the Blocking or the Warnings
+table respectively, where the "Used in" and "Why" cells name only that row's
+occurrences. A `warn` verdict is also counted in the non-blocking summary under
+the Warnings table. An `ok` verdict renders only when it
 records a decision a reader must keep seeing: an accepted container AGPL
 obligation in the copyleft section, or a `target:internal-use` hold in the
 target-compatibility section. Every other `ok` verdict, and every `suppressed`
 one, gates nothing and appears only in the CycloneDX per-occurrence properties.
 
 Source: `render/markdown.ts` (`renderMarkdown`, `whyCellOf`,
-`problematicSectionLines`, `escapeCell`), `render/notices.ts`,
+`policyVerdictsSectionLines`, `escapeCell`), `render/notices.ts`,
 `render/cyclonedx.ts`.
 
 ## How a check run ends

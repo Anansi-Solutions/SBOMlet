@@ -9,12 +9,13 @@
  * scope-of-assertion line PLUS the compatibility-data attribution/disclaimer line (both generated,
  * both present ONLY when the policy declares an active target lane - PolicyView.targetProfile),
  * author preamble (policy [document].preamble, when configured), policy pointer line (policy runs
- * only), package-counts block, problematic licenses (policy runs only - every fail and warn
- * verdict), copyleft and special notices (policy runs only - suppressed workspaces and accepted
- * AGPL obligations), target compatibility (policy runs only, and only when the target lane held an
- * occurrence for internal use - no heading otherwise), imprecise licenses, assessment conflicts,
- * the Containers index (occurrence-derived, rendered with or without a policy view), then
- * Production and Development-only dependencies. Each of those two sections is the app table
+ * only), package-counts block, policy verdicts (policy runs only - a Blocking table of fails, then
+ * a Warnings table of warns), copyleft and special notices (policy runs only, and only when a
+ * suppressed workspace or an accepted AGPL obligation exists - no heading otherwise), target
+ * compatibility (policy runs only, and only when the target lane held an occurrence for internal
+ * use - no heading otherwise), imprecise licenses, assessment conflicts, the Containers index
+ * (occurrence-derived, rendered with or without a policy view), then Production and
+ * Development-only dependencies. Each of those two sections is the app table
  * followed by one "Container: docker:<source>" subsection per container classified into that half;
  * a container's complete package inventory lists there, grouped by the docker:<source> occurrence
  * identity INDEPENDENT of scope (a package shared with an app workspace lists in both places), with
@@ -22,10 +23,10 @@
  * (the OS-ecosystem allowlist) and an "**Application packages**" table (everything else), omitting
  * an empty half. The License column shows the full normalized expression when a finding exists,
  * canonicalized (boolean-algebra reordering/dedup/absorption, per {@link canonicalizeExpression}),
- * never only the elected branch; election surfaces through the verdict rows in Problematic instead.
- * The Assessment-conflicts evidence columns are the deliberate
+ * never only the elected branch; election surfaces through the Policy verdicts rows instead. The
+ * Assessment-conflicts evidence columns are the deliberate
  * exception: they quote disagreeing sources and render each claim's as-observed spelling, never
- * canonicalized. Without a policy view there is no policy pointer and no problematic roll-up or
+ * canonicalized. Without a policy view there is no policy pointer, no policy verdicts and no
  * copyleft section, and every container classifies production (the conservative default).
  *
  * This module deliberately does not render the notices companion, emit CycloneDX, or evaluate
@@ -527,7 +528,7 @@ function containerPartitionLines(label: string, rows: readonly PackageEntry[]): 
  * identity - every package with an occurrence targeting it, drawn from `containerRows` (every
  * package carrying a docker occurrence, per {@link hasContainerOccurrence} - including one shared
  * with an app workspace) - with NO exclusion (the Copyleft-section dedup does not apply here; a
- * Problematic-escalated container package still rows here). A package occurring in two containers
+ * container package with a blocking verdict still rows here). A package occurring in two containers
  * therefore rows in EACH container's own subsection.
  *
  * Each subsection splits its rows into a **System packages** table (the {@link
@@ -775,17 +776,16 @@ function documentTitle(policyView?: PolicyView): string {
 }
 
 /**
- * The "## Problematic licenses" table head. Distinct from TABLE_HEAD: it carries Severity + Rule +
+ * The head of both "## Policy verdicts" tables. Distinct from TABLE_HEAD: it carries Rule, Why and
  * Reason around the package columns so the section is a self-contained gate report.
  */
-const PROBLEMATIC_HEAD = [
-  "| Severity | Rule | Name | Ecosystem | Version | License | Used in | Why | Reason |",
-  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+const VERDICT_TABLE_HEAD = [
+  "| Rule | Name | Ecosystem | Version | License | Used in | Why | Reason |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- |",
 ];
 
-/** One Problematic row: the fail or warn verdicts sharing a (purl, rule, reason) triple. */
+/** One verdict row: the verdicts of one status sharing a (purl, rule, reason) triple. */
 interface VerdictGroup {
-  status: "fail" | "warn";
   purl: string;
   rule: string;
   reason: string;
@@ -838,7 +838,7 @@ function warnDowngrade(verdict: Verdict): "dev" | "os" | undefined {
 
 /**
  * The non-blocking summary: warn counts by category and how many a scope lever downgraded. Every
- * counted warn is a row of the Problematic table it sits under.
+ * counted warn is a row of the Warnings table it sits under.
  */
 function nonBlockingLine(warns: readonly Verdict[]): string {
   const counts = new Map<WarnCategory, number>();
@@ -864,57 +864,44 @@ function nonBlockingLine(warns: readonly Verdict[]): string {
   ];
   const note = downgraded.length > 0 ? ` (${downgraded.join(", ")})` : "";
 
-  return `_Non-blocking: ${tally}${note}. Detailed under Problematic licenses._`;
+  return `_Non-blocking: ${tally}${note}. Detailed under Warnings._`;
 }
 
 /**
- * One Problematic row for a verdict group. Name/Ecosystem/Version/License come from the looked-up
+ * One verdict-table row for a verdict group. Name/Ecosystem/Version/License come from the looked-up
  * PackageEntry; every cell (reason and rule especially) routes through escapeCell. The Used-in cell
  * is the group's deduped, compareCodeUnits-sorted targets joined ", ".
  */
-function problematicRow(group: VerdictGroup, pkg: PackageEntry): string {
+function verdictRow(group: VerdictGroup, pkg: PackageEntry): string {
   // The Why cell folds over the SAME flagged target set the Used-in cell names - never over the
   // package's out-of-scope occurrences.
   const shownTargets = new Set(group.targets);
   const targets = [...shownTargets].sort(compareCodeUnits).join(", ");
 
-  return `| ${escapeCell(group.status)} | ${escapeCell(group.rule)} | ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseCellOf(pkg))} | ${escapeCell(targets)} | ${escapeCell(whyCellOf(pkg, shownTargets))} | ${escapeCell(group.reason)} |`;
+  return `| ${escapeCell(group.rule)} | ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseCellOf(pkg))} | ${escapeCell(targets)} | ${escapeCell(whyCellOf(pkg, shownTargets))} | ${escapeCell(group.reason)} |`;
 }
 
-/** Fail rows sort before warn rows. */
-const SEVERITY_ORDER: Readonly<Record<VerdictGroup["status"], number>> = { fail: 0, warn: 1 };
-
 /**
- * The "## Problematic licenses" section - rendered AFTER the counts block and BEFORE the copyleft
- * section, on a policy run only. One row per (severity, purl, rule, reason) group of fail and warn
- * verdicts, sorted by severity (fail first), rule, package, then the joined targets. The ✅ line
- * states that no fail exists; the non-blocking summary follows the table when any warn does.
+ * One verdict table, or no lines when `verdicts` is empty: one row per (purl, rule, reason) group,
+ * sorted by rule, package, then the joined targets. A verdict whose purl has no package entry
+ * carries no name, version or license to row, so it is skipped.
  */
-function problematicSectionLines(
-  sorted: readonly PackageEntry[],
+function verdictTableLines(
+  byPurl: ReadonlyMap<string, PackageEntry>,
   verdicts: ReadonlyArray<Verdict>,
 ): string[] {
-  const byPurl = new Map<string, PackageEntry>();
-
-  for (const pkg of sorted) {
-    byPurl.set(pkg.purl, pkg);
-  }
-
-  // A verdict whose purl has no package entry is defensively skipped (it can carry no
-  // name/version/license).
   const groups = new Map<string, VerdictGroup>();
 
   for (const verdict of verdicts) {
-    if ((verdict.status !== "fail" && verdict.status !== "warn") || !byPurl.has(verdict.purl)) {
+    if (!byPurl.has(verdict.purl)) {
       continue;
     }
 
-    const key = `${verdict.status} ${verdict.purl} ${verdict.rule} ${verdict.reason}`;
+    const key = `${verdict.purl}\u0000${verdict.rule}\u0000${verdict.reason}`;
     const existing = groups.get(key);
 
     if (existing === undefined) {
       groups.set(key, {
-        status: verdict.status,
         purl: verdict.purl,
         rule: verdict.rule,
         reason: verdict.reason,
@@ -925,13 +912,11 @@ function problematicSectionLines(
     }
   }
 
+  if (groups.size === 0) {
+    return [];
+  }
+
   const ordered = [...groups.values()].sort((a, b) => {
-    const bySeverity = SEVERITY_ORDER[a.status] - SEVERITY_ORDER[b.status];
-
-    if (bySeverity !== 0) {
-      return bySeverity;
-    }
-
     const byRule = compareCodeUnits(a.rule, b.rule);
 
     if (byRule !== 0) {
@@ -949,35 +934,46 @@ function problematicSectionLines(
 
     return compareCodeUnits(targetsA, targetsB);
   });
-  const lines: string[] = ["## Problematic licenses", ""];
 
-  if (!ordered.some((group) => group.status === "fail")) {
+  return [
+    ...VERDICT_TABLE_HEAD,
+    ...ordered.map((group) => verdictRow(group, byPurl.get(group.purl)!)),
+    "",
+  ];
+}
+
+/**
+ * The "## Policy verdicts" section - policy runs only. "Blocking" always renders: the fail
+ * verdicts, or a ✅ line when none exists. "Warnings" renders only when a warn verdict exists: the
+ * warn verdicts, then the non-blocking summary.
+ */
+function policyVerdictsSectionLines(
+  sorted: readonly PackageEntry[],
+  verdicts: ReadonlyArray<Verdict>,
+): string[] {
+  const byPurl = new Map<string, PackageEntry>(sorted.map((pkg) => [pkg.purl, pkg]));
+  const fails = verdicts.filter((verdict) => verdict.status === "fail");
+  const warns = verdicts.filter((verdict) => verdict.status === "warn");
+  const lines: string[] = ["## Policy verdicts", "", "### Blocking", ""];
+
+  if (fails.length === 0) {
     lines.push("✅ No blocking policy violations.", "");
   }
 
-  if (ordered.length > 0) {
-    lines.push(...PROBLEMATIC_HEAD);
-    for (const group of ordered) {
-      lines.push(problematicRow(group, byPurl.get(group.purl)!));
-    }
-
-    lines.push("");
-  }
-
-  const warns = verdicts.filter((verdict) => verdict.status === "warn");
+  lines.push(...verdictTableLines(byPurl, fails));
 
   if (warns.length > 0) {
-    lines.push(nonBlockingLine(warns), "");
+    lines.push("### Warnings", "", ...verdictTableLines(byPurl, warns), nonBlockingLine(warns), "");
   }
 
   return lines;
 }
 
 /**
- * The "## Copyleft and special notices" section - policy runs only. Two notice lists, neither a
- * verdict row (a copyleft fail or warn rows in Problematic): the suppressed workspaces, and the
- * accepted AGPL obligations of container system packages (policyView.acceptedContainerNotices),
- * minus any purl that fails elsewhere. A ✅ line stands in when neither renders.
+ * The "## Copyleft and special notices" section - policy runs only, and only when it has an entry
+ * (no heading otherwise). Two notice lists, neither a verdict row (a copyleft fail or warn rows in
+ * Policy verdicts): the suppressed workspaces, and the accepted AGPL obligations of container
+ * system packages (policyView.acceptedContainerNotices), minus any purl that fails elsewhere.
  */
 function copyleftSectionLines(policyView: PolicyView): string[] {
   const failingPurls = new Set(
@@ -985,14 +981,23 @@ function copyleftSectionLines(policyView: PolicyView): string[] {
       .filter((verdict) => verdict.status === "fail")
       .map((verdict) => verdict.purl),
   );
-  const lines: string[] = ["## Copyleft and special notices", ""];
-
   // Suppressed-workspaces list: every field is policy-authored and routes through escapeCell.
   // Sorted by path (compareCodeUnits) for determinism regardless of policy-file order. Shown
   // whenever configured - it explains the suppression even when nothing leaks.
   const suppressed = [...policyView.suppressedWorkspaces].sort((a, b) =>
     compareCodeUnits(a.path, b.path),
   );
+
+  // Already sorted by purl (acceptedContainerNotices' contract).
+  const notices = (policyView.acceptedContainerNotices ?? []).filter(
+    (notice) => !failingPurls.has(notice.purl),
+  );
+
+  if (suppressed.length === 0 && notices.length === 0) {
+    return [];
+  }
+
+  const lines: string[] = ["## Copyleft and special notices", ""];
 
   if (suppressed.length > 0) {
     lines.push(
@@ -1008,11 +1013,6 @@ function copyleftSectionLines(policyView: PolicyView): string[] {
     lines.push("");
   }
 
-  // Already sorted by purl (acceptedContainerNotices' contract).
-  const notices = (policyView.acceptedContainerNotices ?? []).filter(
-    (notice) => !failingPurls.has(notice.purl),
-  );
-
   if (notices.length > 0) {
     lines.push(
       "A container system package's AGPL network-copyleft obligation was accepted by policy configuration — recorded here as a non-blocking notice, not counted toward the copyleft warning total:",
@@ -1025,10 +1025,6 @@ function copyleftSectionLines(policyView: PolicyView): string[] {
     }
 
     lines.push("");
-  }
-
-  if (suppressed.length === 0 && notices.length === 0) {
-    lines.push("✅ No copyleft or special notices.", "");
   }
 
   return lines;
@@ -1212,13 +1208,13 @@ export function renderMarkdown(model: CanonicalDependencies, policyView?: Policy
 
   lines.push(...packageCountsLines(sorted, developmentContainers));
 
-  // Problematic licenses roll-up - policy runs only. Rendered AFTER the counts block and BEFORE the
-  // copyleft section so the gate-blocking findings sit at the top of the document.
+  // Policy verdicts - policy runs only. Rendered AFTER the counts block and BEFORE the copyleft
+  // section so the blocking verdicts sit at the top of the document.
   if (policyView !== undefined) {
-    lines.push(...problematicSectionLines(sorted, policyView.verdicts));
+    lines.push(...policyVerdictsSectionLines(sorted, policyView.verdicts));
   }
 
-  // Copyleft and special notices - policy runs only.
+  // Copyleft and special notices - policy runs only, and only when it has an entry.
   if (policyView !== undefined) {
     lines.push(...copyleftSectionLines(policyView));
   }

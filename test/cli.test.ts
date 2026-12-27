@@ -1126,15 +1126,15 @@ describe("runGenerate --policy", () => {
     expect(readFileSync(outPolicy, "utf8")).toBe(mdPolicy);
 
     // The policy document carries the PolicyView surface — pointer line plus
-    // copyleft section — so it is no longer byte-identical to the plain run.
+    // policy verdicts — so it is no longer byte-identical to the plain run.
     expect(mdPolicy).not.toBe(mdPlain);
     expect(mdPolicy).toContain("Copyleft notice rules are configured in");
-    expect(mdPolicy).toContain("## Copyleft and special notices");
-    // The failing copyleft package appears in the copyleft table.
+    expect(mdPolicy).toContain("## Policy verdicts");
+    // The failing copyleft package has a verdict row.
     expect(mdPolicy).toContain("| copyleft-lib |");
-    // The plain run stays the no-policy variant: no pointer, no copyleft.
+    // The plain run stays the no-policy variant: no pointer, no verdicts.
     expect(mdPlain).not.toContain("Copyleft notice rules are configured in");
-    expect(mdPlain).not.toContain("## Copyleft and special notices");
+    expect(mdPlain).not.toContain("## Policy verdicts");
 
     // ...and the fail verdict is visible on stderr.
     expect(stderr).toContain("policy fail:");

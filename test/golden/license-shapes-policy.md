@@ -13,11 +13,13 @@ Copyleft notice rules are configured in policy.toml.
 - Container packages: 0
 - Unknown license: 1
 
-## Problematic licenses
+## Policy verdicts
 
-| Severity | Rule | Name | Ecosystem | Version | License | Used in | Why | Reason |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| fail | default:copyleft | pipe\|tick\`pkg | npm | 1.0.0 | ISC | apps/synthetic | — | synthetic copyleft flag for the golden |
+### Blocking
+
+| Rule | Name | Ecosystem | Version | License | Used in | Why | Reason |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| default:copyleft | pipe\|tick\`pkg | npm | 1.0.0 | ISC | apps/synthetic | — | synthetic copyleft flag for the golden |
 
 ## Copyleft and special notices
 

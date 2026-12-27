@@ -3382,7 +3382,7 @@ describe("evaluate — accepted-AGPL container notices (acceptedContainerNotices
     expect(acceptedContainerNotices(warnModel, warnPolicy, warnVerdicts)).toHaveLength(0);
   });
 
-  test("a FAILING AGPL system package (not accepted) is not an accepted-container notice — Problematic only, never duplicated", () => {
+  test("a FAILING AGPL system package (not accepted) is not an accepted-container notice — a Blocking row only, never duplicated", () => {
     const { verdicts, model, policy } = runEngine(
       [
         osPkgSpec(

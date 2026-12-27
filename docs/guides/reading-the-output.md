@@ -22,14 +22,14 @@ before Imprecise, for instance, because that's how
 [output-format.md](../reference/output-format.md) lays the page out. Triage a
 red gate in this order instead:
 
-1. **Problematic licenses** — what's failing the build, then the warnings
-   that don't.
+1. **Policy verdicts** — what's failing the build (**Blocking**), then what
+   isn't but still needs a look (**Warnings**).
 2. **Assessment conflicts** — always a failure too, resolved with a specific
    override.
 3. **Imprecise licenses** — not a failure by itself, but flagged for you to
    pin down.
 4. **Copyleft and special notices** — copyleft decisions already recorded in
-   your policy.
+   your policy, when there are any.
 5. **Target compatibility** — only when you declare a `[target]` profile:
    what that profile holds out of scope.
 
@@ -37,12 +37,12 @@ Package counts and the Production/Development-only inventory are context for
 the rows above, not findings of their own — see
 [Counts and inventories](#counts-and-inventories) below.
 
-### 1. Problematic licenses: what's failing the build
+### 1. Policy verdicts: what's failing the build
 
-Every row here carries a `fail` or `warn` verdict, in its **Severity** column.
-The `fail` rows come first, and they are why `check` exits non-zero; the
-`warn` rows below them don't block the gate, and the line under the table
-counts them. **Rule** names the policy lane that decided a row and **Reason**
+The rows under **Blocking** are `fail` verdicts, and they are why `check` exits
+`1`: no row there, no violation. The rows under **Warnings** are `warn`
+verdicts; they don't block the gate, and the line under that table counts them.
+**Rule** names the policy lane that decided a row and **Reason**
 is that lane's explanation — read those two first, then **Why** to see how the
 package got in. What to do depends on the rule, and is the same for a `warn`
 row as for a `fail` one, at a lower urgency:
@@ -130,8 +130,9 @@ conflicts:
 
 ### 4. Copyleft and special notices: decisions already made
 
-This section lists records, not findings; a copyleft warning or failure is a
-row in Problematic licenses above. It names the workspaces your policy
+This section exists only when it has something to list, and what it lists is
+records, not findings; a copyleft warning or failure is a row in Policy
+verdicts above. It names the workspaces your policy
 suppresses copyleft in, and each **accepted-AGPL container notice**: someone
 already accepted that obligation with `[[compatible]]`, or declared
 `network = false`. There's nothing to do with either while the decision
@@ -146,7 +147,7 @@ occurrence out of scope. Its "held for internal use" list names each
 pass, and there is nothing to do while the profile holds. Read the list the day
 you flip either flag — every entry on it becomes a live obligation again. See
 [The declared profile must be true](./writing-policy.md#the-declared-profile-must-be-true).
-Every other `target:*` finding is a row in Problematic licenses.
+Every other `target:*` finding is a row in Policy verdicts.
 
 ## Counts and inventories
 
@@ -166,7 +167,7 @@ the tool the image never ships:
 
 ## Reading the Why column
 
-The **Why** column of Problematic licenses answers how a package got into the
+The **Why** column of the Policy verdicts tables answers how a package got into the
 workspaces named in **Used in**:
 
 - `direct` — you declared it yourself; drop or swap it there.
@@ -181,7 +182,7 @@ workspaces named in **Used in**:
 ## The exit code
 
 `check`'s exit code is the signal CI acts on: only `0` is a pass. `1` means a
-policy fail verdict — everything in Problematic licenses above. `2` means the
+policy fail verdict — every row under Blocking above. `2` means the
 committed documents are stale or missing, regardless of policy; a fail verdict
 takes priority over staleness, so a real violation still reads `1` even when
 the documents are also out of date. See

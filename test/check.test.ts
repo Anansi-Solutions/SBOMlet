@@ -1321,27 +1321,18 @@ describe("the two-Dockerfile scenario end-to-end", () => {
     expect(stderr.includes(`${BUSYBOX_PURL} in docker:a/Dockerfile`)).toBe(false);
     expect(stderr.includes("policy warning: unused entry compatible[0]")).toBe(false);
 
-    // Rendered warn surface: the B occurrence's warn is a Problematic row naming only B; a
-    // container system package's copyleft never rows in Copyleft and special notices.
+    // Rendered warn surface: the B occurrence's warn is a Warnings row naming only B, and
+    // Copyleft and special notices, with nothing to list, does not render beside it.
     const md = outputs.licensesMd;
-    const problematic = squish(
-      md.slice(
-        md.indexOf("## Problematic licenses"),
-        md.indexOf("## Copyleft and special notices"),
-      ),
-    );
-    const copyleft = squish(
-      md.slice(md.indexOf("## Copyleft and special notices"), md.indexOf("## Containers")),
-    );
+    const warnings = squish(md.slice(md.indexOf("### Warnings"), md.indexOf("## Containers")));
 
     expect(
-      problematic.includes(
-        "| warn | default:copyleft | busybox | apk | 1.37.0-r19 | GPL-2.0-only | docker:b/Dockerfile |",
+      warnings.includes(
+        "| default:copyleft | busybox | apk | 1.37.0-r19 | GPL-2.0-only | docker:b/Dockerfile |",
       ),
     ).toBe(true);
-    expect(problematic.includes("docker:a/Dockerfile")).toBe(false);
-    expect(copyleft.includes("| busybox |")).toBe(false);
-    expect(copyleft.includes("✅ No copyleft or special notices.")).toBe(true);
+    expect(warnings.includes("docker:a/Dockerfile")).toBe(false);
+    expect(md.includes("## Copyleft and special notices")).toBe(false);
     expect(md.includes("1 copyleft warning(s)")).toBe(true);
 
     // busybox still rows in BOTH containers' own subsections (the flow
@@ -1389,16 +1380,58 @@ describe("the two-Dockerfile scenario end-to-end", () => {
 
     // The committed document's BLOCKING table carries the B-target row.
     const md = readFileSync(paths.outputPath, "utf8");
-    const problematic = squish(
-      md.slice(
-        md.indexOf("## Problematic licenses"),
-        md.indexOf("## Copyleft and special notices"),
-      ),
-    );
+    const blocking = squish(md.slice(md.indexOf("### Blocking"), md.indexOf("## Containers")));
 
-    expect(problematic.includes("| fail | default:copyleft | busybox |")).toBe(true);
-    expect(problematic.includes("docker:b/Dockerfile")).toBe(true);
-    expect(problematic.includes("docker:a/Dockerfile")).toBe(false);
+    expect(blocking.includes("| default:copyleft | busybox |")).toBe(true);
+    expect(blocking.includes("docker:b/Dockerfile")).toBe(true);
+    expect(blocking.includes("docker:a/Dockerfile")).toBe(false);
+  });
+
+  test("the Blocking table accounts for exactly the verdicts the gate counts as violations", async () => {
+    const { root } = makeScannableTree();
+
+    writeSidecar(root, SCENARIO_SIDECAR);
+    const paths = pathsFor(root, false);
+    const violationCounts: number[] = [];
+
+    // busybox fails in both images (one row, two verdicts), in one, then only warns.
+    for (const [osHandling, scoped] of [
+      ["fail", "nowhere"],
+      ["fail", "image-a"],
+      ["warn", "image-a"],
+    ] as const) {
+      const policyText = scenarioPolicy(osHandling, true);
+      const policyPath = writePolicy(
+        root,
+        scoped === "image-a"
+          ? policyText
+          : policyText.replace("docker:a/Dockerfile", "docker:elsewhere/Dockerfile"),
+      );
+      const options = { repoRoot: root, ...paths, policyPath, verbose: false };
+      let result: Awaited<ReturnType<typeof runCheck>> | undefined;
+
+      await withFetch(EMPTY_FETCH, () =>
+        withCapturedStderr(async () => {
+          await runGenerate(options);
+          result = await runCheck(options);
+        }),
+      );
+
+      const { violations } = result!;
+      const md = readFileSync(paths.outputPath, "utf8");
+      const [blocking = ""] = md
+        .slice(md.indexOf("### Blocking"))
+        .split(/\n(?=### Warnings|## )/, 1);
+      const rows = blocking.split("\n").filter((line) => /^\| \S+:\S+ /.test(line));
+      const verdictsShown = rows.flatMap((row) => row.split(" | ")[5]!.split(", "));
+
+      expect(verdictsShown.length).toBe(violations);
+      expect(rows.length > 0).toBe(exitCodeFor(result!) === 1);
+      expect(blocking.includes("✅ No blocking policy violations.")).toBe(violations === 0);
+      violationCounts.push(violations);
+    }
+
+    expect(violationCounts).toEqual([2, 1, 0]);
   });
 
   test("UNSCOPED variant: dropping where accepts busybox at BOTH occurrences (narrowing is opt-in)", async () => {
