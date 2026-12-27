@@ -1,7 +1,7 @@
 name: Compatibility data update
 
-# Updates the vendored license-compatibility snapshots (the OSADL matrix, the
-# OSADL copyleft class table, the ScanCode LicenseDB index) from their fixed
+# Updates the vendored license data (the OSADL matrix, the OSADL copyleft class
+# table, the ScanCode LicenseDB index and license names) from their fixed
 # upstream URLs and opens a PR with whatever changed. Monthly plus manual
 # dispatch -- the upstream tables move on roughly that cadence. The update task
 # size-gates, validates, and runs the inter-tier disagreement gate before it
@@ -40,6 +40,10 @@ jobs:
         # and fail this run for review, never be accepted unattended.
         run: mise x -- task compat:data:update
 
+      - name: Update the vendored license names
+        # After the index update: the index decides which licenses to look up.
+        run: mise x -- task license-names:update
+
       - name: Open a PR with the updated data
         uses: actions/github-script@v8
         with:
@@ -55,7 +59,7 @@ jobs:
                 branchPrefix: "compat-data-update",
                 prBody:
                   "Automated monthly update of the vendored license-compatibility data " +
-                  "(OSADL matrix, OSADL copyleft class table, ScanCode LicenseDB index) and its " +
+                  "(OSADL matrix, OSADL copyleft class table, ScanCode LicenseDB index and license names) and its " +
                   "PROVENANCE. Review the data diff, then run the full suite locally: a pinning-test " +
                   "or dogfood-check failure means a reviewed verdict flipped and needs confirmation " +
                   "by hand before merge. Never auto-merged.",

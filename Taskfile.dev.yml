@@ -152,6 +152,19 @@ tasks:
     cmds:
       - mise x -- bun scripts/update-compat-data.ts {{.CLI_ARGS}}
 
+  license-names:update:
+    summary: |
+      Update src/policy/compat/scancode-license-names.json, the names ScanCode
+      LicenseDB records for each registered SPDX license, and its section of
+      PROVENANCE.md. Reads the committed LicenseDB index to know which licenses
+      to look up, so run it after compat:data:update when updating both. Makes
+      one small request per license (about 700, four at a time) and writes
+      nothing until every response validates. Needs the network; never
+      fingerprinted, never run by `task check`. Run the full suite afterward: a
+      name that newly resolves to two licenses fails it until reviewed.
+    cmds:
+      - mise x -- bun scripts/update-license-names.ts
+
   canary:dotnet:
     summary: |
       Probe the packages.lock.json format against the .NET SDK on PATH:

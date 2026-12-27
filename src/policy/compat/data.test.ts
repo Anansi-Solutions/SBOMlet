@@ -12,19 +12,29 @@ import {
   diffEntries,
   diffMatrix,
   type InterTierGateResult,
+  licenseNamesSectionOf,
   renderProvenance,
+  sha256Hex,
   SIZE_GATES,
   validateDownloadedSnapshots,
   withUpdatedScancodeTimestamp,
 } from "../../../scripts/update-compat-data";
+import {
+  licenseNamesOf,
+  registeredLicensesOf,
+  renderLicenseNames,
+  withLicenseNamesProvenance,
+} from "../../../scripts/update-license-names";
 import { interTierDisagreements } from "./consistency";
 import {
   narrowOsadlCopyleftClass,
   narrowOsadlMatrix,
   narrowScancodeCategory,
+  narrowScancodeLicenseNames,
   OSADL_COPYLEFT_CLASS,
   OSADL_MATRIX,
   SCANCODE_CATEGORY,
+  SCANCODE_LICENSE_NAMES,
 } from "./data";
 
 const MATRIX_CELLS = new Set(["Same", "Yes", "No", "Unknown", "Check dependency"]);
@@ -520,26 +530,29 @@ describe("update-compat-data.ts pure core", () => {
   });
 
   test("renderProvenance embeds every dynamic field for all three sources", () => {
-    const rendered = renderProvenance({
-      matrix: {
-        retrievalUrl: "https://example.test/matrix.json",
-        retrievedAt: "2026-09-01T00:00:00.000Z",
-        upstreamTimestamp: "2026-08-30T00:00:00+0000",
-        sha256: "a".repeat(64),
+    const rendered = renderProvenance(
+      {
+        matrix: {
+          retrievalUrl: "https://example.test/matrix.json",
+          retrievedAt: "2026-09-01T00:00:00.000Z",
+          upstreamTimestamp: "2026-08-30T00:00:00+0000",
+          sha256: "a".repeat(64),
+        },
+        copyleft: {
+          retrievalUrl: "https://example.test/copyleft.json",
+          retrievedAt: "2026-09-01T00:00:00.000Z",
+          upstreamTimestamp: "2026-08-30T00:00:00+0000",
+          sha256: "b".repeat(64),
+        },
+        scancode: {
+          retrievalUrl: "https://example.test/index.json",
+          retrievedAt: "2026-09-01T00:00:00.000Z",
+          upstreamTimestamp: "Sun, 30 Aug 2026 00:00:00 GMT",
+          sha256: "c".repeat(64),
+        },
       },
-      copyleft: {
-        retrievalUrl: "https://example.test/copyleft.json",
-        retrievedAt: "2026-09-01T00:00:00.000Z",
-        upstreamTimestamp: "2026-08-30T00:00:00+0000",
-        sha256: "b".repeat(64),
-      },
-      scancode: {
-        retrievalUrl: "https://example.test/index.json",
-        retrievedAt: "2026-09-01T00:00:00.000Z",
-        upstreamTimestamp: "Sun, 30 Aug 2026 00:00:00 GMT",
-        sha256: "c".repeat(64),
-      },
-    });
+      "",
+    );
 
     expect(rendered).toContain("a".repeat(64));
     expect(rendered).toContain("b".repeat(64));
@@ -547,5 +560,87 @@ describe("update-compat-data.ts pure core", () => {
     expect(rendered).toContain("https://example.test/matrix.json");
     expect(rendered).toContain("https://example.test/copyleft.json");
     expect(rendered).toContain("https://example.test/index.json");
+  });
+});
+
+describe("vendored ScanCode license names", () => {
+  const NAMES_TEXT = readFileSync(join(import.meta.dir, "scancode-license-names.json"), "utf8");
+  const PROVENANCE = readFileSync(join(import.meta.dir, "PROVENANCE.md"), "utf8");
+  const MIT = { licenseKey: "mit", spdxId: "MIT" };
+
+  test("the committed file is sorted, deduplicated and byte-stable", () => {
+    expect(renderLicenseNames(SCANCODE_LICENSE_NAMES)).toBe(NAMES_TEXT);
+  });
+
+  test("the committed file covers every registered license of the committed index", () => {
+    const index: unknown = JSON.parse(readFileSync(SCANCODE_PATH, "utf8"));
+    const ids = new Set(registeredLicensesOf(index).map(({ spdxId }) => spdxId));
+
+    expect(new Set(SCANCODE_LICENSE_NAMES.keys())).toEqual(ids);
+  });
+
+  test("PROVENANCE.md records the committed file's sha256", async () => {
+    expect(licenseNamesSectionOf(PROVENANCE)).toContain(await sha256Hex(NAMES_TEXT));
+  });
+
+  test("entries without a registered SPDX license id are not looked up", () => {
+    expect(
+      registeredLicensesOf([
+        { license_key: "mit", spdx_license_key: "MIT" },
+        { license_key: "proprietary", spdx_license_key: "LicenseRef-scancode-proprietary" },
+        { license_key: "llvm-exception", spdx_license_key: "LLVM-exception" },
+        { license_key: "unmapped", spdx_license_key: null },
+      ]),
+    ).toEqual([MIT]);
+  });
+
+  test("a license key that is not a plain file name is rejected before it reaches a URL", () => {
+    expect(() =>
+      registeredLicensesOf([{ license_key: "../mit?x", spdx_license_key: "MIT" }]),
+    ).toThrow(/unexpected license_key/);
+  });
+
+  test("a downloaded license yields its name and short name", () => {
+    expect(
+      licenseNamesOf(
+        { key: "mit", spdx_license_key: "MIT", name: "MIT License", short_name: "MIT" },
+        MIT,
+      ),
+    ).toEqual(["MIT License", "MIT"]);
+  });
+
+  test.each([
+    { key: "isc", spdx_license_key: "MIT", name: "MIT License", short_name: "MIT" },
+    { key: "mit", spdx_license_key: "ISC", name: "MIT License", short_name: "MIT" },
+    { key: "mit", spdx_license_key: "MIT", name: " ", short_name: "MIT" },
+    { key: "mit", spdx_license_key: "MIT", name: "MIT License" },
+    "<html>",
+  ])("a download that is not the expected license is rejected: %p", (downloaded) => {
+    expect(() => licenseNamesOf(downloaded, MIT)).toThrow(/mit\.json/);
+  });
+
+  test.each([[[]], [{ MIT: [] }], [{ MIT: "MIT License" }], [{ MIT: [""] }]])(
+    "a malformed names file is rejected: %p",
+    (raw) => {
+      expect(() => narrowScancodeLicenseNames(raw, "probe-names.json")).toThrow(
+        /probe-names\.json/,
+      );
+    },
+  );
+
+  test("each update task keeps the other's PROVENANCE.md sections", () => {
+    const source = { retrievalUrl: "u", retrievedAt: "r", upstreamTimestamp: "t", sha256: "s" };
+    const withNames = withLicenseNamesProvenance(PROVENANCE, source);
+
+    expect(withNames.split("## scancode-license-names.json")[0]).toBe(
+      PROVENANCE.split("## scancode-license-names.json")[0]!,
+    );
+
+    const rerendered = renderProvenance(
+      { matrix: source, copyleft: source, scancode: source },
+      licenseNamesSectionOf(PROVENANCE),
+    );
+
+    expect(licenseNamesSectionOf(rerendered)).toBe(licenseNamesSectionOf(PROVENANCE));
   });
 });

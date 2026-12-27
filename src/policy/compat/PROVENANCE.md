@@ -1,14 +1,12 @@
 # Provenance: vendored license-compatibility data
 
-The three JSON files in this directory are unmodified, verbatim snapshots of
-third-party data. SBOMlet does not edit, reformat, or recompute any part of
-them - each is committed byte-for-byte as downloaded, and this file records
-where each came from, when, and under what license, so the retrieval
-provenance travels with the code rather than living only in a commit message
-or a person's memory. Update them with the maintainer-only
-`compat:data:update` task (`task compat:data:update --summary` explains its
-checks); nothing in the automated test or build pipeline fetches these files
-over the network.
+The JSON files in this directory are third-party data. This file records
+where each came from, when, and under what license. The two OSADL files and
+scancode-licensedb-index.json are committed byte-for-byte as downloaded;
+update them with the maintainer-only `compat:data:update` task
+(`task compat:data:update --summary` explains its checks).
+scancode-license-names.json is derived, as its section below states. Nothing
+in the automated test or build pipeline fetches these files over the network.
 
 ## osadl-matrix.json
 
@@ -87,3 +85,20 @@ broader than the OSADL tables but pairwise-uncovered): `Permissive`,
 `Copyleft`, `Copyleft Limited`, `Proprietary Free`, `Source-available`, and
 several narrower categories. SBOMlet uses this as the breadth fallback tier
 when a dependency's license id is absent from both OSADL tables.
+
+## scancode-license-names.json
+
+- **Retrieval URL:** https://scancode-licensedb.aboutcode.org/<license_key>.json, one request per entry of
+  scancode-licensedb-index.json that carries a registered SPDX license id
+- **Retrieval timestamp:** 2026-12-27T10:38:34.360Z
+- **sha256:** `3d9e7e4ad2872d1686d6e3cd306be659e179f262561a0d2574c0beb74e57b919` (of the derived file)
+- **Data license:** Creative Commons Attribution 4.0 International
+  (CC-BY-4.0), as stated at https://scancode-licensedb.aboutcode.org/help.html
+- **Attribution:** ScanCode LicenseDB, part of the AboutCode project
+  (https://scancode-licensedb.aboutcode.org/).
+- **Modifications:** derived - only the `name` and `short_name` fields are
+  kept, grouped by SPDX id, deduplicated and sorted.
+
+The names ScanCode records for each SPDX license id. SBOMlet resolves a
+declared license name to its SPDX id through them. Update the file with the
+maintainer-only `license-names:update` task.
