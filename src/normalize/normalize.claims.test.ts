@@ -260,9 +260,12 @@ describe("normalizeRaw — guards", () => {
     expect(normalizeRaw(asRawLicense("   ")).expression).toBeNull();
   });
 
-  test("comma lists are not correctable — correct() would drop MIT", () => {
-    expect(normalizeRaw(asRawLicense("MIT,Apache-2.0")).expression).toBeNull();
-  });
+  test.each(["MIT,Apache-2.0", "MIT, CMU", "HPND, DOC"])(
+    "the comma list %p is unknown, never the one license its words also spell",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+    },
+  );
 });
 
 describe("normalizeRaw — a correction must keep what the label states", () => {
@@ -331,8 +334,9 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     "GPL2 w/ CPE",
     "CDDL + GPLv2 with classpath exception",
     "LGPL-2.1-with-linking-exception",
+    "GNU General Public License v3.0 w/GCC Runtime Library exception",
   ])(
-    "%p states an exception but the correction drops a family or version, so it is unknown",
+    "%p states an exception the correction cannot attach to the license it names, so it is unknown",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
     },
@@ -454,6 +458,32 @@ describe("normalizeRaw — a published license name", () => {
   ])("%p is a name of %p", (raw, expected) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    ["CMU-Style", null],
+    ["EFL MIT-Style License", null],
+    ["X11-Style (OpenGL)", null],
+    ["AMPAS BSD-Style License", "BSD"],
+  ] as const)("a guard outranks the ScanCode name %p", (raw, family) => {
+    const { expression, impreciseFamily } = normalizeRaw(asRawLicense(raw));
+
+    expect(expression).toBeNull();
+    expect(impreciseFamily).toBe(family ?? undefined);
+  });
+
+  test("a name SPDX registers outranks the use-restriction and hedge guards", () => {
+    expect(widen(normalizeRaw(asRawLicense("CC BY-NC-ND 4.0")).expression)).toBe("CC-BY-NC-ND-4.0");
+    expect(widen(normalizeRaw(asRawLicense("HPND sell variant")).expression)).toBe(
+      "HPND-sell-variant",
+    );
+  });
+
+  test("a ScanCode name no guard stops resolves before spdx-correct guesses", () => {
+    expect(normalizeRaw(asRawLicense("Flex License v2.5"))).toEqual({
+      expression: canon("BSD-3-Clause-flex"),
       source: "named",
     });
   });

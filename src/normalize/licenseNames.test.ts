@@ -9,9 +9,9 @@ import {
   EXCLUDED_NAMES,
   foldLicenseName,
   LICENSE_NAME_TABLE,
-  licenseNamed,
   PUBLISHED_NAMES,
   type PublishedName,
+  publishedNameOf,
 } from "./licenseNames";
 import { AMBIGUOUS_FAMILY, DEBIAN_SHORTHAND, PRECISE_LABEL_FIXUP } from "./normalize";
 import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
@@ -93,7 +93,7 @@ describe("the license name table", () => {
       ...DEPRECATED_IDS_KEPT.keys(),
     ]);
 
-    for (const expression of LICENSE_NAME_TABLE.expressionByKey.values()) {
+    for (const { expression } of LICENSE_NAME_TABLE.published.values()) {
       const node = parse(expression);
 
       expect(widen(canonicalizeExpression(asRawLicense(expression)))).toBe(widen(expression));
@@ -102,17 +102,17 @@ describe("the license name table", () => {
   });
 
   test("no key states an exception", () => {
-    expect([...LICENSE_NAME_TABLE.expressionByKey.keys()].filter(statesException)).toEqual([]);
+    expect([...LICENSE_NAME_TABLE.published.keys()].filter(statesException)).toEqual([]);
   });
 
   test("no key is a label the imprecise-family intercept handles", () => {
-    expect([...AMBIGUOUS_FAMILY.keys()].filter((label) => licenseNamed(label))).toEqual([]);
+    expect([...AMBIGUOUS_FAMILY.keys()].filter((label) => publishedNameOf(label))).toEqual([]);
   });
 
   test("no literal fixup repeats a name the table resolves", () => {
     const fixups = [...PRECISE_LABEL_FIXUP.keys(), ...DEBIAN_SHORTHAND.keys()];
 
-    expect(fixups.filter((label) => licenseNamed(label))).toEqual([]);
+    expect(fixups.filter((label) => publishedNameOf(label))).toEqual([]);
   });
 
   test("a name that states an or-later grant resolves to an expression that keeps it", () => {
@@ -126,6 +126,15 @@ describe("the license name table", () => {
     ).toEqual([]);
   });
 
+  test("a name both lists publish is SPDX's, whichever comes first", () => {
+    const names: PublishedName[] = [
+      { source: "scancode", name: "Example", expression: canon("MIT") },
+      { source: "spdx", name: "Example License", expression: canon("MIT") },
+    ];
+
+    expect(buildLicenseNameTable(names, []).published.get("example")?.source).toBe("spdx");
+  });
+
   test("a contested name resolves to nothing rather than to either license", () => {
     const names: PublishedName[] = [
       { source: "spdx", name: "Example License", expression: canon("MIT") },
@@ -133,14 +142,14 @@ describe("the license name table", () => {
     ];
     const contested = buildLicenseNameTable(names, []);
 
-    expect(contested.expressionByKey.size).toBe(0);
+    expect(contested.published.size).toBe(0);
     expect([...contested.contested.keys()]).toEqual(["example"]);
 
     const settled = buildLicenseNameTable(names, [
       { source: "scancode", name: "Example", expression: "ISC", reason: "an example" },
     ]);
 
-    expect(widen(settled.expressionByKey.get("example") ?? null)).toBe("MIT");
+    expect(widen(settled.published.get("example")?.expression ?? null)).toBe("MIT");
     expect(settled.contested.size).toBe(0);
   });
 });

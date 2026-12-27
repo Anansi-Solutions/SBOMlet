@@ -64,6 +64,10 @@ export function foldLicenseName(name: string): string {
 
 /** One published name of a license, with the expression it stands for. */
 export interface PublishedName {
+  /**
+   * Who gives the license this name. SPDX assigns the ids, so its names are authoritative;
+   * ScanCode's are its curators' descriptions of a license text.
+   */
   source: "spdx" | "scancode";
   name: string;
   expression: CanonicalLicense;
@@ -183,7 +187,8 @@ export const PUBLISHED_NAMES: readonly PublishedName[] = [
 
 /** The lookup table, and the keys left out of it because their names disagree. */
 export interface LicenseNameTable {
-  expressionByKey: ReadonlyMap<string, CanonicalLicense>;
+  /** The published name each key resolves to: SPDX's own when both lists have the key. */
+  published: ReadonlyMap<string, PublishedName>;
   /** Keys whose names stand for different expressions; these resolve to nothing. */
   contested: ReadonlyMap<string, readonly PublishedName[]>;
 }
@@ -210,16 +215,20 @@ export function buildLicenseNameTable(
     }
   }
 
-  const agrees = ([first, ...rest]: readonly PublishedName[]): boolean =>
-    rest.every(({ expression }) => expression === first?.expression);
-  const entries = [...namesByKey];
+  const published = new Map<string, PublishedName>();
+  const contested = new Map<string, readonly PublishedName[]>();
 
-  return {
-    expressionByKey: new Map(
-      entries.filter(([, same]) => agrees(same)).map(([key, [first]]) => [key, first!.expression]),
-    ),
-    contested: new Map(entries.filter(([, same]) => !agrees(same))),
-  };
+  for (const [key, same] of namesByKey) {
+    const [preferred] = [...same.filter(({ source }) => source === "spdx"), ...same];
+
+    if (new Set(same.map(({ expression }) => expression)).size > 1) {
+      contested.set(key, same);
+    } else if (preferred !== undefined) {
+      published.set(key, preferred);
+    }
+  }
+
+  return { published, contested };
 }
 
 export const LICENSE_NAME_TABLE: LicenseNameTable = buildLicenseNameTable(
@@ -227,9 +236,7 @@ export const LICENSE_NAME_TABLE: LicenseNameTable = buildLicenseNameTable(
   EXCLUDED_NAMES,
 );
 
-/**
- * The SPDX expression registered under `name`, or undefined when no license publishes that name.
- */
-export function licenseNamed(name: string): CanonicalLicense | undefined {
-  return LICENSE_NAME_TABLE.expressionByKey.get(foldLicenseName(name));
+/** The published name `label` spells, or undefined when no license publishes that name. */
+export function publishedNameOf(label: string): PublishedName | undefined {
+  return LICENSE_NAME_TABLE.published.get(foldLicenseName(label));
 }
