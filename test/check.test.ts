@@ -176,6 +176,11 @@ const WARN_ONLY_POLICY = [
   'where = ["/"]',
   'comment = "unused-entry-marker"',
   "",
+  "[[deny]]",
+  'match = "name"',
+  'pattern = "no-such-package"',
+  'reason = "dead-deny-marker"',
+  "",
 ].join("\n");
 
 const squish = (s: string): string => s.replace(/ {2,}/g, " ");
@@ -327,6 +332,32 @@ describe("runCheck + exitCodeFor — the CI gate", () => {
     // Both report classes are visible on stderr.
     expect(stderr).toContain("policy fail:");
     expect(stderr).toContain("check stale:");
+    expect(stderr).toContain(
+      `check: FAIL (${result!.violations} policy violation(s); 1 outputs current)`,
+    );
+  });
+
+  test("Test 5b: a policy violation over current outputs never ends with check: ok", async () => {
+    const { root } = makeScannableTree();
+    const paths = pathsFor(root, false);
+    const policyPath = writePolicy(root, '[unknown]\nhandling = "warn"\n');
+
+    await withCapturedStderr(async () => {
+      await runGenerate({ repoRoot: root, ...paths, policyPath, verbose: false });
+    });
+
+    let result: Awaited<ReturnType<typeof runCheck>> | undefined;
+    const stderr = await withCapturedStderr(async () => {
+      result = await runCheck({ repoRoot: root, ...paths, policyPath, verbose: false });
+    });
+
+    expect(result!.violations).toBeGreaterThanOrEqual(1);
+    expect(result!.staleFiles).toEqual([]);
+    expect(exitCodeFor(result!)).toBe(1);
+    expect(stderr).not.toContain("check: ok");
+    expect(stderr.trimEnd().split("\n").at(-1)).toBe(
+      `check: FAIL (${result!.violations} policy violation(s); 2 outputs current)`,
+    );
   });
 
   test("Test 6: warn verdicts and unused-entry warnings print but never gate — exit 0", async () => {
@@ -362,6 +393,7 @@ describe("runCheck + exitCodeFor — the CI gate", () => {
     expect(stderr).toContain(
       "policy warning: unused entry compatible[1] — license-reviewed — unused-entry-marker",
     );
+    expect(stderr).toContain("policy warning: unused entry denied[0] — dead-deny-marker");
     // ...and zero fail lines exist to gate on.
     expect(stderr).not.toContain("policy fail:");
   });
@@ -1289,18 +1321,18 @@ describe("the two-Dockerfile scenario end-to-end", () => {
     expect(stderr.includes(`${BUSYBOX_PURL} in docker:a/Dockerfile`)).toBe(false);
     expect(stderr.includes("policy warning: unused entry compatible[0]")).toBe(false);
 
-    // Rendered warn surface: container system-package copyleft is routine and
-    // is never surfaced in the detailed Copyleft table (regardless of which
-    // occurrence carries the warn) — only the non-blocking roll-up names it.
+    // Rendered warn surface: the B occurrence's warn is a Warnings row naming only B, and
+    // Copyleft and special notices, with nothing to list, does not render beside it.
     const md = outputs.licensesMd;
-    const copyleft = squish(
-      md.slice(md.indexOf("## Copyleft and special notices"), md.indexOf("## Containers")),
-    );
+    const warnings = squish(md.slice(md.indexOf("### Warnings"), md.indexOf("## Containers")));
 
-    expect(copyleft.includes("| busybox |")).toBe(false);
     expect(
-      copyleft.includes("✅ No package carries copyleft or special license obligations."),
+      warnings.includes(
+        "| default:copyleft | busybox | apk | 1.37.0-r19 | GPL-2.0-only | docker:b/Dockerfile |",
+      ),
     ).toBe(true);
+    expect(warnings.includes("docker:a/Dockerfile")).toBe(false);
+    expect(md.includes("## Copyleft and special notices")).toBe(false);
     expect(md.includes("1 copyleft warning(s)")).toBe(true);
 
     // busybox still rows in BOTH containers' own subsections (the flow
@@ -1348,16 +1380,58 @@ describe("the two-Dockerfile scenario end-to-end", () => {
 
     // The committed document's BLOCKING table carries the B-target row.
     const md = readFileSync(paths.outputPath, "utf8");
-    const problematic = squish(
-      md.slice(
-        md.indexOf("## Problematic licenses"),
-        md.indexOf("## Copyleft and special notices"),
-      ),
-    );
+    const blocking = squish(md.slice(md.indexOf("### Blocking"), md.indexOf("## Containers")));
 
-    expect(problematic.includes("| fail | default:copyleft | busybox |")).toBe(true);
-    expect(problematic.includes("docker:b/Dockerfile")).toBe(true);
-    expect(problematic.includes("docker:a/Dockerfile")).toBe(false);
+    expect(blocking.includes("| default:copyleft | busybox |")).toBe(true);
+    expect(blocking.includes("docker:b/Dockerfile")).toBe(true);
+    expect(blocking.includes("docker:a/Dockerfile")).toBe(false);
+  });
+
+  test("the Blocking table accounts for exactly the verdicts the gate counts as violations", async () => {
+    const { root } = makeScannableTree();
+
+    writeSidecar(root, SCENARIO_SIDECAR);
+    const paths = pathsFor(root, false);
+    const violationCounts: number[] = [];
+
+    // busybox fails in both images (one row, two verdicts), in one, then only warns.
+    for (const [osHandling, scoped] of [
+      ["fail", "nowhere"],
+      ["fail", "image-a"],
+      ["warn", "image-a"],
+    ] as const) {
+      const policyText = scenarioPolicy(osHandling, true);
+      const policyPath = writePolicy(
+        root,
+        scoped === "image-a"
+          ? policyText
+          : policyText.replace("docker:a/Dockerfile", "docker:elsewhere/Dockerfile"),
+      );
+      const options = { repoRoot: root, ...paths, policyPath, verbose: false };
+      let result: Awaited<ReturnType<typeof runCheck>> | undefined;
+
+      await withFetch(EMPTY_FETCH, () =>
+        withCapturedStderr(async () => {
+          await runGenerate(options);
+          result = await runCheck(options);
+        }),
+      );
+
+      const { violations } = result!;
+      const md = readFileSync(paths.outputPath, "utf8");
+      const [blocking = ""] = md
+        .slice(md.indexOf("### Blocking"))
+        .split(/\n(?=### Warnings|## )/, 1);
+      const rows = blocking.split("\n").filter((line) => /^\| \S+:\S+ /.test(line));
+      const verdictsShown = rows.flatMap((row) => row.split(" | ")[5]!.split(", "));
+
+      expect(verdictsShown.length).toBe(violations);
+      expect(rows.length > 0).toBe(exitCodeFor(result!) === 1);
+      expect(blocking.includes("✅ No blocking policy violations.")).toBe(violations === 0);
+      violationCounts.push(violations);
+    }
+
+    expect(violationCounts).toEqual([2, 1, 0]);
   });
 
   test("UNSCOPED variant: dropping where accepts busybox at BOTH occurrences (narrowing is opt-in)", async () => {

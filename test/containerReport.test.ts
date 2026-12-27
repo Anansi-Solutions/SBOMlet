@@ -17,6 +17,7 @@ import { BUILTIN_OVERRIDES } from "../src/policy/engine/builtinOverrides";
 import { acceptedContainerNotices, evaluate } from "../src/policy/engine/evaluate";
 import { parsePolicy } from "../src/policy/parse/parse";
 import { alignTables } from "../src/render/alignTables";
+import { renderCyclonedx } from "../src/render/cyclonedx";
 import { renderMarkdown, type PolicyView } from "../src/render/markdown";
 import { globToRegExp } from "../src/targets/discover";
 import { asPurl, asRelativePath, asDependencyName, asDependencyVersion } from "./brandTestSupport";
@@ -164,7 +165,7 @@ const diagTools = entry({
  * a scoped `[[compatible]]` package rule (compatible[1]) — the discriminator
  * against diagTools (the same obligation, unaccepted, above): the accepted
  * occurrence surfaces as a non-blocking special notice instead of vanishing,
- * never in Problematic and never counted toward the copyleft warning total.
+ * never in Policy verdicts and never counted toward the copyleft warning total.
  */
 const licensedDaemon = entry({
   purl: asPurl("pkg:deb/licensed-daemon@2.1.0"),
@@ -221,8 +222,8 @@ const relayAgent = entry({
  * dev-downgraded counterpart to metricsDaemon's production fail: the same
  * default:copyleft rule and the same AGPL family, but the dev-only
  * occurrence warns instead of failing. Precise (unlike relayAgent's bare
- * "AGPL" family label), so it is a default:copyleft warn — it lands in the
- * Copyleft and special notices section, not the Imprecise review section.
+ * "AGPL" family label), so it is a default:copyleft row in the Warnings table
+ * and never in the Imprecise review section.
  */
 const cacheRelay = entry({
   purl: asPurl("pkg:pypi/cache-relay@0.9.0"),
@@ -259,7 +260,7 @@ const chartRender = entry({
   licenseClaims: [{ raw: asRawLicense("LGPL-3.0-or-later"), kind: "spdx-id", source: "generator" }],
 });
 
-/** App-level dev-only copyleft warn — the obligation that must stay in Copyleft. */
+/** App-level dev-only copyleft warn — a Warnings row. */
 const docGen = entry({
   purl: asPurl("pkg:npm/doc-gen@1.0.0"),
   name: asDependencyName("doc-gen"),
@@ -341,7 +342,7 @@ function renderScenario(): string {
     suppressedWorkspaces: policy.suppressedWorkspaces,
     verdicts,
     developmentContainers,
-    acceptedContainerNotices: acceptedContainerNotices(scoped, verdicts),
+    acceptedContainerNotices: acceptedContainerNotices(scoped, policy, verdicts),
   };
 
   return alignTables(renderMarkdown(scoped, policyView));
@@ -365,6 +366,14 @@ function section(doc: string, heading: string): string {
   return nextHeadingOffset === -1 ? rest : rest.slice(0, nextHeadingOffset);
 }
 
+/** The Policy verdicts sub-tables carrying a row for package `name`. */
+function verdictTablesNaming(doc: string, name: string): string[] {
+  return section(doc, "## Policy verdicts")
+    .split("\n### ")
+    .filter((table) => table.split("\n").some((line) => line.split("|")[2]?.trim() === name))
+    .map((table) => table.slice(0, table.indexOf("\n")));
+}
+
 describe("containerReport — multi-container golden scenario", () => {
   test("locked byte-golden against the real engine (parsePolicy + evaluate + renderMarkdown + alignTables)", () => {
     expect(renderScenario()).toBe(golden("container-report.md"));
@@ -374,17 +383,17 @@ describe("containerReport — multi-container golden scenario", () => {
     expect(renderScenario()).toBe(renderScenario());
   });
 
-  describe("invariant: at-most-once across {Problematic, Copyleft}", () => {
-    test("the precise-AGPL container package is in Problematic and NOT in Copyleft", () => {
+  describe("invariant: every fail and warn rows in Policy verdicts, never in Copyleft", () => {
+    test("the precise-AGPL container package is in the Blocking table and NOT in Copyleft", () => {
       const doc = renderScenario();
 
-      expect(section(doc, "## Problematic licenses").includes("metrics-daemon")).toBe(true);
+      expect(verdictTablesNaming(doc, "metrics-daemon")).toEqual(["Blocking"]);
       expect(section(doc, "## Copyleft and special notices").includes("metrics-daemon")).toBe(
         false,
       );
     });
 
-    test("the imprecise-AGPL application-ecosystem package (a dev-marked container) warns via default:imprecise-copyleft — it is NOT a fail, so it never reaches Problematic", () => {
+    test("the imprecise-AGPL application-ecosystem package (a dev-marked container) warns via default:imprecise-copyleft, a Warnings row", () => {
       // Corrected routing: golang is an application ecosystem, not the
       // OS-package allowlist, so relay-agent gates like an application
       // dependency rather than the routine container AGPL escalation. Its
@@ -405,84 +414,78 @@ describe("containerReport — multi-container golden scenario", () => {
 
       const doc = renderScenario();
 
-      expect(section(doc, "## Problematic licenses").includes("relay-agent")).toBe(false);
-      // Not in the detailed Copyleft table either (that table is scoped to
-      // rule === "default:copyleft" exactly) — it surfaces in the dedicated
-      // Imprecise-licenses review section instead (asserted elsewhere).
+      expect(verdictTablesNaming(doc, "relay-agent")).toEqual(["Warnings"]);
       expect(section(doc, "## Copyleft and special notices").includes("relay-agent")).toBe(false);
     });
 
-    test("the app-level copyleft failure is in Problematic and NOT in Copyleft", () => {
+    test("the app-level copyleft failure is in the Blocking table and NOT in Copyleft", () => {
       const doc = renderScenario();
 
-      expect(section(doc, "## Problematic licenses").includes("chart-render")).toBe(true);
+      expect(verdictTablesNaming(doc, "chart-render")).toEqual(["Blocking"]);
       expect(section(doc, "## Copyleft and special notices").includes("chart-render")).toBe(false);
     });
 
-    test("the app-level dev-only warn stays in Copyleft and is NOT in Problematic", () => {
+    test("the app-level dev-only warn is a Warnings row and NOT in Copyleft", () => {
       const doc = renderScenario();
 
-      expect(section(doc, "## Copyleft and special notices").includes("doc-gen")).toBe(true);
-      expect(section(doc, "## Problematic licenses").includes("doc-gen")).toBe(false);
+      expect(verdictTablesNaming(doc, "doc-gen")).toEqual(["Warnings"]);
+      expect(section(doc, "## Copyleft and special notices").includes("doc-gen")).toBe(false);
     });
 
-    test("routine container copyleft (bash, libc6) never surfaces in Copyleft or Problematic", () => {
+    test("routine container copyleft (bash, libc6) is an os-downgraded Warnings row, never in Copyleft", () => {
       const doc = renderScenario();
       const copyleft = section(doc, "## Copyleft and special notices");
-      const problematic = section(doc, "## Problematic licenses");
 
       for (const name of ["bash", "libc6"]) {
         expect(copyleft.includes(name)).toBe(false);
-        expect(problematic.includes(name)).toBe(false);
+        expect(verdictTablesNaming(doc, name)).toEqual(["Warnings"]);
       }
     });
 
-    test("the system-package AGPL (diag-tools) is in Problematic and NOT in Copyleft", () => {
+    test("the system-package AGPL (diag-tools) is in the Blocking table and NOT in Copyleft", () => {
       const doc = renderScenario();
 
-      expect(section(doc, "## Problematic licenses").includes("diag-tools")).toBe(true);
+      expect(verdictTablesNaming(doc, "diag-tools")).toEqual(["Blocking"]);
       expect(section(doc, "## Copyleft and special notices").includes("diag-tools")).toBe(false);
     });
 
-    test("the dev-marked application-ecosystem copyleft (cache-relay) is in Copyleft and NOT in Problematic", () => {
+    test("the dev-marked application-ecosystem copyleft (cache-relay) is a Warnings row and NOT in Copyleft", () => {
       const doc = renderScenario();
 
-      expect(section(doc, "## Copyleft and special notices").includes("cache-relay")).toBe(true);
-      expect(section(doc, "## Problematic licenses").includes("cache-relay")).toBe(false);
+      expect(verdictTablesNaming(doc, "cache-relay")).toEqual(["Warnings"]);
+      expect(section(doc, "## Copyleft and special notices").includes("cache-relay")).toBe(false);
     });
   });
 
-  describe("invariant: an accepted container AGPL obligation is a non-blocking notice, not Problematic and not the copyleft table", () => {
-    test("the precise-AGPL accepted system package (licensed-daemon) is a Copyleft-section notice, NOT in Problematic, and NOT in the flagged copyleft table", () => {
+  describe("invariant: an accepted container AGPL obligation is a non-blocking notice, not a verdict row", () => {
+    test("the precise-AGPL accepted system package (licensed-daemon) is a Copyleft-section notice bullet, NOT in Policy verdicts", () => {
       const doc = renderScenario();
       const copyleft = section(doc, "## Copyleft and special notices");
 
       expect(copyleft.includes("licensed-daemon")).toBe(true);
-      expect(section(doc, "## Problematic licenses").includes("licensed-daemon")).toBe(false);
-      // Not a flagged-copyleft ROW (that table is scoped to rule ===
-      // "default:copyleft"); it is the special-notice bullet list instead.
+      expect(verdictTablesNaming(doc, "licensed-daemon")).toEqual([]);
       expect(copyleft.includes("accepted via compatible\\[1\\]")).toBe(true);
     });
 
-    test("the imprecise-AGPL accepted system package (licensed-relay) is ALSO a Copyleft-section notice, NOT in Problematic", () => {
+    test("the imprecise-AGPL accepted system package (licensed-relay) is ALSO a Copyleft-section notice, NOT in Policy verdicts", () => {
       const doc = renderScenario();
       const copyleft = section(doc, "## Copyleft and special notices");
 
       expect(copyleft.includes("licensed-relay")).toBe(true);
-      expect(section(doc, "## Problematic licenses").includes("licensed-relay")).toBe(false);
+      expect(verdictTablesNaming(doc, "licensed-relay")).toEqual([]);
       expect(copyleft.includes("accepted via compatible\\[2\\]")).toBe(true);
     });
 
     test("an accepted container AGPL notice does NOT count toward the copyleft warning roll-up (the roll-up count is unchanged by adding two accepted-ok packages)", () => {
       const doc = renderScenario();
-      const problematic = section(doc, "## Problematic licenses");
+      const verdicts = section(doc, "## Policy verdicts");
 
       // Same "5 copyleft warning(s)" total as before the two accepted AGPL
       // packages were added — their verdict status is "ok", never "warn".
-      expect(problematic.includes("5 copyleft warning(s)")).toBe(true);
+      expect(verdicts.includes("5 copyleft warning(s)")).toBe(true);
     });
 
-    test("acceptedContainerNotices(scoped, verdicts) reports exactly the two accepted packages, sorted by purl, and excludes the failing diag-tools/metrics-daemon", () => {
+    test("acceptedContainerNotices(scoped, policy, verdicts) reports exactly the two accepted packages, sorted by purl, and excludes the failing diag-tools/metrics-daemon", () => {
       const policy = parsePolicy(POLICY_TOML);
       const { model: annotated } = annotateFindings(rawModel, policy.clarify, BUILTIN_OVERRIDES);
       const scoped = applyContainerScopes(
@@ -490,7 +493,7 @@ describe("containerReport — multi-container golden scenario", () => {
         resolveDevelopmentContainersForTest(annotated, policy),
       );
       const verdicts = evaluate(scoped, policy, WITHOUT_DEPENDENCY_GRAPHS);
-      const notices = acceptedContainerNotices(scoped, verdicts);
+      const notices = acceptedContainerNotices(scoped, policy, verdicts);
 
       // Sorted by purl: "pkg:apk/..." < "pkg:deb/..." (apk before deb).
       expect(notices.map((n) => n.name)).toEqual(["licensed-relay", "licensed-daemon"]);
@@ -530,7 +533,7 @@ describe("containerReport — multi-container golden scenario", () => {
       expect(apiSection.includes("coreutils")).toBe(true);
       // The [[compatible]] escape hatch renders ok, and the package still
       // rows in its container's subsection.
-      expect(section(doc, "## Problematic licenses").includes("coreutils")).toBe(false);
+      expect(verdictTablesNaming(doc, "coreutils")).toEqual([]);
     });
 
     test("the [[compatible]] where-scoped acceptance decides coreutils via compatible[0], not a fail", () => {
@@ -553,7 +556,7 @@ describe("containerReport — multi-container golden scenario", () => {
       expect(buildSection.includes("zlib1g")).toBe(true);
     });
 
-    test("the system-package AGPL rows in the api container's System table AND in Problematic", () => {
+    test("the system-package AGPL rows in the api container's System table AND in Policy verdicts", () => {
       const doc = renderScenario();
       const apiSection = section(doc, `### Container: ${API_CONTAINER}`);
       const systemPos = apiSection.indexOf("**System packages**");
@@ -561,17 +564,17 @@ describe("containerReport — multi-container golden scenario", () => {
       const systemBlock = apiSection.slice(systemPos, applicationPos);
 
       expect(systemBlock.includes("diag-tools")).toBe(true);
-      expect(section(doc, "## Problematic licenses").includes("diag-tools")).toBe(true);
+      expect(verdictTablesNaming(doc, "diag-tools")).toEqual(["Blocking"]);
     });
 
-    test("the dev-marked application-ecosystem copyleft rows in the build container's Application table AND in Copyleft", () => {
+    test("the dev-marked application-ecosystem copyleft rows in the build container's Application table AND in Policy verdicts", () => {
       const doc = renderScenario();
       const buildSection = section(doc, `### Container: ${BUILD_CONTAINER}`);
       const applicationPos = buildSection.indexOf("**Application packages**");
       const applicationBlock = buildSection.slice(applicationPos);
 
       expect(applicationBlock.includes("cache-relay")).toBe(true);
-      expect(section(doc, "## Copyleft and special notices").includes("cache-relay")).toBe(true);
+      expect(verdictTablesNaming(doc, "cache-relay")).toEqual(["Warnings"]);
     });
   });
 
@@ -762,5 +765,41 @@ describe("a shared workspace+docker package through the real merge/scope/evaluat
     const containerSection = section(doc, `### Container: ${BUILD_CONTAINER}`);
 
     expect(containerSection.includes("shared-workspace-and-image")).toBe(true);
+  });
+});
+
+describe("a system package in a development container: report and SBOM agree", () => {
+  const busybox = entry({
+    purl: asPurl("pkg:apk/busybox@1.37.0"),
+    name: asDependencyName("busybox"),
+    version: asDependencyVersion("1.37.0"),
+    scope: "os",
+    occurrences: [{ target: BUILD_CONTAINER, isDevDependency: false }],
+    licenseClaims: [{ raw: asRawLicense("GPL-2.0-only"), kind: "spdx-id", source: "generator" }],
+  });
+  const policy = parsePolicy(
+    ["[[docker.development]]", 'source = "tools/**"', 'reason = "ci tooling only"', ""].join("\n"),
+  );
+  const { model: annotated } = annotateFindings({ packages: [busybox] }, policy.clarify);
+  const developmentContainers = resolveDevelopmentContainersForTest(annotated, policy);
+  const scoped = applyContainerScopes(annotated, developmentContainers);
+  const verdicts = evaluate(scoped, policy, WITHOUT_DEPENDENCY_GRAPHS);
+
+  test("the report counts it Development-only and the SBOM scope property reads dev", () => {
+    const doc = renderMarkdown(scoped, {
+      policyPath: asRelativePath("policy.toml"),
+      suppressedWorkspaces: policy.suppressedWorkspaces,
+      verdicts,
+      developmentContainers,
+    });
+    const sbom = JSON.parse(renderCyclonedx(scoped, verdicts, developmentContainers)) as {
+      components: Array<{ properties: Array<{ name: string; value: string }> }>;
+    };
+
+    expect(doc).toContain("- Development-only packages: 1");
+    expect(sbom.components[0]!.properties).toContainEqual({
+      name: `licenses-tool:scope:${BUILD_CONTAINER}`,
+      value: "dev",
+    });
   });
 });

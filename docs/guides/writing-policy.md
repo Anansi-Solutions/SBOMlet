@@ -200,6 +200,26 @@ share these fields with a `packages` list. Every field, the rationale list, and
 the `AND`-rejection rule:
 [policy.md#compatible](../reference/policy.md#compatible).
 
+### Use a dual-licensed package under its commercial licence
+
+A package offered as `GPL-3.0-only OR LicenseRef-Commercial` is judged on its GPL
+branch, because the tool cannot read the commercial terms. If you bought the
+commercial licence, accept the package and record that:
+
+```toml
+[[compatible]]
+match = "package"
+name = "report-engine"
+version = "4.2.0"
+as-dependency-of = ["self"]
+rationale = "license-reviewed"
+where = ["apps/studio"]
+comment = "Used under the purchased commercial licence, not the GPL."
+```
+
+How the branches of an `OR` are ranked:
+[policy.md](../reference/policy.md#an-or-with-a-licence-the-tool-cannot-assess).
+
 ### Naming the parents honestly
 
 At package level `as-dependency-of` is required too: the packages whose use of
@@ -419,7 +439,7 @@ description = "apps/reporting is itself distributed under AGPL-3.0-only; its bun
 This only suppresses a workspace, never a container — a container's copyleft
 package needs a
 [`[[compatible]]`](#allow-a-licence-pattern-or-an-exact-package) rule instead.
-Field meaning, the family-aware check, and the path-matching rules are
+Field meaning, the direction-aware absorption check, and the path-matching rules are
 [policy.md#workspacecopyleft_suppressed](../reference/policy.md#workspacecopyleft_suppressed).
 
 ## Deny a source-available licence or a named package
@@ -526,7 +546,8 @@ everyday `generate` and `check` commands never discover Dockerfiles, so an
 
 One of your Dockerfiles builds an image that only runs in CI — a lint
 runner, a test harness — and never ships to a user, but its packages
-currently render under `## Production dependencies`.
+currently render under `## Production dependencies`. Declare it a
+[development container](../glossary.md#development-container):
 
 ```toml
 [[docker.development]]

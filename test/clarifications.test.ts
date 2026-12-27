@@ -168,7 +168,7 @@ describe("parseClarifications", () => {
     expect(error.problems[0]).toContain('unknown top-level key "unknown"');
   });
 
-  test("a malformed entry's problem names its position in this file", () => {
+  test("a malformed entry's problem names it the way every other surface cites it", () => {
     const error = expectClarificationsError(
       [
         clarifyTable("jsonify", "Unlicense"),
@@ -181,7 +181,7 @@ describe("parseClarifications", () => {
       ].join("\n"),
     );
 
-    expect(error.problems.some((problem) => problem.startsWith("clarify[1]: "))).toBe(true);
+    expect(error.problems.some((problem) => problem.startsWith("clarifications[1]: "))).toBe(true);
   });
 
   test("the same validator runs: an entry with no detected record rejects", () => {
@@ -194,7 +194,7 @@ describe("parseClarifications", () => {
       ].join("\n"),
     );
 
-    expect(error.problems[0]).toContain("clarify[0]");
+    expect(error.problems[0]).toContain("clarifications[0]");
   });
 });
 
@@ -327,7 +327,7 @@ describe("an imported entry on the reader-facing surfaces", () => {
       return true;
     }) as typeof process.stderr.write;
     try {
-      writePolicySummary(policy, [], new Set());
+      writePolicySummary(policy, { packages: [] }, [], new Set());
     } finally {
       process.stderr.write = original;
     }
@@ -337,7 +337,7 @@ describe("an imported entry on the reader-facing surfaces", () => {
     );
   });
 
-  test("a fail on an imported entry rows in the Problematic roll-up like any other", () => {
+  test("a fail on an imported entry rows in the Blocking table like any other", () => {
     const { model } = annotateFindings(
       modelOf(pkg("choice-lib", "1.0.0", [claim("MIT", "spdx-id")])),
       [],
@@ -357,10 +357,10 @@ describe("an imported entry on the reader-facing surfaces", () => {
     };
     const markdown = renderMarkdown(model, view);
 
-    expect(markdown).toContain("## Problematic licenses");
+    expect(markdown).toContain("### Blocking");
     // The Rule cell escapes brackets, as it does for every other id shape.
-    expect(markdown.slice(markdown.indexOf("## Problematic licenses"))).toContain(
-      "| fail | clarifications:invalid\\[0\\] | choice-lib |",
+    expect(markdown.slice(markdown.indexOf("### Blocking"))).toContain(
+      "| clarifications:invalid\\[0\\] | choice-lib |",
     );
   });
 });

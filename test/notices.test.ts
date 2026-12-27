@@ -16,7 +16,9 @@ import { canonicalizeExpression, leafIds, type ExpressionNode } from "../src/nor
 import { annotateFindings } from "../src/normalize/normalize";
 import { renderMarkdown } from "../src/render/markdown";
 import { renderNotices } from "../src/render/notices";
+import { isUnknownLicense } from "../src/render/unknownLicense";
 import { canon, asPurl, asDependencyName, asDependencyVersion } from "./brandTestSupport";
+import { pkgSpec, runEngine } from "./policyTestSupport";
 
 // ---------------------------------------------------------------------------
 // Notices renderer. Models are hand-built: the renderer is tested against the
@@ -587,4 +589,26 @@ describe("renderNotices — determinism contract", () => {
     expect(lines[2]).toBe("<!-- AUTO-GENERATED - do not edit. Regenerate with: task generate -->");
     expect(/\b20\d\d\b.*generated/i.test(output)).toBe(false);
   });
+});
+
+describe("isUnknownLicense beside the policy verdict", () => {
+  const cases = [
+    ["GPL-3.0-only OR LicenseRef-Commercial", false, "fail", "default:copyleft"],
+    ["LicenseRef-A OR LicenseRef-B", true, "warn", "default:unknown"],
+    ["MIT OR LicenseRef-A", false, "ok", "default:ok"],
+    // The verdict is about the unassessed conjunct; the package still has a known license.
+    ["MIT AND LicenseRef-A", false, "warn", "default:unknown"],
+  ] as const;
+
+  for (const [claim, unknown, status, rule] of cases) {
+    test(claim, () => {
+      const { model, verdicts } = runEngine(
+        [pkgSpec("demo-pkg", claim, ["apps/a"])],
+        '[unknown]\nhandling = "warn"',
+      );
+
+      expect(verdicts.map((v) => [v.status, v.rule])).toEqual([[status, rule]]);
+      expect(model.packages.map(isUnknownLicense)).toEqual([unknown]);
+    });
+  }
 });
