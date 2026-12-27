@@ -575,6 +575,8 @@ describe("the project's own license names", () => {
     ["zlib/libpng License", "Zlib"],
     ["Zlib / Libpng License", "Zlib"],
     ["License :: OSI Approved :: zlib/libpng License", "Zlib"],
+    ["Zlib and Libpng License", "Zlib"],
+    ["The zlib and libpng licence", "Zlib"],
     ["Zero-Clause BSD", "0BSD"],
     ["Affero General Public License v3", "AGPL-3.0-only"],
     ["Affero General Public License v3 or later", "AGPL-3.0-or-later"],

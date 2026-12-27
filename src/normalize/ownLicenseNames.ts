@@ -122,6 +122,12 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     reason: "the title the OSI gives the zlib license, with spaces around its slash",
   },
   {
+    name: "Zlib and Libpng License",
+    id: "Zlib",
+    reason: "the title the OSI gives the zlib license, with its slash written as a word",
+    needsLicenseWord: true,
+  },
+  {
     name: "Zero-Clause BSD",
     id: "0BSD",
     reason: "SPDX's name BSD Zero Clause License in another word order",
