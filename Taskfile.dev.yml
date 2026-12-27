@@ -155,10 +155,13 @@ tasks:
   license-names:update:
     summary: |
       Update src/policy/compat/scancode-license-names.json, the names ScanCode
-      LicenseDB records for each registered SPDX license, and its section of
-      PROVENANCE.md. Reads the committed LicenseDB index to know which licenses
-      to look up, so run it after compat:data:update when updating both. Makes
-      one small request per license (about 700, four at a time) and writes
+      LicenseDB records for each registered SPDX license, and
+      ort-license-names.json, the names the OSS Review Toolkit maps to a
+      license, with their sections of PROVENANCE.md. Reads the committed
+      LicenseDB index to know which licenses to look up, so run it after
+      compat:data:update when updating both. Makes one small request per
+      license (about 700, four at a time) and reads the OSS Review Toolkit's
+      files at the commit pinned in scripts/ort-license-names.ts. Writes
       nothing until every response validates, then rewrites
       license-name-table.json. Needs the network; never fingerprinted, never
       run by `task check`. Run the full suite afterward: a

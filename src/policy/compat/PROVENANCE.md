@@ -5,13 +5,14 @@ where each came from, when, and under what license. The two OSADL files and
 scancode-licensedb-index.json are committed byte-for-byte as downloaded;
 update them with the maintainer-only `compat:data:update` task
 (`task compat:data:update --summary` explains its checks).
-scancode-license-names.json is derived, as its section below states, and
-license-name-table.json is generated from it and the SPDX license list by the
-`license-names:table` task. Nothing in the automated test or build pipeline
-fetches these files over the network.
+scancode-license-names.json and ort-license-names.json are derived, as their
+sections below state, and license-name-table.json is generated from them and
+the SPDX license list by the `license-names:table` task. Nothing in the
+automated test or build pipeline fetches these files over the network.
 
-The data license of every source below is CC-BY-4.0; its text is at
-https://creativecommons.org/licenses/by/4.0/legalcode.
+The OSADL and ScanCode data is licensed under CC-BY-4.0, whose text is at
+https://creativecommons.org/licenses/by/4.0/legalcode. The ORT data is licensed
+under Apache-2.0, whose text is in ort-LICENSE.txt.
 
 ## osadl-matrix.json
 
@@ -110,3 +111,28 @@ when a dependency's license id is absent from both OSADL tables.
 The names ScanCode records for each SPDX license id. SBOMlet resolves a
 declared license name to its SPDX id through them. Update the file with the
 maintainer-only `license-names:update` task.
+
+## ort-license-names.json
+
+- **Retrieval URLs:** two files at commit
+  `80f87ff0523a8c706d2209a6b1c0685c42c32d67` of
+  https://github.com/oss-review-toolkit/ort:
+  - https://raw.githubusercontent.com/oss-review-toolkit/ort/80f87ff0523a8c706d2209a6b1c0685c42c32d67/utils/spdx-expression/src/main/resources/declared-license-mapping.yml
+  - https://raw.githubusercontent.com/oss-review-toolkit/ort/80f87ff0523a8c706d2209a6b1c0685c42c32d67/utils/spdx-expression/src/main/resources/simple-license-mapping.yml
+- **Retrieval timestamp:** 2026-12-27T15:23:22.704Z
+- **sha256:** `aaf13cd54f0efe016ca3fc0b80302c870255b9279672ed2ac233d1bef6f2fbe5` (of the derived file)
+- **Data license:** Apache License, Version 2.0 (Apache-2.0); the upstream
+  license text is in ort-LICENSE.txt
+- **Copyright (verbatim, from the header of both files):** "Copyright (C) 2022
+  The ORT Project Copyright Holders
+  <https://github.com/oss-review-toolkit/ort/blob/main/NOTICE>"
+- **Attribution notices:** the upstream NOTICE file is in ort-NOTICE.txt
+- **Modifications:** derived - converted from YAML to one JSON object, both
+  files merged, whitespace inside a name collapsed, names sorted, comments
+  dropped. The names SBOMlet does not use stay in the file:
+  src/normalize/licenseNames.ts skips them by rule and
+  src/normalize/excludedLicenseNames.ts lists the others, each with a reason.
+
+The SPDX expression the OSS Review Toolkit maps each declared license name to.
+The upstream commit is pinned in scripts/ort-license-names.ts; change it there,
+then run the maintainer-only `license-names:update` task.

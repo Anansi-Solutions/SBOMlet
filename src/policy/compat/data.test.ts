@@ -5,6 +5,13 @@ import { describe, expect, test } from "bun:test";
 import parse from "spdx-expression-parse";
 
 import {
+  ORT_COMMIT,
+  ORT_NAMES_HEADING,
+  parseOrtMapping,
+  renderOrtLicenseNames,
+  withOrtNamesProvenance,
+} from "../../../scripts/ort-license-names";
+import {
   assertInterTierGateAccepted,
   assertStructuralShape,
   assertWithinSizeGate,
@@ -30,10 +37,12 @@ import {
 } from "../../../scripts/update-license-names";
 import { interTierDisagreements } from "./consistency";
 import {
+  narrowOrtLicenseNames,
   narrowOsadlCopyleftClass,
   narrowOsadlMatrix,
   narrowScancodeCategory,
   narrowScancodeLicenseNames,
+  ORT_LICENSE_NAMES,
   OSADL_COPYLEFT_CLASS,
   OSADL_MATRIX,
   SCANCODE_CATEGORY,
@@ -698,7 +707,9 @@ describe("vendored ScanCode license names", () => {
   test("each update task keeps the other's PROVENANCE.md sections", () => {
     const source = { retrievalUrl: "u", retrievedAt: "r", upstreamTimestamp: "t", sha256: "s" };
     const withNames = withLicenseNamesProvenance(PROVENANCE, source);
+    const ortSection = PROVENANCE.slice(PROVENANCE.indexOf(ORT_NAMES_HEADING));
 
+    expect(withNames.endsWith(ortSection)).toBe(true);
     expect(withNames.split("## scancode-license-names.json")[0]).toBe(
       PROVENANCE.split("## scancode-license-names.json")[0]!,
     );
@@ -709,5 +720,102 @@ describe("vendored ScanCode license names", () => {
     );
 
     expect(licenseNamesSectionOf(rerendered)).toBe(licenseNamesSectionOf(PROVENANCE));
+  });
+});
+
+describe("vendored ORT license names", () => {
+  const NAMES_TEXT = readFileSync(join(import.meta.dir, "ort-license-names.json"), "utf8");
+  const PROVENANCE = readFileSync(join(import.meta.dir, "PROVENANCE.md"), "utf8");
+  const entriesOf = (text: string): Array<[string, string]> => parseOrtMapping(text, "names.yml");
+
+  test("the committed file is sorted and byte-stable", () => {
+    expect(renderOrtLicenseNames(ORT_LICENSE_NAMES)).toBe(NAMES_TEXT);
+  });
+
+  test("PROVENANCE.md records the committed file's sha256, commit and upstream copyright", async () => {
+    const section = PROVENANCE.slice(PROVENANCE.indexOf(ORT_NAMES_HEADING));
+
+    expect(section).toContain(await sha256Hex(NAMES_TEXT));
+    expect(section).toContain(ORT_COMMIT);
+    expect(section).toContain("The ORT Project Copyright Holders");
+  });
+
+  test("upstream's license and notice files are kept with the data", () => {
+    const vendored = (name: string): string => readFileSync(join(import.meta.dir, name), "utf8");
+
+    expect(vendored("ort-LICENSE.txt")).toContain("Version 2.0, January 2004");
+    expect(vendored("ort-NOTICE.txt")).toContain("The ORT Project");
+  });
+
+  test("quoted and bare names are read, comments and the document marker skipped", () => {
+    const text = [
+      "# a comment: with a colon",
+      "---",
+      '"BSD \\"New\\" or\\n      other: license": BSD-3-Clause',
+      "GPLv2+: GPL-2.0-or-later",
+      '"OSI Approved": NONE',
+      "",
+    ].join("\n");
+
+    expect(entriesOf(text)).toEqual([
+      ['BSD "New" or other: license', "BSD-3-Clause"],
+      ["GPLv2+", "GPL-2.0-or-later"],
+      ["OSI Approved", "NONE"],
+    ]);
+  });
+
+  test.each([
+    "MIT License: MIT",
+    '"MIT": ',
+    '"MIT" : MIT',
+    '"MIT: MIT',
+    '"MI\\qT": MIT',
+    '" ": MIT',
+    "MIT: [MIT, ISC]",
+    "MIT: MIT # comment",
+    "  MIT: MIT",
+    "MIT: not an expression",
+    "- MIT",
+    "<html>",
+  ])("a line of another shape is rejected with its position: %p", (line) => {
+    expect(() => entriesOf(`---\n${line}`)).toThrow(/names\.yml:2/);
+  });
+
+  test("a name with two expressions is rejected; a repeated entry is not", () => {
+    expect(() =>
+      renderOrtLicenseNames([
+        ["Expat", "MIT"],
+        ["Expat", "ISC"],
+      ]),
+    ).toThrow(/"Expat" maps to both/);
+    expect(
+      renderOrtLicenseNames([
+        ["Expat", "MIT"],
+        ["Expat", "MIT"],
+      ]),
+    ).toBe('{\n  "Expat": "MIT"\n}\n');
+  });
+
+  test("a names file outside the size gate is rejected", () => {
+    expect(() =>
+      assertWithinSizeGate(Buffer.byteLength(NAMES_TEXT), SIZE_GATES.ortNames),
+    ).not.toThrow();
+    expect(() => assertWithinSizeGate(10_000, SIZE_GATES.ortNames)).toThrow(
+      /ort-license-names\.json/,
+    );
+  });
+
+  test.each([[[]], [{ MIT: "" }], [{ MIT: ["MIT"] }], [{ " ": "MIT" }]])(
+    "a malformed names file is rejected: %p",
+    (raw) => {
+      expect(() => narrowOrtLicenseNames(raw, "probe-names.json")).toThrow(/probe-names\.json/);
+    },
+  );
+
+  test("updating the section keeps the others and does not repeat it", () => {
+    const updated = withOrtNamesProvenance(PROVENANCE, { retrievedAt: "r", sha256: "s" });
+
+    expect(updated.split(ORT_NAMES_HEADING)).toHaveLength(2);
+    expect(updated.split(ORT_NAMES_HEADING)[0]).toBe(PROVENANCE.split(ORT_NAMES_HEADING)[0]!);
   });
 });

@@ -1,16 +1,23 @@
 /**
- * Maintainer-only update for the vendored ScanCode license names.
+ * Maintainer-only update for the vendored license names of ScanCode and the OSS Review Toolkit.
  *
  * Run via `task license-names:update`. Reads the committed ScanCode LicenseDB index, downloads the
  * per-license JSON of every entry that carries a registered SPDX license id, and writes the names
- * of each license to scancode-license-names.json plus its section of PROVENANCE.md. Nothing is
- * written unless every download validates.
+ * of each license to scancode-license-names.json. Then converts the two name mappings the OSS
+ * Review Toolkit (ORT) keeps, read at a pinned commit, into ort-license-names.json. Each file has
+ * its section of PROVENANCE.md. Nothing is written unless every download validates.
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
-import { narrowScancodeLicenseNames } from "../src/policy/compat/data";
+import { narrowOrtLicenseNames, narrowScancodeLicenseNames } from "../src/policy/compat/data";
 import { CANONICAL_LICENSE_ID } from "../src/normalize/spdxCasing";
+import {
+  ORT_URLS,
+  parseOrtMapping,
+  renderOrtLicenseNames,
+  withOrtNamesProvenance,
+} from "./ort-license-names";
 import {
   assertWithinSizeGate,
   fetchVerbatim,
@@ -18,6 +25,7 @@ import {
   sha256Hex,
   SIZE_GATES,
   type ProvenanceEntry,
+  withProvenanceSection,
 } from "./update-compat-data";
 
 const LICENSEDB_URL = "https://scancode-licensedb.aboutcode.org";
@@ -26,6 +34,9 @@ const CONCURRENT_DOWNLOADS = 4;
 const COMPAT_DIR = join(import.meta.dir, "..", "src", "policy", "compat");
 const INDEX_PATH = join(COMPAT_DIR, "scancode-licensedb-index.json");
 const NAMES_PATH = join(COMPAT_DIR, "scancode-license-names.json");
+const ORT_NAMES_PATH = join(COMPAT_DIR, "ort-license-names.json");
+const ORT_LICENSE_PATH = join(COMPAT_DIR, "ort-LICENSE.txt");
+const ORT_NOTICE_PATH = join(COMPAT_DIR, "ort-NOTICE.txt");
 const PROVENANCE_PATH = join(COMPAT_DIR, "PROVENANCE.md");
 
 /** Over twice the longest name on record; anything longer is not a name. */
@@ -134,23 +145,21 @@ export function renderLicenseNames(namesById: ReadonlyMap<string, readonly strin
 const INDEX_RETRIEVAL_TIMESTAMP =
   /^## scancode-licensedb-index\.json$[^]*?^- \*\*Retrieval timestamp:\*\* (\S+)$/m;
 
-/** PROVENANCE.md with its license-names section, always the last one, replaced or appended. */
+/** PROVENANCE.md with its section on the ScanCode names replaced or appended. */
 export function withLicenseNamesProvenance(
   provenance: string,
   entry: Omit<ProvenanceEntry, "upstreamTimestamp">,
 ): string {
-  const [otherSections = ""] = provenance.split(LICENSE_NAMES_HEADING);
-  const indexRetrievedAt = INDEX_RETRIEVAL_TIMESTAMP.exec(otherSections)?.[1];
+  const indexRetrievedAt = INDEX_RETRIEVAL_TIMESTAMP.exec(provenance)?.[1];
 
   if (indexRetrievedAt === undefined) {
     throw new Error("PROVENANCE.md: no retrieval timestamp for scancode-licensedb-index.json");
   }
 
-  return `${otherSections.trimEnd()}
-
-${LICENSE_NAMES_HEADING}
-
-- **Retrieval URL:** ${entry.retrievalUrl}, one request per entry of
+  return withProvenanceSection(
+    provenance,
+    LICENSE_NAMES_HEADING,
+    `- **Retrieval URL:** ${entry.retrievalUrl}, one request per entry of
   scancode-licensedb-index.json that carries a registered SPDX license id
 - **Retrieval timestamp:** ${entry.retrievedAt}
 - **Index retrieval timestamp:** ${indexRetrievedAt} (of the
@@ -167,7 +176,8 @@ ${LICENSE_NAMES_HEADING}
 The names ScanCode records for each SPDX license id. SBOMlet resolves a
 declared license name to its SPDX id through them. Update the file with the
 maintainer-only \`license-names:update\` task.
-`;
+`,
+  );
 }
 
 /** The result of `attempt`, tried again after each of {@link RETRY_PAUSES} while it fails. */
@@ -208,7 +218,8 @@ async function downloadNames(
   return namesById;
 }
 
-async function main(): Promise<void> {
+/** The ScanCode names file's text, downloaded and validated. */
+async function downloadScancodeNames(): Promise<string> {
   const licenses = registeredLicensesOf(JSON.parse(readFileSync(INDEX_PATH, "utf8")));
 
   console.log(`downloading the names of ${licenses.length} licenses from ${LICENSEDB_URL}...`);
@@ -218,21 +229,80 @@ async function main(): Promise<void> {
   assertWithinSizeGate(Buffer.byteLength(text, "utf8"), SIZE_GATES.licenseNames);
   narrowScancodeLicenseNames(JSON.parse(text), "downloaded license names");
 
-  if (text === readFileSync(NAMES_PATH, "utf8")) {
-    console.log("scancode-license-names.json is already up to date");
+  return text;
+}
+
+/** The ORT names file's text, downloaded and validated, with upstream's license and notice. */
+async function downloadOrtNames(): Promise<{ names: string; license: string; notice: string }> {
+  const textAt = async (url: string): Promise<string> =>
+    (await withRetries(() => fetchVerbatim(url), Bun.sleep)).text;
+
+  console.log(`downloading ${ORT_URLS.declared} and ${ORT_URLS.simple}...`);
+
+  const names = renderOrtLicenseNames([
+    ...parseOrtMapping(await textAt(ORT_URLS.declared), "declared-license-mapping.yml"),
+    ...parseOrtMapping(await textAt(ORT_URLS.simple), "simple-license-mapping.yml"),
+  ]);
+  const license = await textAt(ORT_URLS.license);
+  const notice = await textAt(ORT_URLS.notice);
+
+  assertWithinSizeGate(Buffer.byteLength(names, "utf8"), SIZE_GATES.ortNames);
+  narrowOrtLicenseNames(JSON.parse(names), "downloaded ORT license names");
+
+  if (!license.includes("Apache License") || !notice.includes("Copyright (C)")) {
+    throw new Error("the ORT LICENSE or NOTICE file is not the expected text");
+  }
+
+  return { names, license, notice };
+}
+
+/** True when the file at `path` is missing or holds other text. */
+function differs(path: string, text: string): boolean {
+  return !existsSync(path) || readFileSync(path, "utf8") !== text;
+}
+
+async function main(): Promise<void> {
+  const scancodeNames = await downloadScancodeNames();
+  const ort = await downloadOrtNames();
+  const retrievedAt = new Date().toISOString();
+  let provenance = readFileSync(PROVENANCE_PATH, "utf8");
+
+  if (differs(NAMES_PATH, scancodeNames)) {
+    provenance = withLicenseNamesProvenance(provenance, {
+      retrievalUrl: `${LICENSEDB_URL}/<license_key>.json`,
+      retrievedAt,
+      sha256: await sha256Hex(scancodeNames),
+    });
+  }
+
+  if (differs(ORT_NAMES_PATH, ort.names)) {
+    provenance = withOrtNamesProvenance(provenance, {
+      retrievedAt,
+      sha256: await sha256Hex(ort.names),
+    });
+  }
+
+  const changed = (
+    [
+      [NAMES_PATH, scancodeNames],
+      [ORT_NAMES_PATH, ort.names],
+      [ORT_LICENSE_PATH, ort.license],
+      [ORT_NOTICE_PATH, ort.notice],
+      [PROVENANCE_PATH, provenance],
+    ] as const
+  ).filter(([path, text]) => differs(path, text));
+
+  if (changed.length === 0) {
+    console.log("the vendored license names are already up to date");
 
     return;
   }
 
-  const provenance = withLicenseNamesProvenance(readFileSync(PROVENANCE_PATH, "utf8"), {
-    retrievalUrl: `${LICENSEDB_URL}/<license_key>.json`,
-    retrievedAt: new Date().toISOString(),
-    sha256: await sha256Hex(text),
-  });
+  for (const [path, text] of changed) {
+    writeFileSync(path, text);
+    console.log(`wrote ${basename(path)}`);
+  }
 
-  writeFileSync(NAMES_PATH, text);
-  writeFileSync(PROVENANCE_PATH, provenance);
-  console.log("wrote scancode-license-names.json and PROVENANCE.md");
   console.log(
     "Run the full suite now. A name that resolves to two licenses fails the license-name table " +
       "tests: review it by hand and record the outcome in src/normalize/excludedLicenseNames.ts.",

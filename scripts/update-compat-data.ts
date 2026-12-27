@@ -63,6 +63,7 @@ export const SIZE_GATES = {
   copyleft: { label: "osadl-copyleft.json", minBytes: 4_400, maxBytes: 50_000 },
   scancode: { label: "scancode-licensedb-index.json", minBytes: 950_000, maxBytes: 5_000_000 },
   licenseNames: { label: "scancode-license-names.json", minBytes: 45_000, maxBytes: 500_000 },
+  ortNames: { label: "ort-license-names.json", minBytes: 21_000, maxBytes: 250_000 },
 } as const satisfies Record<string, SizeGate>;
 
 /** Throw if a downloaded file's byte length falls outside its size gate. */
@@ -253,10 +254,10 @@ export interface ProvenanceEntry {
   readonly sha256: string;
 }
 
-/** The heading of the section update-license-names.ts writes, always the last in PROVENANCE.md. */
+/** The heading of the first section update-license-names.ts writes; its sections come last. */
 export const LICENSE_NAMES_HEADING = "## scancode-license-names.json";
 
-/** The license-names section of a PROVENANCE.md, from its heading to the end of the file. */
+/** The license-names sections of a PROVENANCE.md, from the first heading to the end of the file. */
 export function licenseNamesSectionOf(provenance: string): string {
   const start = provenance.indexOf(LICENSE_NAMES_HEADING);
 
@@ -265,6 +266,20 @@ export function licenseNamesSectionOf(provenance: string): string {
   }
 
   return provenance.slice(start);
+}
+
+/** `provenance` with the section under `heading` replaced by `body`, or appended when absent. */
+export function withProvenanceSection(provenance: string, heading: string, body: string): string {
+  const section = `${heading}\n\n${body}`;
+  const start = provenance.indexOf(heading);
+
+  if (start === -1) {
+    return `${provenance.trimEnd()}\n\n${section}`;
+  }
+
+  const next = provenance.indexOf("\n## ", start);
+
+  return `${provenance.slice(0, start)}${section}${next === -1 ? "" : provenance.slice(next)}`;
 }
 
 /**
@@ -288,13 +303,14 @@ where each came from, when, and under what license. The two OSADL files and
 scancode-licensedb-index.json are committed byte-for-byte as downloaded;
 update them with the maintainer-only \`compat:data:update\` task
 (\`task compat:data:update --summary\` explains its checks).
-scancode-license-names.json is derived, as its section below states, and
-license-name-table.json is generated from it and the SPDX license list by the
-\`license-names:table\` task. Nothing in the automated test or build pipeline
-fetches these files over the network.
+scancode-license-names.json and ort-license-names.json are derived, as their
+sections below state, and license-name-table.json is generated from them and
+the SPDX license list by the \`license-names:table\` task. Nothing in the
+automated test or build pipeline fetches these files over the network.
 
-The data license of every source below is CC-BY-4.0; its text is at
-https://creativecommons.org/licenses/by/4.0/legalcode.
+The OSADL and ScanCode data is licensed under CC-BY-4.0, whose text is at
+https://creativecommons.org/licenses/by/4.0/legalcode. The ORT data is licensed
+under Apache-2.0, whose text is in ort-LICENSE.txt.
 
 ## osadl-matrix.json
 
