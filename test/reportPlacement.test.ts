@@ -24,6 +24,10 @@ import { applyContainerScopes } from "../src/pipeline/containerScope";
 import { BUILTIN_OVERRIDES } from "../src/policy/engine/builtinOverrides";
 import { acceptedContainerNotices, evaluate } from "../src/policy/engine/evaluate";
 import { parsePolicy } from "../src/policy/parse/parse";
+import {
+  acceptedSystemCopyleft,
+  systemCopyleftSummaries,
+} from "../src/policy/engine/systemCopyleft";
 import { suppressionOverlapNotices } from "../src/policy/engine/target";
 import { alignTables } from "../src/render/alignTables";
 import { renderMarkdown, type PolicyView } from "../src/render/markdown";
@@ -65,6 +69,11 @@ const PLACEMENT_PATHS = [
   "system-copyleft-os-warn",
   "system-copyleft-os-fail",
   "system-copyleft-os-ignore",
+  "system-copyleft-summary-two-containers",
+  "system-copyleft-accepted-by-policy",
+  "system-copyleft-summary-excludes-accepted",
+  "system-copyleft-opaque-alternative-keeps-row",
+  "system-os-downgraded-unknown-keeps-row",
   "system-agpl-escalates",
   "system-agpl-accepted-notice",
   "system-agpl-imprecise-escalates",
@@ -389,6 +398,8 @@ function buildScenario(inputs: ReadonlyArray<ScenarioInput>, policyToml: string)
     verdicts,
     developmentContainers,
     acceptedContainerNotices: acceptedContainerNotices(scoped, policy, verdicts),
+    systemCopyleftSummaries: systemCopyleftSummaries(scoped, policy, verdicts),
+    acceptedSystemCopyleft: acceptedSystemCopyleft(scoped, policy, verdicts),
   };
 
   return {
@@ -500,9 +511,9 @@ function verdictTable(doc: string, table: VerdictTable): string {
   return start === -1 ? "" : (verdicts.slice(start + heading.length).split("\n### ")[0] ?? "");
 }
 
-/** The rows of one verdict table naming package `name`, each split into its trimmed cells. */
-function verdictRows(doc: string, table: VerdictTable, name: string): string[][] {
-  return verdictTable(doc, table)
+/** Every table row in `block`, each split into its trimmed cells. */
+function tableRows(block: string): string[][] {
+  return block
     .split("\n")
     .filter((line) => line.startsWith("| "))
     .map((line) =>
@@ -510,8 +521,12 @@ function verdictRows(doc: string, table: VerdictTable, name: string): string[][]
         .slice(1, -1)
         .split("|")
         .map((cell) => cell.trim()),
-    )
-    .filter((cells) => cells[1] === name);
+    );
+}
+
+/** The rows of one verdict table naming package `name`, each split into its trimmed cells. */
+function verdictRows(doc: string, table: VerdictTable, name: string): string[][] {
+  return tableRows(verdictTable(doc, table)).filter((cells) => cells[1] === name);
 }
 
 /** True when the verdict table carries a row for package `name`. */
@@ -524,6 +539,32 @@ function copyleftNotices(doc: string): string {
   const heading = "## Copyleft and special notices";
 
   return doc.includes(heading) ? section(doc, heading) : "";
+}
+
+/** The rows under a bold table title inside `block`, header excluded; empty without the title. */
+function titledTableRows(block: string, title: string): string[][] {
+  const start = block.indexOf(`**${title}**`);
+
+  return start === -1
+    ? []
+    : tableRows(block.slice(start)).filter(
+        (cells) => cells[0]?.startsWith(DOCKER_IDENTITY_PREFIX) === true,
+      );
+}
+
+/** The system copyleft summary's rows, one per container. */
+function summaryRows(doc: string): string[][] {
+  return titledTableRows(verdictTable(doc, "Warnings"), "System copyleft summary");
+}
+
+/** The rows of the accepted counterpart in Copyleft and special notices, one per container. */
+function acceptedRows(doc: string): string[][] {
+  return titledTableRows(copyleftNotices(doc), "System copyleft accepted by policy");
+}
+
+/** True when `rows` is exactly `expected`, cell by cell. */
+function rowsEqual(rows: string[][], expected: string[][]): boolean {
+  return JSON.stringify(rows) === JSON.stringify(expected);
 }
 
 const UNKNOWN_WARN = ["[unknown]", 'handling = "warn"', ""].join("\n");
@@ -552,6 +593,19 @@ function targetProfileLines(
     `license = "${license}"`,
     `network = ${network}`,
     `distribution = "${distribution}"`,
+    "",
+  ];
+}
+
+/** A `[[compatible]]` entry's lines accepting one unmodified system package in one container. */
+function acceptedOsPackageLines(name: string, container: string): string[] {
+  return [
+    "[[compatible]]",
+    'match = "package"',
+    `name = "${name}"`,
+    'as-dependency-of = ["self"]',
+    'rationale = "os-package-unmodified"',
+    `where = ["${container}"]`,
     "",
   ];
 }
@@ -807,9 +861,15 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      hasVerdictRow(doc, "Warnings", "gpl-tool"),
+      rowsEqual(summaryRows(doc), [[PROD_CONTAINER, "production", "1", "GPL-2.0-only (1)", "—"]]) &&
+        !hasVerdictRow(doc, "Warnings", "gpl-tool"),
       slug,
-      "an os-downgraded warn rows in the Warnings table",
+      "an os-downgraded copyleft warn counts in its container's system copyleft summary row and has no row of its own",
+    );
+    assertPlacement(
+      !verdictTable(doc, "Warnings").includes("| Rule"),
+      slug,
+      "with every warning in the summary, Warnings renders no empty per-package table",
     );
     assertPlacement(
       !doc.includes("## Copyleft and special notices"),
@@ -850,9 +910,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      hasVerdictRow(doc, "Blocking", "gpl-tool"),
+      hasVerdictRow(doc, "Blocking", "gpl-tool") && !doc.includes("System copyleft"),
       slug,
-      "the fail rows in the Blocking table",
+      "the fail rows in the Blocking table, and no system copyleft summary renders",
     );
   },
 
@@ -882,9 +942,10 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
     );
     assertPlacement(
       !section(doc, "## Policy verdicts").includes("gpl-tool") &&
-        !copyleftNotices(doc).includes("gpl-tool"),
+        !copyleftNotices(doc).includes("gpl-tool") &&
+        !doc.includes("System copyleft"),
       slug,
-      "an ignored os-scope copyleft package is neither a verdict row nor a Copyleft notice",
+      "an ignored os-scope copyleft package is neither a verdict row nor a Copyleft notice, and no system copyleft summary renders",
     );
     const { system } = containerPartition(containerSubsection(doc, PROD_CONTAINER));
 
@@ -892,6 +953,224 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       system.includes("gpl-tool"),
       slug,
       "the package still rows in its container's System packages table (inventory only)",
+    );
+  },
+
+  "system-copyleft-summary-two-containers": () => {
+    const slug = "system-copyleft-summary-two-containers";
+    const shared = asPurl("pkg:deb/debian/shared-gpl@1.0.0?distro=debian-13");
+    const lgpl = asPurl("pkg:deb/debian/lgpl-lib@1.0.0?distro=debian-13");
+    const sharedComponent = { name: "shared-gpl", purl: shared, license: "GPL-2.0-only" };
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [
+            sharedComponent,
+            { name: "lgpl-lib", purl: lgpl, license: "GPL-2.0-only AND LGPL-2.1-or-later" },
+          ],
+        },
+        { targetIdentity: DEV_CONTAINER, scope: "os", components: [sharedComponent] },
+      ],
+      DEV_CONTAINER_POLICY,
+    );
+
+    for (const container of [PROD_CONTAINER, DEV_CONTAINER]) {
+      assertClassificationOutcome(
+        scoped,
+        verdicts,
+        shared,
+        container,
+        slug,
+        "os",
+        "warn",
+        "default:copyleft",
+      );
+    }
+
+    const source = "Debian 13: https://snapshot.debian.org/";
+
+    assertPlacement(
+      rowsEqual(summaryRows(doc), [
+        [PROD_CONTAINER, "production", "2", "GPL-2.0-only (2), LGPL-2.1-or-later (1)", source],
+        [DEV_CONTAINER, "development", "1", "GPL-2.0-only (1)", source],
+      ]),
+      slug,
+      "each container has one summary row, the shared package counts in both, and a package under two licenses counts under each",
+    );
+    assertPlacement(
+      doc.includes(
+        "3 copyleft warning(s) (3 os-downgraded). Detailed under Warnings, 3 of them in",
+      ),
+      slug,
+      "the non-blocking summary still counts every warn verdict, and says how many the system copyleft summary holds",
+    );
+    assertPlacement(
+      [PROD_CONTAINER, DEV_CONTAINER].every((container) =>
+        containerPartition(containerSubsection(doc, container)).system.includes("shared-gpl"),
+      ),
+      slug,
+      "the package still rows in both containers' System packages tables",
+    );
+  },
+
+  "system-copyleft-accepted-by-policy": () => {
+    const slug = "system-copyleft-accepted-by-policy";
+    const purl = asPurl("pkg:apk/alpine/gpl-tool@1.0.0?distro=alpine-3.22.8");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [{ name: "gpl-tool", purl, license: "GPL-2.0-only" }],
+        },
+      ],
+      [UNKNOWN_WARN, ...acceptedOsPackageLines("gpl-tool", PROD_CONTAINER)].join("\n"),
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "ok",
+      "compatible[0]",
+    );
+    assertPlacement(
+      rowsEqual(acceptedRows(doc), [
+        [
+          PROD_CONTAINER,
+          "production",
+          "1",
+          "GPL-2.0-only (1)",
+          "os-package-unmodified (1)",
+          "Alpine 3.22: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable",
+        ],
+      ]),
+      slug,
+      "an accepted system copyleft package counts in its container's row of the accepted table in Copyleft and special notices, with the rationale of the entry that accepts it",
+    );
+    assertPlacement(
+      verdictTable(doc, "Warnings") === "" && !doc.includes("_Non-blocking:"),
+      slug,
+      "an acceptance is no warning: Warnings does not render and nothing counts in the non-blocking summary",
+    );
+    assertPlacement(
+      containerPartition(containerSubsection(doc, PROD_CONTAINER)).system.includes("gpl-tool"),
+      slug,
+      "the package still rows in its container's System packages table",
+    );
+  },
+
+  "system-copyleft-summary-excludes-accepted": () => {
+    const slug = "system-copyleft-summary-excludes-accepted";
+    const purl = asPurl("pkg:apk/alpine/gpl-tool@1.0.0");
+    const component = { name: "gpl-tool", purl, license: "GPL-2.0-only" };
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        { targetIdentity: PROD_CONTAINER, scope: "os", components: [component] },
+        { targetIdentity: OTHER_CONTAINER, scope: "os", components: [component] },
+      ],
+      [UNKNOWN_WARN, ...acceptedOsPackageLines("gpl-tool", PROD_CONTAINER)].join("\n"),
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "ok",
+      "compatible[0]",
+    );
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      OTHER_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "default:copyleft",
+    );
+    const containersOf = (rows: string[][]): (string | undefined)[] =>
+      rows.map((cells) => cells[0]);
+
+    assertPlacement(
+      containersOf(summaryRows(doc)).join() === OTHER_CONTAINER &&
+        containersOf(acceptedRows(doc)).join() === PROD_CONTAINER,
+      slug,
+      "the package counts in the summary only for the container that warns, and in the accepted table only for the container whose use is accepted",
+    );
+  },
+
+  "system-copyleft-opaque-alternative-keeps-row": () => {
+    const slug = "system-copyleft-opaque-alternative-keeps-row";
+    const purl = asPurl("pkg:apk/alpine/dual-tool@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [
+            { name: "dual-tool", purl, license: "GPL-2.0-only OR LicenseRef-Commercial" },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "default:copyleft",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "dual-tool").some((cells) =>
+        cells[7]?.includes("LicenseRef-Commercial"),
+      ) && summaryRows(doc).length === 0,
+      slug,
+      "a copyleft package with an alternative that cannot be assessed keeps its own Warnings row, whose reason names the alternative, and never counts in the summary",
+    );
+  },
+
+  "system-os-downgraded-unknown-keeps-row": () => {
+    const slug = "system-os-downgraded-unknown-keeps-row";
+    const purl = asPurl("pkg:apk/alpine/unlabelled-tool@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [{ name: "unlabelled-tool", purl }],
+        },
+      ],
+      ["[unknown]", 'handling = "fail"', ""].join("\n"),
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "default:unknown",
+    );
+    assertPlacement(
+      hasVerdictRow(doc, "Warnings", "unlabelled-tool") && summaryRows(doc).length === 0,
+      slug,
+      "an os-downgraded unknown license keeps its own Warnings row and never counts in the summary",
     );
   },
 
@@ -966,6 +1245,11 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       copyleft.includes("agpl-daemon") && copyleft.includes("accepted via compatible\\[0\\]"),
       slug,
       "an accepted AGPL system package renders as a non-blocking notice in Copyleft and special notices",
+    );
+    assertPlacement(
+      acceptedRows(doc).length === 0,
+      slug,
+      "the notice is its only entry there: it never counts in the accepted system copyleft table",
     );
     assertPlacement(
       !section(doc, "## Policy verdicts").includes("agpl-daemon"),
@@ -2557,7 +2841,12 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
         ) &&
         !copyleftNotices(doc).includes("target-os-agpl-false-precise"),
       slug,
-      "the demoted warn rows in its container's System packages table and as a default:copyleft row in the Warnings table, exactly like routine non-AGPL system copyleft",
+      "the demoted warn rows in its container's System packages table and as a default:copyleft row in the Warnings table",
+    );
+    assertPlacement(
+      summaryRows(doc).length === 0,
+      slug,
+      "an AGPL warning keeps its own row, whose reason names the declared basis, and never counts in the system copyleft summary",
     );
   },
 
@@ -2594,11 +2883,11 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "a non-AGPL os-scope copyleft package's verdict reason is byte-identical with or without a declared target — only the AGPL-container escalation ever consults the network flag",
     );
     assertPlacement(
-      hasVerdictRow(targetRun.doc, "Warnings", "target-os-scope-untouched") &&
+      summaryRows(targetRun.doc).length === 1 &&
         section(targetRun.doc, "## Policy verdicts") ===
           section(noTargetRun.doc, "## Policy verdicts"),
       slug,
-      "its row in the Warnings table is byte-identical with or without a declared target",
+      "its container's system copyleft summary row is byte-identical with or without a declared target",
     );
   },
 

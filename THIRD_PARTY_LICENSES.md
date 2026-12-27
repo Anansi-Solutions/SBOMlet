@@ -40,6 +40,18 @@ Copyleft notice rules are configured in .sbomlet.policy.toml.
 
 _Non-blocking: 10 target warning(s). Detailed under Warnings._
 
+## Copyleft and special notices
+
+**System copyleft accepted by policy**
+
+| Container                              | Classification | System packages | Licenses                                            | Rationale                                       | Source                                                                       |
+| -------------------------------------- | -------------- | --------------- | --------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| docker:examples/docker-scan/Dockerfile | development    | 11              | GPL-2.0-only (8), GPL-2.0-or-later (1), MPL-2.0 (2) | license-reviewed (2), os-package-unmodified (9) | Alpine 3.22: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable |
+
+One row per container: its copyleft system packages that `[[compatible]]` entries of the policy file accept. They are not warnings.
+
+If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
+
 ## Containers
 
 | Container                              | Classification | Packages |

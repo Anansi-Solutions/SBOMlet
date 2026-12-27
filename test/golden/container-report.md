@@ -29,15 +29,25 @@ Copyleft notice rules are configured in policy.toml.
 
 ### Warnings
 
-| Rule                       | Name        | Ecosystem | Version | License           | Used in                        | Why | Reason                                                                                                                                                                                                                                              |
-| -------------------------- | ----------- | --------- | ------- | ----------------- | ------------------------------ | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| default:copyleft           | bash        | deb       | 5.2-6   | GPL-3.0-or-later  | docker:services/api/Dockerfile | —   | copyleft license "GPL-3.0-or-later" (from "GPL-3.0-or-later") is not allowed in "docker:services/api/Dockerfile" and no compatible rule or workspace suppression applies — downgraded to warn: os-scope base-image package (os_dependencies=warn)   |
-| default:copyleft           | cache-relay | pypi      | 0.9.0   | AGPL-3.0-only     | docker:tools/build/Dockerfile  | —   | copyleft license "AGPL-3.0-only" (from "AGPL-3.0-only") is not allowed in "docker:tools/build/Dockerfile" and no compatible rule or workspace suppression applies — downgraded to warn: dev-only occurrence (dev_dependencies=warn)                 |
-| default:copyleft           | doc-gen     | npm       | 1.0.0   | LGPL-2.1-or-later | apps/web                       | —   | copyleft license "LGPL-2.1-or-later" (from "LGPL-2.1-or-later") is not allowed in "apps/web" and no compatible rule or workspace suppression applies — downgraded to warn: dev-only occurrence (dev_dependencies=warn)                              |
-| default:copyleft           | libc6       | deb       | 2.36-9  | LGPL-2.1-or-later | docker:services/api/Dockerfile | —   | copyleft license "LGPL-2.1-or-later" (from "LGPL-2.1-or-later") is not allowed in "docker:services/api/Dockerfile" and no compatible rule or workspace suppression applies — downgraded to warn: os-scope base-image package (os_dependencies=warn) |
-| default:imprecise-copyleft | relay-agent | golang    | 0.4.0   | AGPL (imprecise)  | docker:tools/build/Dockerfile  | —   | imprecise license family "AGPL" in "docker:tools/build/Dockerfile" could carry a copyleft obligation — disambiguate via a \[\[clarify\]\] override (not silently passed) — downgraded to warn: dev-only occurrence (dev_dependencies=warn)          |
+| Rule                       | Name        | Ecosystem | Version | License           | Used in                       | Why | Reason                                                                                                                                                                                                                                     |
+| -------------------------- | ----------- | --------- | ------- | ----------------- | ----------------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| default:copyleft           | cache-relay | pypi      | 0.9.0   | AGPL-3.0-only     | docker:tools/build/Dockerfile | —   | copyleft license "AGPL-3.0-only" (from "AGPL-3.0-only") is not allowed in "docker:tools/build/Dockerfile" and no compatible rule or workspace suppression applies — downgraded to warn: dev-only occurrence (dev_dependencies=warn)        |
+| default:copyleft           | doc-gen     | npm       | 1.0.0   | LGPL-2.1-or-later | apps/web                      | —   | copyleft license "LGPL-2.1-or-later" (from "LGPL-2.1-or-later") is not allowed in "apps/web" and no compatible rule or workspace suppression applies — downgraded to warn: dev-only occurrence (dev_dependencies=warn)                     |
+| default:imprecise-copyleft | relay-agent | golang    | 0.4.0   | AGPL (imprecise)  | docker:tools/build/Dockerfile | —   | imprecise license family "AGPL" in "docker:tools/build/Dockerfile" could carry a copyleft obligation — disambiguate via a \[\[clarify\]\] override (not silently passed) — downgraded to warn: dev-only occurrence (dev_dependencies=warn) |
 
-_Non-blocking: 5 copyleft warning(s) (3 dev-downgraded, 2 os-downgraded). Detailed under Warnings._
+**System copyleft summary**
+
+| Container                      | Classification | System packages | Licenses                                    | Source                                  |
+| ------------------------------ | -------------- | --------------- | ------------------------------------------- | --------------------------------------- |
+| docker:services/api/Dockerfile | production     | 2               | GPL-3.0-or-later (1), LGPL-2.1-or-later (1) | Debian 12: https://snapshot.debian.org/ |
+
+One row per container: its system packages whose only finding is a `default:copyleft` warning, counted per license. A package under two of these licenses counts under each. Each package is listed in its container's System packages table.
+
+If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
+
+Not checked for these packages: whether your application code links a GPL system library, whether a system package was modified or rebuilt, and whether a system package comes from a repository other than the distribution's, in which case Source does not apply to it.
+
+_Non-blocking: 5 copyleft warning(s) (3 dev-downgraded, 2 os-downgraded). Detailed under Warnings, 2 of them in the system copyleft summary._
 
 ## Copyleft and special notices
 
@@ -45,6 +55,16 @@ A container system package's AGPL network-copyleft obligation was accepted by po
 
 - licensed-relay@1.0.0 (AGPL) in docker:services/api/Dockerfile — accepted via compatible\[2\]: package "licensed-relay" accepted by compatible package rule: license-reviewed — imprecise AGPL family accepted for the api image
 - licensed-daemon@2.1.0 (AGPL-3.0-only) in docker:services/api/Dockerfile — accepted via compatible\[1\]: package "licensed-daemon" accepted by compatible package rule: license-reviewed — AGPL network-copyleft obligation accepted for the api image
+
+**System copyleft accepted by policy**
+
+| Container                      | Classification | System packages | Licenses             | Rationale                 | Source                                  |
+| ------------------------------ | -------------- | --------------- | -------------------- | ------------------------- | --------------------------------------- |
+| docker:services/api/Dockerfile | production     | 1               | GPL-3.0-or-later (1) | os-package-unmodified (1) | Debian 12: https://snapshot.debian.org/ |
+
+One row per container: its copyleft system packages that `[[compatible]]` entries of the policy file accept. They are not warnings.
+
+If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
 
 ## Imprecise licenses (review / disambiguate)
 

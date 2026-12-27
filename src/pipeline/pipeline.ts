@@ -37,6 +37,7 @@ import {
 import { annotateFindings } from "../normalize/normalize";
 import { BUILTIN_OVERRIDES } from "../policy/engine/builtinOverrides";
 import { acceptedContainerNotices, evaluate } from "../policy/engine/evaluate";
+import { acceptedSystemCopyleft, systemCopyleftSummaries } from "../policy/engine/systemCopyleft";
 import { parsePolicy } from "../policy/parse/parse";
 import {
   resolveTargetProfile,
@@ -763,6 +764,8 @@ function projectPolicyView(
     verdicts,
     developmentContainers,
     acceptedContainerNotices: acceptedContainerNotices(model, policy, verdicts),
+    systemCopyleftSummaries: systemCopyleftSummaries(model, policy, verdicts),
+    acceptedSystemCopyleft: acceptedSystemCopyleft(model, policy, verdicts),
     ...(policy.document !== undefined ? { document: policy.document } : {}),
     ...(targetProfile !== undefined ? { targetProfile } : {}),
   };

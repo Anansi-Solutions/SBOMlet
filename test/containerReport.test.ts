@@ -15,6 +15,10 @@ import { annotateFindings } from "../src/normalize/normalize";
 import { applyContainerScopes } from "../src/pipeline/containerScope";
 import { BUILTIN_OVERRIDES } from "../src/policy/engine/builtinOverrides";
 import { acceptedContainerNotices, evaluate } from "../src/policy/engine/evaluate";
+import {
+  acceptedSystemCopyleft,
+  systemCopyleftSummaries,
+} from "../src/policy/engine/systemCopyleft";
 import { parsePolicy } from "../src/policy/parse/parse";
 import { alignTables } from "../src/render/alignTables";
 import { renderCyclonedx } from "../src/render/cyclonedx";
@@ -88,7 +92,7 @@ function entry(
 }
 
 const bash = entry({
-  purl: asPurl("pkg:deb/bash@5.2-6"),
+  purl: asPurl("pkg:deb/debian/bash@5.2-6?distro=debian-12"),
   name: asDependencyName("bash"),
   version: asDependencyVersion("5.2-6"),
   scope: "os",
@@ -97,7 +101,7 @@ const bash = entry({
 });
 
 const libc6 = entry({
-  purl: asPurl("pkg:deb/libc6@2.36-9"),
+  purl: asPurl("pkg:deb/debian/libc6@2.36-9?distro=debian-12"),
   name: asDependencyName("libc6"),
   version: asDependencyVersion("2.36-9"),
   scope: "os",
@@ -106,7 +110,7 @@ const libc6 = entry({
 });
 
 const coreutils = entry({
-  purl: asPurl("pkg:deb/coreutils@9.1-1"),
+  purl: asPurl("pkg:deb/debian/coreutils@9.1-1?distro=debian-12"),
   name: asDependencyName("coreutils"),
   version: asDependencyVersion("9.1-1"),
   scope: "os",
@@ -343,6 +347,8 @@ function renderScenario(): string {
     verdicts,
     developmentContainers,
     acceptedContainerNotices: acceptedContainerNotices(scoped, policy, verdicts),
+    systemCopyleftSummaries: systemCopyleftSummaries(scoped, policy, verdicts),
+    acceptedSystemCopyleft: acceptedSystemCopyleft(scoped, policy, verdicts),
   };
 
   return alignTables(renderMarkdown(scoped, policyView));
@@ -432,14 +438,18 @@ describe("containerReport — multi-container golden scenario", () => {
       expect(section(doc, "## Copyleft and special notices").includes("doc-gen")).toBe(false);
     });
 
-    test("routine container copyleft (bash, libc6) is an os-downgraded Warnings row, never in Copyleft", () => {
+    test("routine container copyleft (bash, libc6) counts in the system copyleft summary, never in Copyleft", () => {
       const doc = renderScenario();
       const copyleft = section(doc, "## Copyleft and special notices");
 
       for (const name of ["bash", "libc6"]) {
         expect(copyleft.includes(name)).toBe(false);
-        expect(verdictTablesNaming(doc, name)).toEqual(["Warnings"]);
+        expect(verdictTablesNaming(doc, name)).toEqual([]);
       }
+
+      expect(squish(section(doc, "## Policy verdicts"))).toContain(
+        "| docker:services/api/Dockerfile | production | 2 | GPL-3.0-or-later (1), LGPL-2.1-or-later (1) | Debian 12: https://snapshot.debian.org/ |",
+      );
     });
 
     test("the system-package AGPL (diag-tools) is in the Blocking table and NOT in Copyleft", () => {
@@ -540,7 +550,7 @@ describe("containerReport — multi-container golden scenario", () => {
       const policy = parsePolicy(POLICY_TOML);
       const { model: annotated } = annotateFindings(rawModel, policy.clarify, BUILTIN_OVERRIDES);
       const coreutilsVerdict = evaluate(annotated, policy, WITHOUT_DEPENDENCY_GRAPHS).find(
-        (v) => v.purl === asPurl("pkg:deb/coreutils@9.1-1"),
+        (v) => v.purl === asPurl("pkg:deb/debian/coreutils@9.1-1?distro=debian-12"),
       );
 
       expect(coreutilsVerdict?.status).toBe("ok");
