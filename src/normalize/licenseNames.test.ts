@@ -123,7 +123,10 @@ function publishersLicenseAt(address: string): string | undefined {
   const page = address.replace(/^https?:\/\/(?:www\.)?/, "");
   const [, terms, version] =
     /^creativecommons\.org\/licenses\/([a-z-]+)\/(\d\.\d)\/?$/.exec(page) ?? [];
-  const [, major, minor] = /^eclipse\.org\/legal\/epl-v(\d)(\d)\.html$/.exec(page) ?? [];
+  const [, major, minor] =
+    /^eclipse\.org\/legal\/(?:epl-v(\d)(\d)\.html|epl-(2)\.(0)\/?)$/
+      .exec(page)
+      ?.filter((group) => group !== undefined) ?? [];
 
   if (/^apache\.org\/licenses\/LICENSE-2\.0(?:\.html|\.txt)?$/.test(page)) {
     return "Apache-2.0";
@@ -263,9 +266,14 @@ describe("the license name table", () => {
   });
 
   test("every listed address is a versioned page of the license's publisher", () => {
+    const own = [...OWN_NAMES.values()].filter(({ name }) => isWebAddress(name));
+
     expect(LISTED_ADDRESSES.length).toBeGreaterThan(0);
+    expect(own.length).toBeGreaterThan(0);
     expect(
-      LISTED_ADDRESSES.filter(({ name, expression }) => publishersLicenseAt(name) !== expression),
+      [...LISTED_ADDRESSES, ...own].filter(
+        ({ name, expression }) => publishersLicenseAt(name) !== widen(expression),
+      ),
     ).toEqual([]);
   });
 
@@ -412,6 +420,12 @@ describe("the license name table", () => {
     ["AL-2.0", undefined],
     ["Python Software Foundation", undefined],
     ["The Python Software Foundation.", undefined],
+    ["Python-Software-Foundation", undefined],
+    ["Python_Software_Foundation", undefined],
+    ["Python  Software  Foundation", undefined],
+    ["Python\nSoftware\nFoundation", undefined],
+    ["Python.Software.Foundation", undefined],
+    ["(Python Software Foundation)", undefined],
     ["Eclipse Public License", undefined],
     ["MIT, 2-clause BSD", undefined],
     ["http://www.gnu.org/copyleft/lesser.html", undefined],
@@ -517,9 +531,17 @@ describe("the project's own license names", () => {
     ["Original BSD License", "BSD-4-Clause"],
     ["BSD-3-clause-Berkeley", "BSD-3-Clause"],
     ["zlib/libpng License", "Zlib"],
+    ["Zlib / Libpng License", "Zlib"],
     ["License :: OSI Approved :: zlib/libpng License", "Zlib"],
     ["Zero-Clause BSD", "0BSD"],
     ["Affero General Public License v3", "AGPL-3.0-only"],
+    ["Affero General Public License v3 or later", "AGPL-3.0-or-later"],
+    ["https://www.eclipse.org/legal/epl-2.0/", "EPL-2.0"],
+    ["http://eclipse.org/legal/epl-2.0", "EPL-2.0"],
+    ["BSD License (3-clause)", "BSD-3-Clause"],
+    ["BSD Licence (3 clause)", "BSD-3-Clause"],
+    ["Python Software Foundation License Version 2", "PSF-2.0"],
+    ["License :: OSI Approved :: Python Software Foundation License", "PSF-2.0"],
     ["Eclipse Distribution License - v 1.0", "BSD-3-Clause"],
     ["Eclipse Distribution License v. 1.0", "BSD-3-Clause"],
     ["Eclipse Distribution License v1.0", "BSD-3-Clause"],

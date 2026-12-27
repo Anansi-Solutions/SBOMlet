@@ -64,6 +64,9 @@ const MAX_EXPRESSION_LENGTH = 5_000;
 const REGISTRY_KEY =
   /^(?:license\s*::\s*(?:osi approved\s*::\s*)?|(?:license|spdx-license-identifier)\s*[:=]\s*)/i;
 
+/** The word `license` at the end of a name, as in `BSD License (3-clause)`. */
+const TRAILING_LICENSE_WORD = /\blicen[cs]e\s*$/i;
+
 /** A word that qualifies a license name: `version`, `v2.0`, `3 clause`, `only`, `or later`, `+`. */
 const QUALIFIER =
   /\bor[\s-]+(?:any[\s-]+)?later\b|\bv?\d+(?:\.\d+)*(?:[\s-]?clause\b)?|\b(?:version|v|only)\b|[+-]/gi;
@@ -454,6 +457,7 @@ function agreedReading(nameText: string, otherText: string): NormalizeResult | u
  * settle it:
  *
  * - `GPL 2.0 (or later)`: a qualifier is read as part of the name;
+ * - `BSD License (3-clause)`: else as part of the name without its final `license`;
  * - `Mozilla Public License 2.0 (MPL 2.0)`: both halves name one license, or one imprecise family;
  * - `MIT (CMU)`: the halves name two licenses, so the label is unknown.
  */
@@ -472,9 +476,11 @@ function withParenthetical(label: string): NormalizeResult | undefined {
   const parentheticalText = label.slice(open + 1, -1);
 
   if (onlyQualifies(parentheticalText)) {
-    const qualified = byName(`${nameText} ${parentheticalText}`);
+    const qualified = [nameText, nameText.replace(TRAILING_LICENSE_WORD, "")]
+      .map((name) => byName(`${name} ${parentheticalText}`))
+      .find((reading) => reading?.expression);
 
-    return qualified?.expression ? { ...qualified, source: "named" } : undefined;
+    return qualified && { ...qualified, source: "named" };
   }
 
   return agreedReading(nameText, parentheticalText);
@@ -498,8 +504,15 @@ function withAddress(label: string): NormalizeResult | undefined {
   return isWebAddress(address) ? agreedReading(nameText.replace(/:$/, ""), address) : undefined;
 }
 
-/** The reading of `name`, no SPDX expression, by every step but this project's own list. */
+/**
+ * The reading of `name`, no SPDX expression, by every step but this project's own list. A name past
+ * the label bound is unknown.
+ */
 export function readWithoutOwnName(name: string): NormalizeResult {
+  if (name.length > MAX_LABEL_LENGTH) {
+    return UNKNOWN_RESULT;
+  }
+
   return (
     withParenthetical(name) ??
     withAddress(name) ??

@@ -4,7 +4,7 @@ import { asRawLicense, widen } from "../../test/brandTestSupport";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { isWebAddress, licenseAtAddress } from "./licenseAddress";
 import { foldLicenseName } from "./licenseNames";
-import { normalizeRaw, statedTerms } from "./normalize";
+import { normalizeRaw, readWithoutOwnName, statedTerms } from "./normalize";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 import type { RawLicense } from "../model/dependencies";
 
@@ -24,6 +24,7 @@ const HOSTILE_LABELS: ReadonlyArray<readonly [shape: string, label: string]> = [
   ["dots", filled(".")],
   ["a version of zeros that ends in 1", `GPL 1${filled(".0")}.1`],
   ["spaces between two words", `MIT${filled(" ")}x`],
+  ["the word license before a parenthesis", `${filled("license ")}(3 clause)`],
   ["semicolons between two words", `MIT${filled("; ")}x`],
   ["unclosed bracketed addresses", filled("<https://a")],
   ["slashes after a scheme", `https://${filled("/")}`],
@@ -61,6 +62,7 @@ describe("a long hostile label takes linear time", () => {
     isWebAddress,
     licenseAtAddress,
     registeredExceptionNamedBy,
+    readWithoutOwnName,
   ];
 
   test.each(HOSTILE_LABELS)("each step of it alone, on %s", (_, label) => {
@@ -77,6 +79,13 @@ describe("the length bounds", () => {
 
     expect(widen(normalizeRaw(spaced(500)).expression)).toBe("MIT");
     expect(normalizeRaw(spaced(501))).toEqual({ expression: null, source: "generator" });
+  });
+
+  test("the reading without this project's own names has the same bound", () => {
+    const spaced = (length: number): string => `MIT${"License".padStart(length - "MIT".length)}`;
+
+    expect(widen(readWithoutOwnName(spaced(500)).expression)).toBe("MIT");
+    expect(readWithoutOwnName(spaced(501))).toEqual({ expression: null, source: "generator" });
   });
 
   test("an address of 500 characters is read, a longer one names no license", () => {

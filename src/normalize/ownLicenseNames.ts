@@ -38,6 +38,11 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     reason: "the title the OSI gives the zlib license",
   },
   {
+    name: "Zlib / Libpng License",
+    id: "Zlib",
+    reason: "the title the OSI gives the zlib license, with spaces around its slash",
+  },
+  {
     name: "Zero-Clause BSD",
     id: "0BSD",
     reason: "SPDX's name BSD Zero Clause License in another word order",
@@ -46,6 +51,16 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     name: "Affero General Public License v3",
     id: "AGPL-3.0-only",
     reason: "SPDX's name for AGPL-3.0-only without the GNU; no other license has these words",
+  },
+  {
+    name: "Affero General Public License v3 or later",
+    id: "AGPL-3.0-or-later",
+    reason: "the GNU AGPL starts at version 3; Affero's own earlier license is version 1",
+  },
+  {
+    name: "https://www.eclipse.org/legal/epl-2.0/",
+    id: "EPL-2.0",
+    reason: "the page the Eclipse Foundation gives for the Eclipse Public License 2.0",
   },
   {
     name: "Eclipse Distribution License - v 1.0",

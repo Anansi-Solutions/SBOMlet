@@ -19,7 +19,8 @@ function comparesVersions(label: string): boolean {
  * npm's "UNLICENSED" (any spelling) means proprietary, "SEE LICENSE IN <file>" is a pointer, and a
  * proprietary, commercial, or Commons Clause marker restricts whatever license it rides on. `*`,
  * `?` and `~` hedge a label: `MIT*` is a guess from the license text. The Python Software
- * Foundation is an organization; only with the word `License` is it a license name.
+ * Foundation is an organization, whatever stands between its words or around them; only with the
+ * word `License` is it a license name.
  */
 const NO_LICENSE_NAMED = [
   /\bunlicen[cs]ed\b/i,
@@ -27,7 +28,7 @@ const NO_LICENSE_NAMED = [
   /\bproprietary\b/i,
   /\b(?:non)?commercial\b/i,
   /\bcommons[\s-]*clause\b/i,
-  /^(?:the\s+)?python software foundation\W*$/i,
+  /^[\W_]*(?:the[\W_]+)?python[\W_]+software[\W_]+foundation[\W_]*$/i,
   /[*?~]/,
 ];
 

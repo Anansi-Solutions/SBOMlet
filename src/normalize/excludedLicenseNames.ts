@@ -309,7 +309,9 @@ const EXCLUSIONS: readonly Exclusion[] = [
   },
   {
     source: "ort",
-    reason: "states a license version that BSD-3-Clause does not carry",
+    reason:
+      "the name states a version its target id does not carry, so no mechanical check can " +
+      "confirm it; this project's own list states it instead",
     names: [
       ["EDL 1.0", "BSD-3-Clause"],
       ["EDL-1.0", "BSD-3-Clause"],
