@@ -542,6 +542,13 @@ describe("the project's own license names", () => {
     expect(normalizeRaw(asRawLicense(address)).expression).toBeNull();
   });
 
+  test.each(["Go", "go", "The Go", "Golang", "Bouncy Castle", "The Bouncy Castle"])(
+    "%p names a product, not its license",
+    (label) => {
+      expect(normalizeRaw(asRawLicense(label))).toEqual({ expression: null, source: "generator" });
+    },
+  );
+
   test.each([
     ["CC0", "CC0-1.0"],
     ["PSF", "PSF-2.0"],

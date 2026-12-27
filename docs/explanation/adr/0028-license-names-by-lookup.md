@@ -58,7 +58,8 @@ A small list of our own is for common labels whose meaning is clear but that
 nothing above covers, such as "Original BSD License". Each entry is one person's
 statement about one label, so it is read before everything except a valid SPDX
 expression. A test fails when the label would resolve without its entry, which
-keeps the list short.
+keeps the list short. An entry for a product's license, such as "Go License",
+counts only when the label holds the word "license": "Go" alone states none.
 
 Use restrictions and hedges are checked before a name is looked up in ScanCode's
 or ORT's lists or read without its version, so "MIT-like" is not MIT. Our own

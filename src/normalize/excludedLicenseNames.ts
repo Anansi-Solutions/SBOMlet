@@ -328,6 +328,8 @@ const EXCLUSIONS: readonly Exclusion[] = [
     names: [
       ["Bouncy Castle Licence", "MIT"],
       ["Bouncy Castle License", "MIT"],
+      ["Go license", "BSD-3-Clause"],
+      ["The Go license", "BSD-3-Clause"],
     ],
   },
   {
@@ -466,8 +468,6 @@ const EXCLUSIONS: readonly Exclusion[] = [
         "GWT Terms",
         "Apache-2.0 AND BSD-3-Clause AND CC0-1.0 AND EPL-1.0 AND LGPL-2.1-only AND MPL-1.1",
       ],
-      ["Go license", "BSD-3-Clause"],
-      ["The Go license", "BSD-3-Clause"],
       ["HSQLDB License", "BSD-3-Clause"],
       ["Jython Software License", "Python-2.0"],
       [

@@ -9,6 +9,8 @@ export interface OwnLicenseName {
   id: string;
   /** Why the name means that license, in terms a maintainer can check. */
   reason: string;
+  /** Set when the name without "license" is a product's, so a label must hold the word. */
+  needsLicenseWord?: true;
 }
 
 export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
@@ -38,6 +40,31 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     reason: "the X11 license was also called the MIT/X Consortium License; ncurses writes this",
   },
   {
+    name: "MIT / X11",
+    id: "X11",
+    reason: "MIT/X11 written with spaces around its slash",
+  },
+  {
+    name: "X11/MIT",
+    id: "X11",
+    reason: "MIT/X11 with its two names the other way round",
+  },
+  {
+    name: "X11 (MIT)",
+    id: "X11",
+    reason: "the parenthetical gives the other name of the X11 license",
+  },
+  {
+    name: "MIT/X Consortium License",
+    id: "X11",
+    reason: "the X11 license was published by the MIT X Consortium under this name",
+  },
+  {
+    name: "MIT/X11 (Expat)",
+    id: "MIT",
+    reason: "Expat is the MIT text, and it says which text MIT/X11 means here",
+  },
+  {
     name: "Expat (MIT/X11)",
     id: "MIT",
     reason: "Expat is the MIT text, and the parenthetical only explains the name",
@@ -46,11 +73,13 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     name: "Bouncy Castle License",
     id: "MIT",
     reason: "the Bouncy Castle licence is the MIT text",
+    needsLicenseWord: true,
   },
   {
     name: "Go License",
     id: "BSD-3-Clause",
     reason: "the license of the Go project is the 3-clause BSD text",
+    needsLicenseWord: true,
   },
   {
     name: "ASL 1.1",

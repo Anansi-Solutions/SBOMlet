@@ -531,21 +531,41 @@ describe("normalizeRaw — nothing the label states is lost", () => {
 });
 
 describe("normalizeRaw — MIT and X11 named together", () => {
-  test.each(["MIT X11 License", "MIT (X11)", "MIT/X11", "MIT X11", "MIT-X11", "MIT/X11 License"])(
-    "%p is the X11 license",
+  test.each([
+    "MIT X11 License",
+    "MIT (X11)",
+    "MIT/X11",
+    "MIT X11",
+    "MIT-X11",
+    "MIT/X11 License",
+    "MIT / X11",
+    "X11 (MIT)",
+    "X11/MIT",
+    "MIT/X Consortium License",
+    "MIT, X11",
+  ])("%p is the X11 license", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon("X11"),
+      source: "named",
+    });
+  });
+
+  test.each(["Expat (MIT/X11)", "MIT/X11 (Expat)"])(
+    "%p is the MIT text, which Expat names",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual({
-        expression: canon("X11"),
+        expression: canon("MIT"),
         source: "named",
       });
     },
   );
 
-  test("Expat (MIT/X11) is the MIT text, which the parenthetical only explains", () => {
-    expect(normalizeRaw(asRawLicense("Expat (MIT/X11)"))).toEqual({
-      expression: canon("MIT"),
-      source: "named",
-    });
+  test('"MIT or X11" states a choice between the two', () => {
+    expect(widen(normalizeRaw(asRawLicense("MIT or X11")).expression)).toBe("MIT OR X11");
+  });
+
+  test('"MIT-style X11" only resembles a license, so it is unknown', () => {
+    expect(normalizeRaw(asRawLicense("MIT-style X11")).expression).toBeNull();
   });
 });
 
@@ -732,7 +752,7 @@ describe("normalizeRaw — a published license name", () => {
     });
   });
 
-  test.each(["MIT (CMU)", "X11 (MIT)", "HPND (DOC)", "Apache License 2.0 (MIT)"])(
+  test.each(["MIT (CMU)", "X11 (ISC)", "HPND (DOC)", "Apache License 2.0 (MIT)"])(
     "%p names two licenses, so it is unknown",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });

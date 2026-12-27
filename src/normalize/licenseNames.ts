@@ -262,20 +262,26 @@ const EXCLUDED_BY_KEY: ReadonlyMap<string, ExcludedName> = new Map(
   [...EXCLUDED_NAMES].reverse().map((excluded) => [lookupKey(excluded.name), excluded]),
 );
 
+/** A name of this project's own, with the expression it stands for. */
+interface OwnName {
+  name: string;
+  expression: CanonicalLicense;
+  needsLicenseWord?: true;
+}
+
 /** The names this project adds, by the key they are looked up by. */
-export const OWN_NAMES: ReadonlyMap<string, { name: string; expression: CanonicalLicense }> =
-  new Map(
-    OWN_LICENSE_NAMES.map(({ name, id }) => [
-      lookupKey(name),
-      { name, expression: canonicalizeExpression(asRawLicense(id)) },
-    ]),
-  );
+export const OWN_NAMES: ReadonlyMap<string, OwnName> = new Map(
+  OWN_LICENSE_NAMES.map(({ name, id, needsLicenseWord }) => [
+    lookupKey(name),
+    { name, expression: canonicalizeExpression(asRawLicense(id)), needsLicenseWord },
+  ]),
+);
 
 /** The name of this project's own that `label` spells, or undefined when it has none. */
-export function ownNameOf(
-  label: string,
-): { name: string; expression: CanonicalLicense } | undefined {
-  return OWN_NAMES.get(lookupKey(label));
+export function ownNameOf(label: string): OwnName | undefined {
+  const own = OWN_NAMES.get(lookupKey(label));
+
+  return own?.needsLicenseWord && !/licen[cs]e/i.test(label) ? undefined : own;
 }
 
 /** The published name `label` spells, or undefined when no license publishes that name. */
