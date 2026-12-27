@@ -49,6 +49,18 @@ export function namesNoLicense(label: string): boolean {
 const RESEMBLANCE_HEDGE =
   /[\s-](?:like|style)\b|-modified\b|\(\s*modified\s*\)|\bcustom\b|\bvariant\b/i;
 
+/**
+ * A word or mark that sets something else beside a name: `and`, `with`, `;`, `/`. Neither the `or`
+ * of `or later` nor the comma before a version does.
+ */
+const ADDITION =
+  /\s(?:and|plus|with)\s|\sor\s(?!(?:any\s)?later\b)|\s\+\s|[;&/]|,(?!\s*(?:v|version\s)?\d)/i;
+
+/** True when `label` names one thing and then another: `BSD-style and CC0`. */
+export function namesSomethingElse(label: string): boolean {
+  return ADDITION.test(label.replace(/https?:\/\/\S*/gi, ""));
+}
+
 /** True when `label` says its text only resembles the license it names. */
 export function hedgesResemblance(label: string): boolean {
   return RESEMBLANCE_HEDGE.test(label);

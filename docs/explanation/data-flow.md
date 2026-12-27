@@ -323,7 +323,8 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
 7. an exact lookup in SPDX's license ids and names, which ignores case, separators,
    words such as "the" and "version", and "GNU" before `GPL`, `LGPL` or `AGPL`;
 8. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
-   a hedged family label is imprecise;
+   a hedged family label is imprecise, or unknown when it names something else too
+   (`BSD-style, CC0`);
 9. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
    without their version (`CC0`) where 1.0 is the only one registered, then in the
    names ORT lists; a name the table leaves out on purpose
@@ -337,8 +338,10 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
 SPDX name skips step 9. The license before the `with` goes through the same
-steps, and the exception is attached when it names one registered SPDX exception;
-otherwise the label is the imprecise family of that license, or unknown.
+steps, and the exception is attached when the text after the `with` is the name of
+one registered SPDX exception and nothing more. An exception that is not
+registered (`with linking exception`) leaves the imprecise family of that license.
+Any other text (`with Classpath exception, CC0`) makes the label unknown.
 
 Step 4 applies the [honest-residual](../glossary.md#honest-residual) rule: the
 tool surfaces "this is some BSD" as a visible gap rather than inventing a clause

@@ -78,6 +78,10 @@ A label that gives a name and an address, or a name and a second name in
 parentheses, resolves when both stand for the same license and is unknown when
 they stand for two.
 
+An exception after "with" is attached to its license only when the text is the
+name of one registered exception and nothing more. "GPL 2 with Classpath
+Exception, CC0" is unknown, because reading only the exception would hide CC0.
+
 A label no step reads as a whole may join names by the word "and" or "or", such
 as "MIT and Apache 2.0". It resolves when it uses only one of the two words and
 every part names a precise license on its own; otherwise it is unknown. "or" is

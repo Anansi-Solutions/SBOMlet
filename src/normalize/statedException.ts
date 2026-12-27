@@ -24,8 +24,14 @@ export interface RegisteredExceptionTerms {
 /** A version token: `2.0`, `v1.0`, `2005`. */
 const VERSION_TOKEN = /^v?(\d+(?:\.\d+)*)$/;
 
-/** One word or version of a label: `Exception,` is exception, `v1.0` is v1.0. */
-const LABEL_TOKEN = /[a-z0-9]+(?:\.\d+)*/g;
+/**
+ * One word or version of a label, `Exception,` is exception and `v1.0` is v1.0; or a character that
+ * is neither one nor a separator, such as `+`.
+ */
+const LABEL_TOKEN = /[a-z0-9]+(?:\.\d+)*|[^\s\-_,."'“”‘’();:]/gu;
+
+/** Words that add nothing to the name of an exception, wherever they stand in it. */
+const EMPTY_WORDS: ReadonlySet<string> = new Set(["exception", "exceptions", "version", "v"]);
 
 /** A version token without its `v` and trailing `.0` (`v2.0` is 2), or undefined for a word. */
 function versionOf(token: string): string | undefined {
@@ -67,26 +73,36 @@ const IDS_SHARING_WORDS = REGISTERED_EXCEPTIONS.reduce(
 );
 
 /**
- * The one registered exception id `phrase` names, or undefined when it names none or several. An id
- * matches when the phrase holds all its words and, if the phrase states a version, that version is
- * the id's; with no stated version, an id matches only when no other id has its words, so an
- * unversioned GCC exception names neither GCC-exception-2.0 nor GCC-exception-3.1.
+ * The words and versions of an exception's name, without a leading `the`, a trailing `license` and
+ * the words that add nothing.
+ */
+function exceptionWords(phrase: string): readonly string[] {
+  const tokens = Array.from(phrase.toLowerCase().matchAll(LABEL_TOKEN), ([token]) => token);
+  const start = tokens[0] === "the" ? 1 : 0;
+  const end = /^licen[cs]e$/.test(tokens.at(-1) ?? "") ? -1 : undefined;
+
+  return tokens
+    .slice(start, end)
+    .filter((token) => !EMPTY_WORDS.has(token))
+    .map((token) => versionOf(token) ?? token);
+}
+
+/**
+ * The one registered exception id whose name `phrase` is, or undefined when it is none or could be
+ * several. The phrase must hold the id's words and no others, but for a leading `GNU`. Without a
+ * version it is an id only when no other id has its words, so an unversioned GCC exception is
+ * neither GCC-exception-2.0 nor GCC-exception-3.1.
  */
 export function registeredExceptionNamedBy(phrase: string): string | undefined {
-  const tokens = new Set(
-    Array.from(phrase.toLowerCase().matchAll(LABEL_TOKEN), ([token]) => versionOf(token) ?? token),
-  );
-  const versions = [...tokens].filter((token) => versionOf(token) !== undefined);
-  const matches = REGISTERED_EXCEPTIONS.filter(({ words, version }) => {
-    const stated = versions.filter((v) => !words.includes(v));
+  const words = exceptionWords(phrase);
+  const spellings = [words, words[0] === "gnu" ? words.slice(1) : words].map(wordsKey);
+  const matches = REGISTERED_EXCEPTIONS.filter(({ words: idWords, version }) => {
+    const unversioned = wordsKey(idWords);
 
-    if (!words.every((word) => tokens.has(word))) {
-      return false;
-    }
-
-    return stated.length > 0
-      ? version !== undefined && stated.includes(version)
-      : IDS_SHARING_WORDS.get(wordsKey(words)) === 1;
+    return (
+      (version !== undefined && spellings.includes(wordsKey([...idWords, version]))) ||
+      (spellings.includes(unversioned) && IDS_SHARING_WORDS.get(unversioned) === 1)
+    );
   });
 
   return matches.length === 1 ? matches[0]!.id : undefined;

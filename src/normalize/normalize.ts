@@ -42,7 +42,7 @@ import {
   type ExpressionNode,
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
-import { hedgesResemblance, namesNoLicense } from "./labelGuards";
+import { hedgesResemblance, namesNoLicense, namesSomethingElse } from "./labelGuards";
 import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licenseAddress";
 import { excludedNameOf, foldLicenseName, ownNameOf, publishedNameOf } from "./licenseNames";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
@@ -98,6 +98,11 @@ const STATED_VERSION = /(?:\bv?|(?<=[a-z_])v?(?=\d{1,2}\.\d))(\d{1,2}(?:\.\d+)*)
 
 /** A grant of later versions: `GPLv2+`, `2.0-or-later`, `v2 or any later version`. */
 const OR_LATER_GRANT = /\w\+|\bor[\s-]+(?:any[\s-]+)?(?:later|greater)\b/i;
+
+/**
+ * An exception no registered id names: words that end in `exception` and any version, or one word.
+ */
+const UNREGISTERED_EXCEPTION = /^(?:.*\bexceptions?\b[\s\-,v]*(?:version\s*)?[\d.]*|\W*\w+\W*)$/i;
 
 /** The connector that sets a label's exception apart from its license: `with`, `w/`. */
 const EXCEPTION_CONNECTOR = /\bwith\b|\bw\//i;
@@ -251,8 +256,15 @@ export function keepsStatedTerms(label: string, license: string): boolean {
   return [...statedTerms(label)].every((term) => kept.has(term));
 }
 
-/** A hedged label is the one imprecise family it names (`BSD-like`), else unknown (`MIT-like`). */
+/**
+ * A hedged label is the one imprecise family it names (`BSD-like`), else unknown: `MIT-like`,
+ * `BSD-like and CC0`.
+ */
 function hedgedResult(label: string): NormalizeResult {
+  if (namesSomethingElse(label)) {
+    return UNKNOWN_RESULT;
+  }
+
   const [family, ...others] = statedFamilies(label);
   const imprecise =
     others.length === 0 && family !== undefined ? HEDGEABLE_FAMILY.get(family) : undefined;
@@ -265,7 +277,8 @@ function hedgedResult(label: string): NormalizeResult {
  * `with`, `WITH` the one registered exception id the words after it name. `GPL 2.0 with Classpath
  * Exception` is `GPL-2.0-only WITH Classpath-exception-2.0`. Some licenses carry their exception in
  * their own id: `MPL 2.0 with no copyleft exception` is `MPL-2.0-no-copyleft-exception`. An
- * exception that names no single registered id leaves only the family of the license.
+ * exception that names no single registered id leaves only the family of the license. Text that is
+ * more than an exception, `with Classpath Exception and CC0`, leaves the label unknown.
  */
 function withStatedException(label: string): NormalizeResult {
   const connector = EXCEPTION_CONNECTOR.exec(label);
@@ -286,9 +299,11 @@ function withStatedException(label: string): NormalizeResult {
       ? publishedNameOf(`${license.license} ${exceptionPart}`)
       : undefined;
 
-    return combined === undefined
-      ? hedgedResult(license.license)
-      : { expression: combined.expression, source: "named" };
+    if (combined !== undefined) {
+      return { expression: combined.expression, source: "named" };
+    }
+
+    return onlyStatesException(exceptionPart) ? hedgedResult(license.license) : UNKNOWN_RESULT;
   }
 
   const text = renderNode({ ...license, exception });
@@ -297,6 +312,17 @@ function withStatedException(label: string): NormalizeResult {
   return joined !== undefined && keepsStatedTerms(label, text)
     ? { ...joined, source: "named" }
     : UNKNOWN_RESULT;
+}
+
+/** True for the words of an exception and nothing more: `linking exception`, `CPE`; not `CC0`. */
+function onlyStatesException(text: string): boolean {
+  const phrase = text.replace(/[\s)]+$/, "");
+
+  return (
+    UNREGISTERED_EXCEPTION.test(phrase) &&
+    !namesSomethingElse(phrase) &&
+    byName(phrase)?.expression == null
+  );
 }
 
 /** The one license `expression` names, without any exception; undefined for a compound one. */
@@ -439,9 +465,18 @@ function onlyQualifies(text: string): boolean {
   return /[\w+]/.test(text) && text.replace(QUALIFIER, "").trim() === "";
 }
 
+/** True when `licensed` is a precise license outside the imprecise family `hedged` is. */
+function namesOutside(licensed: NormalizeResult, hedged: NormalizeResult): boolean {
+  return (
+    licensed.expression !== null &&
+    hedged.impreciseFamily !== undefined &&
+    !expressionInFamily(licensed.expression, hedged.impreciseFamily)
+  );
+}
+
 /**
  * The reading two halves of a label share: the license or imprecise family both name, unknown when
- * they name two licenses, or undefined when either names none.
+ * they name two licenses or a family and a license outside it, or undefined when either names none.
  */
 function agreedReading(nameText: string, otherText: string): NormalizeResult | undefined {
   const name = byName(nameText);
@@ -449,6 +484,10 @@ function agreedReading(nameText: string, otherText: string): NormalizeResult | u
 
   if (name?.expression && other?.expression) {
     return name.expression === other.expression ? { ...name, source: "named" } : UNKNOWN_RESULT;
+  }
+
+  if (name && other && (namesOutside(name, other) || namesOutside(other, name))) {
+    return UNKNOWN_RESULT;
   }
 
   return name?.imprecise && name.impreciseFamily === other?.impreciseFamily ? name : undefined;
