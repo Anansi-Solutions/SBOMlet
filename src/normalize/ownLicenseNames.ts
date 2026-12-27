@@ -1,6 +1,7 @@
 /**
- * License names this project adds: labels packages carry, whose meaning is clear, that no published
- * list spells the same way and no rule covers. A name another source gains must be removed here.
+ * License names this project adds: labels packages carry, whose meaning is clear, that nothing else
+ * resolves. They are read before the published names and the guards. A name another source gains
+ * must be removed here.
  */
 export interface OwnLicenseName {
   name: string;
@@ -30,5 +31,45 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     name: "BSD-3-clause-Berkeley",
     id: "BSD-3-Clause",
     reason: "the BSD licenses come from Berkeley, so the word adds nothing to the clause count",
+  },
+  {
+    name: "zlib/libpng License",
+    id: "Zlib",
+    reason: "the title the OSI gives the zlib license",
+  },
+  {
+    name: "Zero-Clause BSD",
+    id: "0BSD",
+    reason: "SPDX's name BSD Zero Clause License in another word order",
+  },
+  {
+    name: "Affero General Public License v3",
+    id: "AGPL-3.0-only",
+    reason: "SPDX's name for AGPL-3.0-only without the GNU; no other license has these words",
+  },
+  {
+    name: "Eclipse Distribution License - v 1.0",
+    id: "BSD-3-Clause",
+    reason: "the text of the Eclipse Distribution License 1.0 is the 3-clause BSD license",
+  },
+  {
+    name: "Eclipse Distribution License (EDL), Version 1.0",
+    id: "BSD-3-Clause",
+    reason: "the text of the Eclipse Distribution License 1.0 is the 3-clause BSD license",
+  },
+  {
+    name: "EDL 1.0",
+    id: "BSD-3-Clause",
+    reason: "short for Eclipse Distribution License 1.0, whose text is the 3-clause BSD license",
+  },
+  {
+    name: "GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)",
+    id: "GPL-3.0-only",
+    reason: "states the GPL at version 3 in words and as an id, with no grant of later versions",
+  },
+  {
+    name: "Apache License Version 2.0, January 2004",
+    id: "Apache-2.0",
+    reason: "the heading of the license text itself",
   },
 ];

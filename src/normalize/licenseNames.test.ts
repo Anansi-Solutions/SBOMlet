@@ -15,6 +15,8 @@ import {
   foldLicenseName,
   LICENSE_NAME_TABLE,
   PUBLISHED_NAMES,
+  OWN_NAMES,
+  ownNameOf,
   type PublishedName,
   publishedNameOf,
 } from "./licenseNames";
@@ -24,13 +26,14 @@ import {
   keepsStatedTerms,
   normalizeRaw,
   PRECISE_LABEL_FIXUP,
+  readWithoutOwnName,
   statedTerms,
 } from "./normalize";
 import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
 import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { hasOtherVersions, stemOfOnlyVersion } from "./registeredVersions";
 import { narrowSpdxLicenseNames, SPDX_LICENSE_NAMES } from "./spdxLicenseList";
-import { isWebAddress, licenseAtAddress } from "./licenseAddress";
+import { isWebAddress } from "./licenseAddress";
 import { statesException } from "./statedException";
 
 describe("foldLicenseName", () => {
@@ -132,7 +135,7 @@ function publishersLicenseAt(address: string): string | undefined {
 
 describe("the license name table", () => {
   test("it is the committed license-name-table.json; run `task license-names:table` to update", () => {
-    expect(renderLicenseNameTable(LICENSE_NAME_TABLE)).toBe(
+    expect(renderLicenseNameTable(LICENSE_NAME_TABLE, OWN_NAMES)).toBe(
       readFileSync(LICENSE_NAME_TABLE_PATH, "utf8"),
     );
   });
@@ -362,9 +365,8 @@ describe("the license name table", () => {
     ["MIT-like", undefined],
     ["Bouncy Castle License", undefined],
     ["jQuery license", undefined],
-    ["Eclipse Distribution License - v 1.0", undefined],
+    ["Eclipse Distribution License", undefined],
     ["Perl Artistic v2", undefined],
-    ["Zlib/Libpng License", undefined],
     ["Eclipse Public License", undefined],
     ["MIT, 2-clause BSD", undefined],
     ["http://www.gnu.org/copyleft/lesser.html", undefined],
@@ -428,16 +430,14 @@ describe("the versions SPDX registers of one license", () => {
 });
 
 describe("the project's own license names", () => {
-  test("no own name repeats one that another source, a rule or an exclusion already answers", () => {
-    const published = PUBLISHED_NAMES.filter(({ source }) => source !== "own");
-    const { published: others } = buildLicenseNameTable(published, EXCLUDED_NAMES);
-    const excluded = new Set(EXCLUDED_NAMES.map(({ name }) => foldLicenseName(name)));
-    const answered = (name: string): boolean =>
-      others.has(foldLicenseName(name)) ||
-      excluded.has(foldLicenseName(name)) ||
-      licenseAtAddress(name) !== undefined;
+  test("no own name repeats an answer the rest of the steps already give", () => {
+    expect(
+      OWN_LICENSE_NAMES.filter(({ name }) => {
+        const { expression, imprecise } = readWithoutOwnName(name);
 
-    expect(OWN_LICENSE_NAMES.filter(({ name }) => answered(name))).toEqual([]);
+        return expression !== null || imprecise === true;
+      }),
+    ).toEqual([]);
   });
 
   test("no two own names are spellings of one name", () => {
@@ -456,15 +456,10 @@ describe("the project's own license names", () => {
     }
   });
 
-  test("an own name yields to an ORT name with the same key", () => {
-    const names: PublishedName[] = [
-      { source: "own", name: "Example", expression: canon("ISC") },
-      { source: "ort", name: "Example License", expression: canon("MIT") },
-    ];
-    const { published, contested } = buildLicenseNameTable(names, []);
-
-    expect(published.get("example")?.source).toBe("ort");
-    expect(contested.size).toBe(0);
+  test("an own name counts whatever the guards say, but only as a whole", () => {
+    expect(ownNameOf("PSFL")?.expression).toBe(canon("PSF-2.0"));
+    expect(ownNameOf("the psfl license")?.expression).toBe(canon("PSF-2.0"));
+    expect(ownNameOf("PSFL-like")).toBeUndefined();
   });
 
   test.each([
@@ -477,6 +472,20 @@ describe("the project's own license names", () => {
     ["FreeBSD License", "BSD-2-Clause-Views"],
     ["Original BSD License", "BSD-4-Clause"],
     ["BSD-3-clause-Berkeley", "BSD-3-Clause"],
+    ["zlib/libpng License", "Zlib"],
+    ["License :: OSI Approved :: zlib/libpng License", "Zlib"],
+    ["Zero-Clause BSD", "0BSD"],
+    ["Affero General Public License v3", "AGPL-3.0-only"],
+    ["Eclipse Distribution License - v 1.0", "BSD-3-Clause"],
+    ["Eclipse Distribution License v. 1.0", "BSD-3-Clause"],
+    ["Eclipse Distribution License v1.0", "BSD-3-Clause"],
+    ["Eclipse Distribution License - Version 1.0", "BSD-3-Clause"],
+    ["Eclipse Distribution License (EDL), Version 1.0", "BSD-3-Clause"],
+    ["EDL 1.0", "BSD-3-Clause"],
+    ["EDL-1.0", "BSD-3-Clause"],
+    ["GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)", "GPL-3.0-only"],
+    ["Apache License Version 2.0, January 2004", "Apache-2.0"],
+    ["Apache License\n  Version 2.0, January 2004", "Apache-2.0"],
     ["https://opensource.org/licenses/MIT", "MIT"],
     ["https://licenses.nuget.org/MIT", "MIT"],
     ["https://www.apache.org/licenses/LICENSE-2.0.html", "Apache-2.0"],

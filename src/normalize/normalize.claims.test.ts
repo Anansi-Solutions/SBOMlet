@@ -189,10 +189,10 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     expect(result).toEqual({ expression: canon("MPL-1.1"), source: "named" });
   });
 
-  test('juniversalchardet\'s "GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)" is unknown: no list has the name without "GNU"', () => {
+  test('juniversalchardet\'s "GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)" is GPL-3.0-only', () => {
     expect(normalizeRaw(asRawLicense("GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)"))).toEqual({
-      expression: null,
-      source: "generator",
+      expression: canon("GPL-3.0-only"),
+      source: "named",
     });
   });
 
@@ -204,7 +204,7 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     expect(result).toEqual({ expression: canon("LGPL-3.0-only"), source: "named" });
   });
 
-  test("one unknown claim of juniversalchardet's three makes the finding unknown", () => {
+  test("juniversalchardet's three claims all resolve and combine into one expression", () => {
     const claims: LicenseClaim[] = [
       claim("Mozilla Public License Version 1.1", "name"),
       claim("GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)", "name"),
@@ -213,9 +213,7 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     const { model } = annotateFindings(modelOf(pkg("juniversalchardet", "2.5.0", claims)), []);
     const finding = model.packages[0]!.finding!;
 
-    expect(finding.confidence).toBe("none");
-    expect(finding.expression).toBeNull();
-    expect(widen(finding.observedExpressions)).toEqual(["LGPL-3.0-only", "MPL-1.1"]);
+    expect(widen(finding.expression)).toBe("GPL-3.0-only AND LGPL-3.0-only AND MPL-1.1");
   });
 });
 
@@ -477,9 +475,8 @@ describe("normalizeRaw — nothing the label states is lost", () => {
   });
 
   test.each([
-    "Apache License Version 2.0, January 2004",
-    "Affero General Public License v3",
     "MIT X11 License",
+    "MIT (X11)",
     "GNU GPLv3-ish",
     "Redistributable, no modification permitted",
   ])("%p is close to a listed name but not one, so it is unknown", (raw) => {

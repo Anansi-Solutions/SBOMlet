@@ -7,7 +7,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { compareCodeUnits } from "../src/model/dependencies";
-import { LICENSE_NAME_TABLE, type LicenseNameTable } from "../src/normalize/licenseNames";
+import {
+  LICENSE_NAME_TABLE,
+  type LicenseNameTable,
+  OWN_NAMES,
+} from "../src/normalize/licenseNames";
 import { NAME_SOURCES, type NameSource } from "../src/normalize/nameSources";
 
 export const LICENSE_NAME_TABLE_PATH = join(
@@ -19,24 +23,36 @@ export const LICENSE_NAME_TABLE_PATH = join(
   "license-name-table.json",
 );
 
-/** The file's text: each list's keys in code-unit order, each with its expression. */
-export function renderLicenseNameTable({ published }: LicenseNameTable): string {
-  const expressionsFrom = (source: NameSource): Record<string, string> =>
-    Object.fromEntries(
-      [...published]
-        .filter(([, name]) => name.source === source)
-        .sort(([a], [b]) => compareCodeUnits(a, b))
-        .map(([key, { expression }]) => [key, expression]),
-    );
+/** Each key's expression, the keys in code-unit order. */
+function expressionsOf(
+  names: Iterable<readonly [key: string, name: { expression: string }]>,
+): Record<string, string> {
+  return Object.fromEntries(
+    [...names]
+      .sort(([a], [b]) => compareCodeUnits(a, b))
+      .map(([key, { expression }]) => [key, expression]),
+  );
+}
+
+/** The file's text: this project's own names, then those of each published source. */
+export function renderLicenseNameTable(
+  { published }: LicenseNameTable,
+  ownNames: typeof OWN_NAMES,
+): string {
+  const namesFrom = (source: NameSource): Record<string, string> =>
+    expressionsOf([...published].filter(([, name]) => name.source === source));
 
   return `${JSON.stringify(
-    Object.fromEntries(NAME_SOURCES.map((source) => [source, expressionsFrom(source)])),
+    {
+      own: expressionsOf(ownNames),
+      ...Object.fromEntries(NAME_SOURCES.map((source) => [source, namesFrom(source)])),
+    },
     null,
     2,
   )}\n`;
 }
 
 if (import.meta.main) {
-  writeFileSync(LICENSE_NAME_TABLE_PATH, renderLicenseNameTable(LICENSE_NAME_TABLE));
+  writeFileSync(LICENSE_NAME_TABLE_PATH, renderLicenseNameTable(LICENSE_NAME_TABLE, OWN_NAMES));
   console.log("wrote src/policy/compat/license-name-table.json");
 }

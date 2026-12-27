@@ -1,4 +1,18 @@
 {
+  "own": {
+    "affero general public license 3": "AGPL-3.0-only",
+    "apache license 2 january 2004": "Apache-2.0",
+    "bsd 3 clause berkeley": "BSD-3-Clause",
+    "eclipse distribution license ( edl ) 1": "BSD-3-Clause",
+    "eclipse distribution license 1": "BSD-3-Clause",
+    "edl 1": "BSD-3-Clause",
+    "general public license 3 ( gpl 3 )": "GPL-3.0-only",
+    "original bsd": "BSD-4-Clause",
+    "psf license 2": "PSF-2.0",
+    "psfl": "PSF-2.0",
+    "zero clause bsd": "0BSD",
+    "zlib /libpng": "Zlib"
+  },
   "spdx": {
     "0bsd": "0BSD",
     "3d slicer 1": "3D-Slicer-1.0",
@@ -1644,11 +1658,5 @@
     "unlicence": "Unlicense",
     "unlicense ( unlicense )": "Unlicense",
     "vovida license 1": "VSL-1.0"
-  },
-  "own": {
-    "bsd 3 clause berkeley": "BSD-3-Clause",
-    "original bsd": "BSD-4-Clause",
-    "psf license 2": "PSF-2.0",
-    "psfl": "PSF-2.0"
   }
 }

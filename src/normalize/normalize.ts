@@ -1,11 +1,11 @@
 /**
  * Raw license claim → LicenseFinding with mandatory provenance.
  *
- * Pipeline per claim: raw → exact SPDX parse → web address → imprecise-family intercept → literal
- * fixups → lists → SPDX's license names → use-restriction and hedge guards → the names of the other
- * sources, in the order of NAME_SOURCES → unknown. A label that states an exception has the license
- * before its `with` read by the same steps. Every step is an exact lookup; none picks a license
- * that is only close to the label.
+ * Pipeline per claim: raw → exact SPDX parse → this project's own names → web address →
+ * imprecise-family intercept → literal fixups → lists → SPDX's license names → use-restriction and
+ * hedge guards → the names of the other sources, in the order of NAME_SOURCES → unknown. A label
+ * that states an exception has the license before its `with` read by the same steps. Every step is
+ * an exact lookup; none picks a license that is only close to the label.
  *
  * License strings are third-party-controlled data. Hostile or malformed input degrades to an
  * unknown finding - the run never crashes (skip-don't-throw).
@@ -43,7 +43,7 @@ import {
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { isWebAddress, licenseAtAddress } from "./licenseAddress";
-import { excludedNameOf, foldLicenseName, publishedNameOf } from "./licenseNames";
+import { excludedNameOf, foldLicenseName, ownNameOf, publishedNameOf } from "./licenseNames";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
 
@@ -359,17 +359,26 @@ function byAddress(address: string): NormalizeResult {
   return expression === undefined ? UNKNOWN_RESULT : { expression, source: "named" };
 }
 
+/** The license this project's own list gives the label, or undefined when it is not on it. */
+function byOwnName(label: string): NormalizeResult | undefined {
+  const own = ownNameOf(label);
+
+  return own === undefined ? undefined : { expression: own.expression, source: "named" };
+}
+
+/** What a part of a label says as an SPDX expression, an own name or a published name. */
+function byName(label: string): NormalizeResult | undefined {
+  const trimmed = label.trim();
+
+  return exactExpression(trimmed) ?? byOwnName(trimmed) ?? byPublishedName(trimmed);
+}
+
 /**
  * What the published data and the guards say about `label`, or undefined when neither knows it.
  * SPDX assigns the ids, so its names outrank the guards; the names of the other sources do not.
  */
-function byName(label: string): NormalizeResult | undefined {
+function byPublishedName(label: string): NormalizeResult | undefined {
   const trimmed = label.trim();
-  const exact = exactExpression(trimmed);
-
-  if (exact !== undefined) {
-    return exact;
-  }
 
   if (isWebAddress(trimmed)) {
     return byAddress(trimmed);
@@ -471,6 +480,15 @@ function withParenthetical(label: string): NormalizeResult | undefined {
   return agreedReading(nameText, parentheticalText);
 }
 
+/** The reading of `name`, no SPDX expression, by every step but this project's own list. */
+export function readWithoutOwnName(name: string): NormalizeResult {
+  return (
+    withParenthetical(name) ??
+    byPublishedName(name) ??
+    (statesException(name) ? withStatedException(name) : UNKNOWN_RESULT)
+  );
+}
+
 /**
  * Normalize one raw license string: what its name says, else the license and exception it states,
  * else unknown. A registry key before the name is ignored.
@@ -493,10 +511,7 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
   }
 
   const name = label.replace(REGISTRY_KEY, "");
-  const result =
-    withParenthetical(name) ??
-    byName(name) ??
-    (statesException(name) ? withStatedException(name) : UNKNOWN_RESULT);
+  const result = exactExpression(name) ?? byOwnName(name) ?? readWithoutOwnName(name);
 
   // An id behind a registry key is not the raw value itself.
   return name !== label && result.expression !== null && result.source === "generator"

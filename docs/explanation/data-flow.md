@@ -296,42 +296,43 @@ including the packages with no claims at all. For each package it runs every raw
 claim string through `normalizeRaw`. A string over 500 characters is license text
 rather than a name: it is unknown unless it is an SPDX expression, which may have
 up to 5,000. A registry key in front of the name (`License :: OSI Approved ::`,
-`license:`, `license=`, `SPDX-License-Identifier:`) is dropped. Where a
-parenthetical follows (`MIT License (MIT)`) and both halves name a license, the
-result is that license when they agree and unknown when they do not; two halves
-that name the same imprecise family are that family. A parenthetical that only
-qualifies the name (`GPL 2.0 (or later)`, `BSD (3 clause)`) is read with it. Otherwise
-`normalizeRaw` tries, in order:
+`license:`, `license=`, `SPDX-License-Identifier:`) is dropped. A label
+that steps 1 and 2 below do not settle may end in a parenthetical (`MIT License
+(MIT)`). When both halves name a license, the result is that license when they agree
+and unknown when they do not; two halves that name the same imprecise family are
+that family. A parenthetical that only qualifies the name (`GPL 2.0 (or later)`,
+`BSD (3 clause)`) is read with it. Otherwise `normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
-2. for a web address, the SPDX id or expression in its path on spdx.org,
+2. an exact lookup in the few names this project adds
+   (`normalize/ownLicenseNames.ts`), for labels no other step resolves;
+3. for a web address, the SPDX id or expression in its path on spdx.org,
    opensource.org or licenses.nuget.org, else the license of a listed page: the
    versioned Apache, Creative Commons and Eclipse pages in the names of the OSS
    Review Toolkit (ORT). Any other address is unknown;
-3. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
+4. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
    family label like `BSD`, `Apache`, or `GPL` is recorded faithfully as
    imprecise and never guessed into a precise SPDX id. A number written as a version
    after `BSD` (`BSD 2.0`, `BSD v2`) is not a clause count, so it changes nothing;
-4. precise-label and Debian shorthand fixups that no published name covers;
-5. unknown for a list of licenses separated by commas, semicolons or colons;
-6. an exact lookup in SPDX's license ids and names, which ignores case, separators,
+5. precise-label and Debian shorthand fixups that no published name covers;
+6. unknown for a list of licenses separated by commas, semicolons or colons;
+7. an exact lookup in SPDX's license ids and names, which ignores case, separators,
    and words such as "the" and "version";
-7. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
+8. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
    a hedged family label is imprecise;
-8. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
+9. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
    without their version (`CC0`) where 1.0 is the only one registered, then in the
-   names ORT lists, then in the few names this project adds
-   (`normalize/ownLicenseNames.ts`); a name the table leaves out on purpose
+   names ORT lists; a name the table leaves out on purpose
    (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
-9. otherwise unknown.
+10. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
-SPDX name skips step 8. The license before the `with` goes through the same
+SPDX name skips step 9. The license before the `with` goes through the same
 steps, and the exception is attached when it names one registered SPDX exception;
 otherwise the label is the imprecise family of that license, or unknown.
 
-Step 3 applies the [honest-residual](../glossary.md#honest-residual) rule: the
+Step 4 applies the [honest-residual](../glossary.md#honest-residual) rule: the
 tool surfaces "this is some BSD" as a visible gap rather than inventing a clause
 it cannot see.
 

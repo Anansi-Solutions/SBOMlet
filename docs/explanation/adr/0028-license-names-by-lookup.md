@@ -53,12 +53,14 @@ Two rules cover what lists of names miss:
 - **A name without a version**, such as "CC0", resolves when 1.0 is the only
   version SPDX registers. This ranks above ORT's names.
 
-A small list of our own comes last, for common labels whose meaning is clear but
-that nothing above covers, such as "Original BSD License". A test fails when
-another source or rule already answers an entry, which keeps the list short.
+A small list of our own is for common labels whose meaning is clear but that
+nothing above covers, such as "Original BSD License". Each entry is one person's
+statement about one label, so it is read before everything except a valid SPDX
+expression. A test fails when the label would resolve without its entry, which
+keeps the list short.
 
-Use restrictions and hedges are checked before anything but SPDX's names, so
-"MIT-like" is not MIT. Two spellings are one name when they differ only in case,
+Use restrictions and hedges are checked before anything but our own list and
+SPDX's names, so "MIT-like" is not MIT. Two spellings are one name when they differ only in case,
 separators, or words such as "the" and "version". Two addresses are one when they
 differ only in `http` or `https`, `www.`, a final slash, or a final `.html` or
 `.txt`.
@@ -78,7 +80,7 @@ resolved table is committed, so new data shows as a diff of the names it changes
 - **Bad / cost:** some unknown labels now resolve. A `[[clarify]]` entry justified
   by `license-not-found` then becomes stale, which rejects the policy.
 - **Bad / cost:** a clear label that no list spells the same way is unknown until
-  it is added, such as "Apache License Version 2.0, January 2004".
+  it is added, such as "MIT X11 License".
 - **Bad / cost:** vendored files to refresh, and exclusions to review.
 
 ## See also
