@@ -59,11 +59,17 @@ statement about one label, so it is read before everything except a valid SPDX
 expression. A test fails when the label would resolve without its entry, which
 keeps the list short.
 
-Use restrictions and hedges are checked before anything but our own list and
-SPDX's names, so "MIT-like" is not MIT. Two spellings are one name when they differ only in case,
-separators, or words such as "the" and "version". Two addresses are one when they
-differ only in `http` or `https`, `www.`, a final slash, or a final `.html` or
-`.txt`.
+Use restrictions and hedges are checked before a name is looked up in ScanCode's
+or ORT's lists or read without its version, so "MIT-like" is not MIT. Our own
+list and SPDX's ids and names are read before those checks, so a name SPDX
+registers stands whatever words it holds. Two spellings are one name when they
+differ only in case, separators, or words such as "the" and "version". Two
+addresses are one when they differ only in `http` or `https`, `www.`, a final
+slash, or a final `.html` or `.txt`.
+
+"BSD" followed by a number written as a version ("BSD 2.0", "BSD v3") is the BSD
+family with the version unknown, because "BSD License 2.0" is also a name of the
+3-clause license. A clause count ("BSD 2", "BSD-3") is read as one.
 
 "GNU" before GPL, LGPL or AGPL adds nothing, so "GNU GPL v2" is read as "GPL v2".
 A label that gives a name and an address, or a name and a second name in
