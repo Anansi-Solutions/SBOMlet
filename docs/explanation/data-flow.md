@@ -329,7 +329,11 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
    names ORT lists; a name the table leaves out on purpose
    (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
-10. otherwise unknown.
+10. for names joined by the word `and` or `or` (`MIT and Apache 2.0`), each name on
+    its own by the steps above, joined with `AND` or `OR`. The label is unknown when
+    it uses both words, joins more than eight names, or has a part that is unknown or
+    imprecise;
+11. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
 SPDX name skips step 9. The license before the `with` goes through the same

@@ -78,6 +78,14 @@ A label that gives a name and an address, or a name and a second name in
 parentheses, resolves when both stand for the same license and is unknown when
 they stand for two.
 
+A label no step reads as a whole may join names by the word "and" or "or", such
+as "MIT and Apache 2.0". It resolves when it uses only one of the two words and
+every part names a precise license on its own; otherwise it is unknown. "or" is
+read as `OR` and "and" as `AND`. Some packages write "and" where they offer a
+choice. Reading it as both licenses drops no obligation, and a `[[clarify]]`
+entry can state the choice. "/" and "," are not read this way, because they are
+written both for a choice and for a list.
+
 A listed name that could mean two licenses, or states a term its license does not
 carry, is left out by hand, with a reason. Tests find most such names. The
 resolved table is committed, so new data shows as a diff of the names it changes.
@@ -85,7 +93,8 @@ resolved table is committed, so new data shows as a diff of the names it changes
 ## Consequences
 
 - **Good:** every precise id comes from an SPDX expression, a listed name or
-  address, or one of the two rules, and can be traced to its source.
+  address, or one of the two rules, or joins such ids as the label does, and can
+  be traced to its source.
 - **Bad / cost:** upgrading changes outcomes. A label that was guessed is now
   either named or unknown, and the `(corrected from "…")` note is gone from the
   report. Unknown can fail the policy until a `[[clarify]]` entry states the

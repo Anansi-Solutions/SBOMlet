@@ -282,7 +282,8 @@ few names of the tool's own, a lookup of the license's web address, an
 imprecise-family intercept, a precise-label fixup, a check for a list of
 licenses, an exact lookup in SPDX's license names, the use-restriction and hedge guards, an exact lookup in the other published names
 (ScanCode LicenseDB's, SPDX's names without their version, and the OSS Review
-Toolkit's), and finally unknown. It relies on
+Toolkit's), the same steps for each of the names a label joins by `and` or `or`,
+and finally unknown. It relies on
 `spdx-expression-parse`, `spdx-license-list`, and `spdx-satisfies`. Hostile or
 malformed input degrades to an unknown finding rather than crashing.
 [ADR-0028](adr/0028-license-names-by-lookup.md) records why names are looked up
