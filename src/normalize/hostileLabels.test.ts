@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { asRawLicense, widen } from "../../test/brandTestSupport";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
-import { isWebAddress } from "./licenseAddress";
+import { isWebAddress, licenseAtAddress } from "./licenseAddress";
 import { foldLicenseName } from "./licenseNames";
 import { normalizeRaw, statedTerms } from "./normalize";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
@@ -59,6 +59,7 @@ describe("a long hostile label takes linear time", () => {
     statedTerms,
     statesException,
     isWebAddress,
+    licenseAtAddress,
     registeredExceptionNamedBy,
   ];
 
@@ -76,6 +77,18 @@ describe("the length bounds", () => {
 
     expect(widen(normalizeRaw(spaced(500)).expression)).toBe("MIT");
     expect(normalizeRaw(spaced(501))).toEqual({ expression: null, source: "generator" });
+  });
+
+  test("an address of 500 characters is read, a longer one names no license", () => {
+    const padded = (length: number): string => {
+      const address = "https://licenses.nuget.org/MIT";
+
+      return address + "%20".repeat((length - address.length) / 3);
+    };
+
+    expect(padded(498).length).toBe(498);
+    expect(widen(licenseAtAddress(padded(498)) ?? null)).toBe("MIT");
+    expect(licenseAtAddress(padded(501))).toBeUndefined();
   });
 
   test("an SPDX expression may be longer than a name, up to 5,000 characters", () => {

@@ -44,8 +44,12 @@ authority:
 
 Two rules cover what lists of names miss:
 
-- **A web address** resolves when SPDX records it for exactly one license, or when
-  ORT lists it.
+- **A web address** resolves in two cases. On spdx.org, opensource.org and
+  licenses.nuget.org the path holds the SPDX id or expression. A few other pages
+  are listed one by one: versioned pages that the Apache Software Foundation,
+  Creative Commons and the Eclipse Foundation keep for their own licenses. Any
+  other address is unknown, because the page behind it can change or cover several
+  licenses.
 - **A name without a version**, such as "CC0", resolves when 1.0 is the only
   version SPDX registers. This ranks above ORT's names.
 
@@ -55,7 +59,9 @@ another source or rule already answers an entry, which keeps the list short.
 
 Use restrictions and hedges are checked before anything but SPDX's names, so
 "MIT-like" is not MIT. Two spellings are one name when they differ only in case,
-separators, or words such as "the" and "version".
+separators, or words such as "the" and "version". Two addresses are one when they
+differ only in `http` or `https`, `www.`, a final slash, or a final `.html` or
+`.txt`.
 
 A listed name that could mean two licenses, or states a term its license does not
 carry, is left out by hand, with a reason. Tests find most such names. The

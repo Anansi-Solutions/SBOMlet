@@ -14,6 +14,7 @@ import { EXCLUDED_NAMES, type ExcludedName } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
+import { addressKey } from "./licenseAddress";
 import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { NAME_SOURCES, type NameSource } from "./nameSources";
 import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
@@ -97,6 +98,11 @@ export function foldLicenseName(name: string): string {
     .replace(DETACHED_PLUS, "+")
     .replace(VERSION_MARKER, "")
     .replace(VERSION_NUMBER, withoutTrailingZeros);
+}
+
+/** The key `label` is listed under: its address key for a web address, else its folded name. */
+function lookupKey(label: string): string {
+  return addressKey(label.trim()) ?? foldLicenseName(label);
 }
 
 /** One published name of a license, with the expression it stands for. */
@@ -213,7 +219,7 @@ export interface LicenseNameTable {
   overruled: readonly PublishedName[];
 }
 
-/** Index `names` by folded key, leaving out the `excluded` ones. */
+/** Index `names` by {@link lookupKey}, leaving out the `excluded` ones. */
 export function buildLicenseNameTable(
   names: readonly PublishedName[],
   excluded: readonly ExcludedName[],
@@ -225,7 +231,7 @@ export function buildLicenseNameTable(
 
   for (const published of names) {
     if (!excludedEntries.has(entryKey(published))) {
-      const key = foldLicenseName(published.name);
+      const key = lookupKey(published.name);
 
       namesByKey.set(key, [...(namesByKey.get(key) ?? []), published]);
     }
@@ -262,15 +268,15 @@ export const LICENSE_NAME_TABLE: LicenseNameTable = buildLicenseNameTable(
 
 /** The exclusion each key belongs to; the first listed one when several names fold to it. */
 const EXCLUDED_BY_KEY: ReadonlyMap<string, ExcludedName> = new Map(
-  [...EXCLUDED_NAMES].reverse().map((excluded) => [foldLicenseName(excluded.name), excluded]),
+  [...EXCLUDED_NAMES].reverse().map((excluded) => [lookupKey(excluded.name), excluded]),
 );
 
 /** The published name `label` spells, or undefined when no license publishes that name. */
 export function publishedNameOf(label: string): PublishedName | undefined {
-  return LICENSE_NAME_TABLE.published.get(foldLicenseName(label));
+  return LICENSE_NAME_TABLE.published.get(lookupKey(label));
 }
 
 /** The name left out of the table that `label` spells, unless another source's name settles it. */
 export function excludedNameOf(label: string): ExcludedName | undefined {
-  return publishedNameOf(label) ? undefined : EXCLUDED_BY_KEY.get(foldLicenseName(label));
+  return publishedNameOf(label) ? undefined : EXCLUDED_BY_KEY.get(lookupKey(label));
 }

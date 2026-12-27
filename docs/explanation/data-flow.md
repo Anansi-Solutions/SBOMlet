@@ -304,8 +304,10 @@ qualifies the name (`GPL 2.0 (or later)`, `BSD (3 clause)`) is read with it. Oth
 `normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
-2. for a web address, the one license SPDX records it for, else the license the OSS
-   Review Toolkit (ORT) lists for it, else unknown;
+2. for a web address, the SPDX id or expression in its path on spdx.org,
+   opensource.org or licenses.nuget.org, else the license of a listed page: the
+   versioned Apache, Creative Commons and Eclipse pages in the names of the OSS
+   Review Toolkit (ORT). Any other address is unknown;
 3. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
    family label like `BSD`, `Apache`, or `GPL` is recorded faithfully as
    imprecise and never guessed into a precise SPDX id;

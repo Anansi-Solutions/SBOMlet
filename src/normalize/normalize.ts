@@ -331,7 +331,8 @@ function exactExpression(text: string): NormalizeResult | undefined {
 }
 
 /**
- * The license a web address names, by its path, SPDX's record or a published list; else unknown.
+ * The license a web address names, in its path or by a published list's entry for the page; else
+ * unknown.
  */
 function byAddress(address: string): NormalizeResult {
   const expression = licenseAtAddress(address) ?? publishedNameOf(address)?.expression;

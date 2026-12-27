@@ -494,6 +494,7 @@ const EXCLUSIONS: readonly Exclusion[] = [
       ["http://asm.ow2.org/license.html", "BSD-3-Clause"],
       ["http://json.codeplex.com/license", "MIT"],
       ["http://polymer.github.io/LICENSE.txt", "BSD-3-Clause"],
+      ["http://svnkit.com/license.html", "TMate"],
       [
         "http://www.gwtproject.org/terms.html",
         "Apache-2.0 AND BSD-3-Clause AND CC0-1.0 AND EPL-1.0 AND LGPL-2.1-only AND MPL-1.1",
@@ -518,7 +519,15 @@ const EXCLUSIONS: readonly Exclusion[] = [
   {
     source: "ort",
     reason: "the address states no version",
-    names: [["http://www.gnu.org/copyleft/lesser.html", "LGPL-3.0-only"]],
+    names: [
+      ["http://creativecommons.org/licenses/publicdomain", "CC-PDDC"],
+      ["http://www.gnu.org/copyleft/lesser.html", "LGPL-3.0-only"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "only the Apache, Creative Commons and Eclipse pages are trusted to stay as they are",
+    names: [["http://www.cecill.info/licences/Licence_CeCILL_V2.1-en.txt", "CECILL-2.1"]],
   },
   // ORT: the name states something the checks cannot tell from a version or a grant.
   {

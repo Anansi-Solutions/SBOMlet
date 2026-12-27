@@ -505,6 +505,9 @@ describe("normalizeRaw — a web address", () => {
     ["https://licenses.nuget.org/MIT", "MIT"],
     ["https://licenses.nuget.org/MIT%20OR%20Apache-2.0", "Apache-2.0 OR MIT"],
     ["https://licenses.nuget.org/GPL-2.0%2B", "GPL-2.0-or-later"],
+    ["https://opensource.org/license/mit/", "MIT"],
+    ["http://opensource.org/license/mit", "MIT"],
+    ["https://opensource.org/license/BSD-3-Clause", "BSD-3-Clause"],
   ])("%p carries the license %p in its path", (raw, expected) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canon(expected),
@@ -513,17 +516,45 @@ describe("normalizeRaw — a web address", () => {
   });
 
   test.each([
-    ["https://opensource.org/license/mit/", "MIT"],
-    ["http://opensource.org/license/mit", "MIT"],
     ["HTTPS://WWW.Apache.org/licenses/LICENSE-2.0.html", "Apache-2.0"],
     ["https://www.apache.org/licenses/LICENSE-2.0.txt", "Apache-2.0"],
+    ["https://apache.org/licenses/LICENSE-2.0/", "Apache-2.0"],
     ["https://eclipse.org/legal/epl-v10.html", "EPL-1.0"],
-    ["http://creativecommons.org/licenses/by/4.0/legalcode", "CC-BY-4.0"],
-  ])("%p is the address SPDX records for %p", (raw, expected) => {
+    ["http://www.eclipse.org/legal/epl-v20", "EPL-2.0"],
+    ["https://creativecommons.org/licenses/by/4.0/", "CC-BY-4.0"],
+    ["http://creativecommons.org/licenses/by/4.0", "CC-BY-4.0"],
+    ["http://www.creativecommons.org/licenses/by-nc-sa/3.0/", "CC-BY-NC-SA-3.0"],
+    ["https://creativecommons.org/publicdomain/zero/1.0", "CC0-1.0"],
+    ["https://creativecommons.org/publicdomain/zero/1.0/legalcode", "CC0-1.0"],
+  ])("%p is a page the license's publisher keeps for %p", (raw, expected) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canon(expected),
       source: "named",
     });
+  });
+
+  test.each([
+    "https://www.isc.org/licenses/",
+    "https://www.openssl.org/source/license.html",
+    "https://fedoraproject.org/wiki/Licensing/MIT",
+    "https://www.elastic.co/licensing/elastic-license",
+    "http://svnkit.com/license.html",
+    "http://www.cecill.info/licences/Licence_CeCILL_V2.1-en.txt",
+    "http://creativecommons.org/licenses/publicdomain",
+  ])("%p is a page that can change or cover several licenses, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+  });
+
+  test.each([
+    "https://www-apache.org/licenses/LICENSE-2.0",
+    "https://creativecommons-org/licenses/by/4.0",
+    "https://creativecommons.org/licenses/by,sa/4.0",
+    "https://creativecommons.org/licenses/by/4.0.0",
+    "https://creativecommons.org/licenses/by/v4.0",
+    "https://mit",
+    "https://mit/license",
+  ])("the address %p only resembles a listed one, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
   });
 
   test.each([
@@ -534,6 +565,8 @@ describe("normalizeRaw — a web address", () => {
     "https://spdx.org/licenses/",
     "https://spdx.org/licenses/MIT/terms",
     "https://opensource.org/licenses/mit-license.php",
+    "https://opensource.org/license/apache-2-0",
+    "https://spdx.org/licenses/(MIT)",
     "https://licenses.nuget.org/MIT%2",
     "https://licenses.nuget.org/MIT%20OR%20Example",
     "https://opensource.org.example.com/licenses/MIT",

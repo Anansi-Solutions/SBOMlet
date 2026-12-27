@@ -30,7 +30,7 @@ import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
 import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { hasOtherVersions, stemOfOnlyVersion } from "./registeredVersions";
 import { narrowSpdxLicenseNames, SPDX_LICENSE_NAMES } from "./spdxLicenseList";
-import { licenseAtAddress } from "./licenseAddress";
+import { isWebAddress, licenseAtAddress } from "./licenseAddress";
 import { statesException } from "./statedException";
 
 describe("foldLicenseName", () => {
@@ -101,9 +101,34 @@ describe("foldLicenseName", () => {
 });
 
 const EXCLUDED = new Set(EXCLUDED_NAMES.map(({ source, name }) => `${source}\0${name}`));
-const LISTED_NAMES = PUBLISHED_NAMES.filter(
-  ({ source, name }) => !EXCLUDED.has(`${source}\0${name}`),
-);
+const LISTED = PUBLISHED_NAMES.filter(({ source, name }) => !EXCLUDED.has(`${source}\0${name}`));
+const LISTED_ADDRESSES = LISTED.filter(({ name }) => isWebAddress(name));
+const LISTED_NAMES = LISTED.filter(({ name }) => !isWebAddress(name));
+
+/**
+ * The license an address names when it is a versioned page its publisher keeps: the Apache
+ * Software Foundation, Creative Commons or the Eclipse Foundation.
+ */
+function publishersLicenseAt(address: string): string | undefined {
+  const page = address.replace(/^https?:\/\/(?:www\.)?/, "");
+  const [, terms, version] =
+    /^creativecommons\.org\/licenses\/([a-z-]+)\/(\d\.\d)\/?$/.exec(page) ?? [];
+  const [, major, minor] = /^eclipse\.org\/legal\/epl-v(\d)(\d)\.html$/.exec(page) ?? [];
+
+  if (/^apache\.org\/licenses\/LICENSE-2\.0(?:\.html|\.txt)?$/.test(page)) {
+    return "Apache-2.0";
+  }
+
+  if (/^creativecommons\.org\/publicdomain\/zero\/1\.0\/(?:legalcode)?$/.test(page)) {
+    return "CC0-1.0";
+  }
+
+  if (terms !== undefined) {
+    return `CC-${terms.toUpperCase()}-${version}`;
+  }
+
+  return major === undefined ? undefined : `EPL-${major}.${minor}`;
+}
 
 describe("the license name table", () => {
   test("it is the committed license-name-table.json; run `task license-names:table` to update", () => {
@@ -187,13 +212,9 @@ describe("the license name table", () => {
   });
 
   test("no name states a term that neither its SPDX id nor that id's SPDX name carries", () => {
-    // The Library of "w/GCC Runtime Library exception" is the exception's word, not the LGPL. An
-    // address may write a version without its dot: `epl-v10.html` is EPL-1.0.
+    // The Library of "w/GCC Runtime Library exception" is the exception's word, not the LGPL.
     const licensePart = ({ name, expression }: PublishedName): string =>
-      (expression.includes(" WITH ") ? name.replace(/ w\/.*/, "") : name).replace(
-        /^(https?:.*-v\d)(?=\d\.html$)/,
-        "$1.",
-      );
+      expression.includes(" WITH ") ? name.replace(/ w\/.*/, "") : name;
 
     expect(
       LISTED_NAMES.filter(
@@ -203,6 +224,13 @@ describe("the license name table", () => {
             `${published.expression} ${SPDX_LICENSE_NAMES.get(published.expression) ?? ""}`,
           ),
       ),
+    ).toEqual([]);
+  });
+
+  test("every listed address is a versioned page of the license's publisher", () => {
+    expect(LISTED_ADDRESSES.length).toBeGreaterThan(0);
+    expect(
+      LISTED_ADDRESSES.filter(({ name, expression }) => publishersLicenseAt(name) !== expression),
     ).toEqual([]);
   });
 
