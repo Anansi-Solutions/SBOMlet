@@ -45,6 +45,7 @@ import {
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
+import { isWebAddress, licenseAtAddress } from "./licenseAddress";
 import { excludedNameOf, foldLicenseName, publishedNameOf } from "./licenseNames";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
@@ -383,6 +384,15 @@ function exactExpression(text: string): NormalizeResult | undefined {
 }
 
 /**
+ * The license a web address names, by its path, SPDX's record or a published list; else unknown.
+ */
+function byAddress(address: string): NormalizeResult {
+  const expression = licenseAtAddress(address) ?? publishedNameOf(address)?.expression;
+
+  return expression === undefined ? UNKNOWN_RESULT : { expression, source: "named" };
+}
+
+/**
  * What the published data and the guards say about `label`, or undefined when neither knows it.
  * Never a guess. SPDX assigns the ids, so its names outrank the guards; ScanCode's names describe a
  * text and do not.
@@ -393,6 +403,10 @@ function byName(label: string): NormalizeResult | undefined {
 
   if (exact !== undefined) {
     return exact;
+  }
+
+  if (isWebAddress(trimmed)) {
+    return byAddress(trimmed);
   }
 
   // A bare family is present but imprecise: never a guessed clause count, never unknown.

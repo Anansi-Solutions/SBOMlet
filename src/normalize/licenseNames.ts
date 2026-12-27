@@ -4,9 +4,6 @@
  * name none of them publishes has no entry: nothing here matches part of a label or picks the
  * closest one.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { asRawLicense, type CanonicalLicense } from "../model/dependencies";
 import {
   NO_LICENSE_TARGET,
@@ -19,18 +16,9 @@ import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { NAME_SOURCES, type NameSource } from "./nameSources";
+import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
-
-/** The SPDX license list: each id with its official name. */
-const SPDX_LICENSE_LIST_FILE = join(
-  import.meta.dir,
-  "..",
-  "..",
-  "node_modules",
-  "spdx-license-list",
-  "spdx.json",
-);
 
 /** Characters that only separate words; a dot between two digits belongs to a version. */
 const SEPARATORS = /(?:[\s\-_,"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
@@ -152,31 +140,6 @@ function ortNames(): PublishedName[] {
       expression: canonicalizeExpression(asRawLicense(target)),
     }));
 }
-
-/** Read an id→name map from the parsed spdx.json, whose every entry must carry a name. */
-export function narrowSpdxLicenseNames(raw: unknown): ReadonlyMap<string, string> {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    throw new Error("spdx-license-list/spdx.json: expected a JSON object at the document root");
-  }
-
-  return new Map(
-    Object.entries(raw).map(([id, license]: [string, unknown]) => {
-      const name =
-        typeof license === "object" && license !== null && "name" in license && license.name;
-
-      if (typeof name !== "string" || name.trim() === "") {
-        throw new Error(`spdx-license-list/spdx.json: "${id}" has no name`);
-      }
-
-      return [id, name];
-    }),
-  );
-}
-
-/** SPDX license id → the license's name in the SPDX license list. */
-export const SPDX_LICENSE_NAMES: ReadonlyMap<string, string> = narrowSpdxLicenseNames(
-  JSON.parse(readFileSync(SPDX_LICENSE_LIST_FILE, "utf8")),
-);
 
 /**
  * Every published name before exclusions: SPDX ids and names, then ScanCode's and ORT's names.

@@ -14,11 +14,9 @@ import {
   buildLicenseNameTable,
   foldLicenseName,
   LICENSE_NAME_TABLE,
-  narrowSpdxLicenseNames,
   PUBLISHED_NAMES,
   type PublishedName,
   publishedNameOf,
-  SPDX_LICENSE_NAMES,
 } from "./licenseNames";
 import {
   AMBIGUOUS_FAMILY,
@@ -34,6 +32,7 @@ import {
   DEPRECATED_ID_SUCCESSOR,
   DEPRECATED_IDS_KEPT,
 } from "./spdxCasing";
+import { narrowSpdxLicenseNames, SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { statesException } from "./statedException";
 
 describe("foldLicenseName", () => {

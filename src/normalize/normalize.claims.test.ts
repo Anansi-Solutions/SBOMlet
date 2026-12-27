@@ -8,7 +8,7 @@ import { claim, pkg, osPkg, modelOf } from "../../test/normalizeTestSupport";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
 import { EXCLUDED_NAMES } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
-import { SPDX_LICENSE_NAMES } from "./licenseNames";
+import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import {
   annotateFindings,
   normalizeRaw,
@@ -522,6 +522,59 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     expect(
       widen(normalizeRaw(asRawLicense("GPL-3.0-only OR LicenseRef-Commercial")).expression),
     ).toBe("GPL-3.0-only OR LicenseRef-Commercial");
+  });
+});
+
+describe("normalizeRaw — a web address", () => {
+  test.each([
+    ["https://spdx.org/licenses/MIT", "MIT"],
+    ["https://spdx.org/licenses/MIT.html", "MIT"],
+    ["https://spdx.org/licenses/Apache-2.0.json", "Apache-2.0"],
+    ["spdx-license-identifier: https://spdx.org/licenses/ISC.txt", "ISC"],
+    ["https://opensource.org/licenses/MIT", "MIT"],
+    ["http://www.opensource.org/licenses/bsd-3-clause/", "BSD-3-Clause"],
+    ["https://opensource.org/licenses/GPL-2.0", "GPL-2.0-only"],
+    ["https://licenses.nuget.org/MIT", "MIT"],
+    ["https://licenses.nuget.org/MIT%20OR%20Apache-2.0", "Apache-2.0 OR MIT"],
+    ["https://licenses.nuget.org/GPL-2.0%2B", "GPL-2.0-or-later"],
+  ])("%p carries the license %p in its path", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    ["https://opensource.org/license/mit/", "MIT"],
+    ["http://opensource.org/license/mit", "MIT"],
+    ["HTTPS://WWW.Apache.org/licenses/LICENSE-2.0.html", "Apache-2.0"],
+    ["https://www.apache.org/licenses/LICENSE-2.0.txt", "Apache-2.0"],
+    ["https://eclipse.org/legal/epl-v10.html", "EPL-1.0"],
+    ["http://creativecommons.org/licenses/by/4.0/legalcode", "CC-BY-4.0"],
+  ])("%p is the address SPDX records for %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    "https://www.gnu.org/licenses/old-licenses/gpl-2.0-standalone.html",
+    "https://www.mozilla.org/MPL/2.0/",
+    "https://spdx.org/licenses/Net-SNMP",
+    "https://spdx.org/licenses/LicenseRef-Example",
+    "https://spdx.org/licenses/",
+    "https://spdx.org/licenses/MIT/terms",
+    "https://opensource.org/licenses/mit-license.php",
+    "https://licenses.nuget.org/MIT%2",
+    "https://licenses.nuget.org/MIT%20OR%20Example",
+    "https://opensource.org.example.com/licenses/MIT",
+    "https://example.com/licenses/MIT",
+    "https://example.com/LICENSE",
+    "https://raw.githubusercontent.com/example/example/main/MIT",
+    "https://example.com/?url=https://spdx.org/licenses/MIT",
+  ])("%p settles no license, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
   });
 });
 

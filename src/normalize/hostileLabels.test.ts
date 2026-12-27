@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { asRawLicense, widen } from "../../test/brandTestSupport";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
+import { isWebAddress } from "./licenseAddress";
 import { foldLicenseName } from "./licenseNames";
 import { normalizeRaw, statedTerms } from "./normalize";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
@@ -25,6 +26,12 @@ const HOSTILE_LABELS: ReadonlyArray<readonly [shape: string, label: string]> = [
   ["spaces between two words", `MIT${filled(" ")}x`],
   ["semicolons between two words", `MIT${filled("; ")}x`],
   ["unclosed bracketed addresses", filled("<https://a")],
+  ["slashes after a scheme", `https://${filled("/")}`],
+  ["a host name before a space", `https://${filled("a")} b`],
+  ["an address of dots and suffixes", `https://spdx.org/licenses/${filled(".html")}`],
+  ["percent signs in an address", `https://licenses.nuget.org/${filled("%")}`],
+  ["encoded parentheses in an address", `https://licenses.nuget.org/${filled("%28")}`],
+  ["ids in an address", `https://licenses.nuget.org/${filled("MIT%20OR%20")}MIT`],
   ["commas", filled("MIT,")],
   ["parenthesized names", filled("MIT (")],
   ["ids without an operator", filled("MIT ")],
@@ -51,6 +58,7 @@ describe("a long hostile label takes linear time", () => {
     foldLicenseName,
     statedTerms,
     statesException,
+    isWebAddress,
     registeredExceptionNamedBy,
   ];
 
