@@ -60,7 +60,8 @@ jobs:
                 prBody:
                   "Automated monthly update of the vendored license-compatibility data " +
                   "(OSADL matrix, OSADL copyleft class table, ScanCode LicenseDB index and license names) and its " +
-                  "PROVENANCE. Review the data diff, then run the full suite locally: a pinning-test " +
+                  "PROVENANCE. Review the data diff; license-name-table.json shows every license name " +
+                  "that now resolves differently. Then run the full suite locally: a pinning-test " +
                   "or dogfood-check failure means a reviewed verdict flipped and needs confirmation " +
                   "by hand before merge. Never auto-merged.",
                 pullRequest: true,

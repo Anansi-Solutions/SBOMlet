@@ -1,7 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
 import parse from "spdx-expression-parse";
 
+import {
+  LICENSE_NAME_TABLE_PATH,
+  renderLicenseNameTable,
+} from "../../scripts/render-license-name-table";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
 import { EXCLUDED_NAMES } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
@@ -86,6 +91,12 @@ const LISTED_NAMES = PUBLISHED_NAMES.filter(
 );
 
 describe("the license name table", () => {
+  test("it is the committed license-name-table.json; run `task license-names:table` to update", () => {
+    expect(renderLicenseNameTable(LICENSE_NAME_TABLE)).toBe(
+      readFileSync(LICENSE_NAME_TABLE_PATH, "utf8"),
+    );
+  });
+
   test("no name stands for two licenses unless an exclusion settles it", () => {
     expect([...LICENSE_NAME_TABLE.contested]).toEqual([]);
   });

@@ -5,8 +5,10 @@ where each came from, when, and under what license. The two OSADL files and
 scancode-licensedb-index.json are committed byte-for-byte as downloaded;
 update them with the maintainer-only `compat:data:update` task
 (`task compat:data:update --summary` explains its checks).
-scancode-license-names.json is derived, as its section below states. Nothing
-in the automated test or build pipeline fetches these files over the network.
+scancode-license-names.json is derived, as its section below states, and
+license-name-table.json is generated from it and the SPDX license list by the
+`license-names:table` task. Nothing in the automated test or build pipeline
+fetches these files over the network.
 
 ## osadl-matrix.json
 

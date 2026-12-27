@@ -159,11 +159,23 @@ tasks:
       PROVENANCE.md. Reads the committed LicenseDB index to know which licenses
       to look up, so run it after compat:data:update when updating both. Makes
       one small request per license (about 700, four at a time) and writes
-      nothing until every response validates. Needs the network; never
-      fingerprinted, never run by `task check`. Run the full suite afterward: a
+      nothing until every response validates, then rewrites
+      license-name-table.json. Needs the network; never fingerprinted, never
+      run by `task check`. Run the full suite afterward: a
       name that newly resolves to two licenses fails it until reviewed.
     cmds:
       - mise x -- bun scripts/update-license-names.ts
+      - task: license-names:table
+
+  license-names:table:
+    summary: |
+      Rewrite src/policy/compat/license-name-table.json, the expression every
+      license name resolves to, from the committed names and the installed
+      SPDX license list. Run it after changing either, the excluded names, or
+      how a name is folded, and review the diff: it is what the change does to
+      declared licenses. A test fails while the file is out of date. Offline.
+    cmds:
+      - mise x -- bun scripts/render-license-name-table.ts
 
   canary:dotnet:
     summary: |
