@@ -247,6 +247,8 @@ async function downloadOrtNames(): Promise<{ names: string; license: string; not
   const notice = await textAt(ORT_URLS.notice);
 
   assertWithinSizeGate(Buffer.byteLength(names, "utf8"), SIZE_GATES.ortNames);
+  assertWithinSizeGate(Buffer.byteLength(license, "utf8"), SIZE_GATES.ortLicense);
+  assertWithinSizeGate(Buffer.byteLength(notice, "utf8"), SIZE_GATES.ortNotice);
   narrowOrtLicenseNames(JSON.parse(names), "downloaded ORT license names");
 
   if (!license.includes("Apache License") || !notice.includes("Copyright (C)")) {
@@ -275,10 +277,16 @@ async function main(): Promise<void> {
     });
   }
 
-  if (differs(ORT_NAMES_PATH, ort.names)) {
+  if (
+    differs(ORT_NAMES_PATH, ort.names) ||
+    differs(ORT_LICENSE_PATH, ort.license) ||
+    differs(ORT_NOTICE_PATH, ort.notice)
+  ) {
     provenance = withOrtNamesProvenance(provenance, {
       retrievedAt,
       sha256: await sha256Hex(ort.names),
+      licenseSha256: await sha256Hex(ort.license),
+      noticeSha256: await sha256Hex(ort.notice),
     });
   }
 

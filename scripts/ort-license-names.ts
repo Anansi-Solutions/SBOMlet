@@ -114,7 +114,10 @@ export const ORT_NAMES_HEADING = "## ort-license-names.json";
 /** PROVENANCE.md with its section on the ORT names replaced or appended. */
 export function withOrtNamesProvenance(
   provenance: string,
-  entry: Pick<ProvenanceEntry, "retrievedAt" | "sha256">,
+  entry: Pick<ProvenanceEntry, "retrievedAt" | "sha256"> & {
+    licenseSha256: string;
+    noticeSha256: string;
+  },
 ): string {
   return withProvenanceSection(
     provenance,
@@ -128,10 +131,12 @@ export function withOrtNamesProvenance(
 - **sha256:** \`${entry.sha256}\` (of the derived file)
 - **Data license:** Apache License, Version 2.0 (Apache-2.0); the upstream
   license text is in ort-LICENSE.txt
+  (sha256 \`${entry.licenseSha256}\`)
 - **Copyright (verbatim, from the header of both files):** "Copyright (C) 2022
   The ORT Project Copyright Holders
   <https://github.com/oss-review-toolkit/ort/blob/main/NOTICE>"
 - **Attribution notices:** the upstream NOTICE file is in ort-NOTICE.txt
+  (sha256 \`${entry.noticeSha256}\`)
 - **Modifications:** derived - converted from YAML to one JSON object, both
   files merged, whitespace inside a name collapsed, names sorted, comments
   dropped. The names SBOMlet does not use stay in the file:

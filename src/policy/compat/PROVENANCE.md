@@ -123,10 +123,12 @@ maintainer-only `license-names:update` task.
 - **sha256:** `aaf13cd54f0efe016ca3fc0b80302c870255b9279672ed2ac233d1bef6f2fbe5` (of the derived file)
 - **Data license:** Apache License, Version 2.0 (Apache-2.0); the upstream
   license text is in ort-LICENSE.txt
+  (sha256 `f5070e490b88d592839d8fb3c903b9fba5dd38ce0462d9119b7b3fab47e48ef7`)
 - **Copyright (verbatim, from the header of both files):** "Copyright (C) 2022
   The ORT Project Copyright Holders
   <https://github.com/oss-review-toolkit/ort/blob/main/NOTICE>"
 - **Attribution notices:** the upstream NOTICE file is in ort-NOTICE.txt
+  (sha256 `7b47c2cd73d19586db818ab047b0f52994ef1a8e3104a992f37d0c687f63b8c8`)
 - **Modifications:** derived - converted from YAML to one JSON object, both
   files merged, whitespace inside a name collapsed, names sorted, comments
   dropped. The names SBOMlet does not use stay in the file:

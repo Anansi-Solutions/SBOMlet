@@ -740,6 +740,37 @@ describe("vendored ORT license names", () => {
     expect(section).toContain("The ORT Project Copyright Holders");
   });
 
+  test("PROVENANCE.md records the sha256 of the names, the license and the notice", async () => {
+    const provenanceOf = async (): Promise<string> => {
+      const retrievedAt =
+        /\*\*Retrieval timestamp:\*\* (\S+)/.exec(
+          PROVENANCE.slice(PROVENANCE.indexOf(ORT_NAMES_HEADING)),
+        )?.[1] ?? "";
+      const sha256Of = async (name: string): Promise<string> =>
+        sha256Hex(readFileSync(join(import.meta.dir, name), "utf8"));
+
+      return withOrtNamesProvenance(PROVENANCE, {
+        retrievedAt,
+        sha256: await sha256Of("ort-license-names.json"),
+        licenseSha256: await sha256Of("ort-LICENSE.txt"),
+        noticeSha256: await sha256Of("ort-NOTICE.txt"),
+      });
+    };
+
+    expect(await provenanceOf()).toBe(PROVENANCE);
+  });
+
+  test.each([
+    ["ort-LICENSE.txt", SIZE_GATES.ortLicense],
+    ["ort-NOTICE.txt", SIZE_GATES.ortNotice],
+  ])("%s passes its size gate, and an empty or huge download does not", (name, gate) => {
+    const { length } = readFileSync(join(import.meta.dir, name));
+
+    expect(() => assertWithinSizeGate(length, gate)).not.toThrow();
+    expect(() => assertWithinSizeGate(100, gate)).toThrow(name);
+    expect(() => assertWithinSizeGate(500_000, gate)).toThrow(name);
+  });
+
   test("upstream's license and notice files are kept with the data", () => {
     const vendored = (name: string): string => readFileSync(join(import.meta.dir, name), "utf8");
 
@@ -813,7 +844,12 @@ describe("vendored ORT license names", () => {
   );
 
   test("updating the section keeps the others and does not repeat it", () => {
-    const updated = withOrtNamesProvenance(PROVENANCE, { retrievedAt: "r", sha256: "s" });
+    const updated = withOrtNamesProvenance(PROVENANCE, {
+      retrievedAt: "r",
+      sha256: "s",
+      licenseSha256: "l",
+      noticeSha256: "n",
+    });
 
     expect(updated.split(ORT_NAMES_HEADING)).toHaveLength(2);
     expect(updated.split(ORT_NAMES_HEADING)[0]).toBe(PROVENANCE.split(ORT_NAMES_HEADING)[0]!);

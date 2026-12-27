@@ -64,6 +64,8 @@ export const SIZE_GATES = {
   scancode: { label: "scancode-licensedb-index.json", minBytes: 950_000, maxBytes: 5_000_000 },
   licenseNames: { label: "scancode-license-names.json", minBytes: 45_000, maxBytes: 500_000 },
   ortNames: { label: "ort-license-names.json", minBytes: 21_000, maxBytes: 250_000 },
+  ortLicense: { label: "ort-LICENSE.txt", minBytes: 9_000, maxBytes: 50_000 },
+  ortNotice: { label: "ort-NOTICE.txt", minBytes: 700, maxBytes: 50_000 },
 } as const satisfies Record<string, SizeGate>;
 
 /** Throw if a downloaded file's byte length falls outside its size gate. */
