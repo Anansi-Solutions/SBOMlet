@@ -63,6 +63,11 @@ describe("foldLicenseName", () => {
     ["GPL 2 or later versions", "GPL 2 or later"],
     ["GPL 2 or any later", "GPL 2 or later"],
     ["GPL 2.0 +", "GPL 2.0+"],
+    ["GNU GPL 2+", "GPL 2+"],
+    ["GNU GPLv3", "GPL v3"],
+    ["The GNU AGPL v3", "AGPL v3"],
+    ["GNU LGPL 2.1", "LGPL 2.1"],
+    ["GNU LGPL", "LGPL"],
   ])("%p and %p are one name", (a, b) => {
     expect(foldLicenseName(a)).toBe(foldLicenseName(b));
   });
@@ -85,6 +90,8 @@ describe("foldLicenseName", () => {
     ["PHP + Zend", "PHP+ Zend"],
     ["PHP +", "PHP+"],
     ["GPL 2 or latest", "GPL 2 or later"],
+    ["GNU Free Documentation License", "Free Documentation License"],
+    ["GNU GPLX", "GPLX"],
   ])("%p and %p are two names", (a, b) => {
     expect(foldLicenseName(a)).not.toBe(foldLicenseName(b));
   });
@@ -349,7 +356,7 @@ describe("the license name table", () => {
     ["FreeBSD License", "BSD-2-Clause-Views"],
     ["Apache Software License - Version 2.0", "Apache-2.0"],
     ["CC0 1.0 Universal", "CC0-1.0"],
-    ["GNU GPL v3", "GPL-3.0-only"],
+    ["GNU LGPL (GNU Lesser General Public License), V2.1 or later", "LGPL-2.1-or-later"],
     ["AFLv2.1", "AFL-2.1"],
     ["MIT -or- Apache License 2.0", "Apache-2.0 OR MIT"],
     ["https://www.eclipse.org/legal/epl-v20.html", "EPL-2.0"],
@@ -372,7 +379,6 @@ describe("the license name table", () => {
     ["http://www.gnu.org/copyleft/lesser.html", undefined],
     ["Creative Commons License Attribution-NoDerivs 3.0 Unported", undefined],
     ["Apache Software License", "Apache"],
-    ["GNU LGPL v2", "LGPL"],
   ] as const)("the ORT name %p stands for no license", (label, family) => {
     const { expression, impreciseFamily } = normalizeRaw(asRawLicense(label));
 

@@ -302,11 +302,40 @@ describe("normalizeRaw — nothing the label states is lost", () => {
   );
 
   test.each([
-    "MIT <https://opensource.org/licenses/MIT>",
-    "Apache License 2.0 <http://www.apache.org/licenses/LICENSE-2.0>",
-    "MIT License: https://opensource.org/licenses/MIT",
-  ])("%p, a name followed by an address, is neither a name nor an address", (raw) => {
+    ["MIT <https://opensource.org/licenses/MIT>", "MIT"],
+    ["Apache License 2.0 <http://www.apache.org/licenses/LICENSE-2.0>", "Apache-2.0"],
+    ["MIT License: https://opensource.org/licenses/MIT", "MIT"],
+    ["MIT License : <https://opensource.org/license/mit/>", "MIT"],
+    ["MIT License https://opensource.org/licenses/MIT", "MIT"],
+    ["The MIT License (https://opensource.org/licenses/MIT)", "MIT"],
+    ["license: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/", "CC-BY-4.0"],
+    ["PSFL: https://spdx.org/licenses/PSF-2.0.html", "PSF-2.0"],
+  ])("the name and the address in %p both name %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    "MIT License: https://www.apache.org/licenses/LICENSE-2.0",
+    "MIT <https://opensource.org/licenses/ISC>",
+    "MIT (https://opensource.org/licenses/ISC)",
+    "GPL-2.0-only https://spdx.org/licenses/GPL-2.0-or-later",
+  ])("the name and the address in %p name two licenses, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each([
+    "MIT License: https://example.com/LICENSE",
+    "Example License: https://opensource.org/licenses/MIT",
+    "GPL https://opensource.org/licenses/GPL-3.0",
+    "MIT, non-commercial use only: https://opensource.org/licenses/MIT",
+    "MIT-like https://opensource.org/licenses/MIT",
+    "MIT < https://opensource.org/licenses/MIT",
+    "MIT https://opensource.org/licenses/MIT https://opensource.org/licenses/MIT",
+  ])("only one half of %p names a license, so it is not settled", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw)).expression).toBeNull();
   });
 
   test.each([
@@ -595,6 +624,11 @@ describe("normalizeRaw — a published license name", () => {
     ["GNU General Public License v3.0", "GPL-3.0-only"],
     ["GNU General Public License, Version 3", "GPL-3.0-only"],
     ["GPL 3.0", "GPL-3.0-only"],
+    ["GNU GPL 2+", "GPL-2.0-or-later"],
+    ["GNU GPL v3", "GPL-3.0-only"],
+    ["GNU AGPL v3", "AGPL-3.0-only"],
+    ["GNU LGPL v2", "LGPL-2.0-only"],
+    ["GNU LGPL v2.1", "LGPL-2.1-only"],
     ["GPL 3", "GPL-3.0-only"],
     ["GPL-3", "GPL-3.0-only"],
     ["GPLv3", "GPL-3.0-only"],
@@ -734,6 +768,9 @@ describe("normalizeRaw — a published license name", () => {
 
   test.each([
     ["GNU General Public License (GPL)", "GPL"],
+    ["GNU GPL", "GPL"],
+    ["GNU LGPL", "LGPL"],
+    ["GNU AGPL", "AGPL"],
     ["License :: OSI Approved :: GNU General Public License (GPL)", "GPL"],
     ["GNU Lesser General Public License (LGPL)", "LGPL"],
     ["Apache (modified)", "Apache"],

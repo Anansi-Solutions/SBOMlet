@@ -480,10 +480,29 @@ function withParenthetical(label: string): NormalizeResult | undefined {
   return agreedReading(nameText, parentheticalText);
 }
 
+/**
+ * The reading of a name followed by a web address, `MIT License: https://…` or `MIT <https://…>`,
+ * when both name a license; undefined otherwise.
+ */
+function withAddress(label: string): NormalizeResult | undefined {
+  const start = label.search(/https?:\/\//i);
+
+  if (start < 1) {
+    return undefined;
+  }
+
+  const isBracketed = label[start - 1] === "<" && label.endsWith(">");
+  const nameText = label.slice(0, isBracketed ? start - 1 : start).trim();
+  const address = isBracketed ? label.slice(start, -1) : label.slice(start);
+
+  return isWebAddress(address) ? agreedReading(nameText.replace(/:$/, ""), address) : undefined;
+}
+
 /** The reading of `name`, no SPDX expression, by every step but this project's own list. */
 export function readWithoutOwnName(name: string): NormalizeResult {
   return (
     withParenthetical(name) ??
+    withAddress(name) ??
     byPublishedName(name) ??
     (statesException(name) ? withStatedException(name) : UNKNOWN_RESULT)
   );

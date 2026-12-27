@@ -301,7 +301,9 @@ that steps 1 and 2 below do not settle may end in a parenthetical (`MIT License
 (MIT)`). When both halves name a license, the result is that license when they agree
 and unknown when they do not; two halves that name the same imprecise family are
 that family. A parenthetical that only qualifies the name (`GPL 2.0 (or later)`,
-`BSD (3 clause)`) is read with it. Otherwise `normalizeRaw` tries, in order:
+`BSD (3 clause)`) is read with it. A name followed by a web address (`MIT License:
+https://opensource.org/licenses/MIT`) is read like a name and its
+parenthetical. Otherwise `normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
 2. an exact lookup in the few names this project adds
@@ -317,7 +319,7 @@ that family. A parenthetical that only qualifies the name (`GPL 2.0 (or later)`,
 5. precise-label and Debian shorthand fixups that no published name covers;
 6. unknown for a list of licenses separated by commas, semicolons or colons;
 7. an exact lookup in SPDX's license ids and names, which ignores case, separators,
-   and words such as "the" and "version";
+   words such as "the" and "version", and "GNU" before `GPL`, `LGPL` or `AGPL`;
 8. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
    a hedged family label is imprecise;
 9. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names

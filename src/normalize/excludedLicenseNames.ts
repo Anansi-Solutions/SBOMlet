@@ -275,7 +275,6 @@ const EXCLUSIONS: readonly Exclusion[] = [
   {
     source: "ort",
     reason: "states LGPL version 2, not 2.1",
-    family: "LGPL",
     names: [
       ["GNU LGPL v2", "LGPL-2.1-only"],
       ["GNU LGPL v2+", "LGPL-2.1-or-later"],

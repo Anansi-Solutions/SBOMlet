@@ -65,6 +65,11 @@ separators, or words such as "the" and "version". Two addresses are one when the
 differ only in `http` or `https`, `www.`, a final slash, or a final `.html` or
 `.txt`.
 
+"GNU" before GPL, LGPL or AGPL adds nothing, so "GNU GPL v2" is read as "GPL v2".
+A label that gives a name and an address, or a name and a second name in
+parentheses, resolves when both stand for the same license and is unknown when
+they stand for two.
+
 A listed name that could mean two licenses, or states a term its license does not
 carry, is left out by hand, with a reason. Tests find most such names. The
 resolved table is committed, so new data shows as a diff of the names it changes.

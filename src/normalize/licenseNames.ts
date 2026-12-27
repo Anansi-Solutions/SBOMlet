@@ -70,6 +70,7 @@ function withoutOuterDividers(key: string): string {
  * key. Also dropped, as carrying no meaning:
  *
  * - a leading `the`: `The Unlicense` is `Unlicense`;
+ * - a leading `GNU` before `GPL`, `LGPL` or `AGPL`: `GNU GPL v2` is `GPL v2`;
  * - a trailing `license` or `licence`: `ISC License` is `ISC`;
  * - the `version` or `v` before a number: `Apache License, Version 2.0` is `Apache License 2.0`;
  * - the `.0` a version ends in: `GPL 3.0` is `GPL 3`.
@@ -93,6 +94,7 @@ export function foldLicenseName(name: string): string {
   return withoutOuterDividers(spaced)
     .replace(/(?<![^ ])licence(?![^ ])/g, "license")
     .replace(/^the (?=.)/, "")
+    .replace(/^gnu (?=[al]?gpl(?: |$))/, "")
     .replace(/(?<=.) license$/, "")
     .replace(LATER_GRANT, "or later")
     .replace(DETACHED_PLUS, "+")
