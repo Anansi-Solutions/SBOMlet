@@ -3,9 +3,10 @@
  *
  * Pipeline per claim: raw → exact SPDX parse → this project's own names → web address →
  * imprecise-family intercept → literal fixups → lists → SPDX's license names → use-restriction and
- * hedge guards → the names of the other sources, in the order of NAME_SOURCES → unknown. A label
- * that states an exception has the license before its `with` read by the same steps. Every step is
- * an exact lookup; none picks a license that is only close to the label.
+ * hedge guards → the names of the other sources, in the order of NAME_SOURCES → names joined by
+ * `and` or `or`, each read by the steps before → unknown. A label that states an exception has the
+ * license before its `with` read by the same steps. Every step is an exact lookup; none picks a
+ * license that is only close to the label.
  *
  * License strings are third-party-controlled data. Hostile or malformed input degrades to an
  * unknown finding - the run never crashes (skip-don't-throw).
@@ -75,6 +76,12 @@ const QUALIFIER =
  * A mark that separates the licenses of a list, `MIT; ISC`; not a colon of or before an address.
  */
 const LIST_SEPARATOR = /[,;]|:(?!\/\/|\s*https?:\/\/)/;
+
+/** A word that joins two license names, `MIT and Apache 2.0`; the group keeps it in a split. */
+const CONNECTIVE = /\s(and|or)\s/i;
+
+/** The most licenses a label may join by `and` or `or`. */
+const MAX_JOINED_NAMES = 8;
 
 /** Spelled-out GNU family words, keyed to the short family name they stand for. */
 const SPELLED_GNU_FAMILY: ReadonlyMap<string, string> = new Map([
@@ -500,8 +507,8 @@ function withAddress(label: string): NormalizeResult | undefined {
 }
 
 /**
- * The reading of `name`, no SPDX expression, by every step but this project's own list. A name past
- * the label bound is unknown.
+ * The reading of `name`, no SPDX expression, as one license name by every step but this project's
+ * own list. A name past the label bound is unknown.
  */
 export function readWithoutOwnName(name: string): NormalizeResult {
   if (name.length > MAX_LABEL_LENGTH) {
@@ -516,10 +523,46 @@ export function readWithoutOwnName(name: string): NormalizeResult {
   );
 }
 
+/** The reading of `name` as one license name or SPDX expression, by every step in order. */
+function readWhole(name: string): NormalizeResult {
+  return exactExpression(name) ?? byOwnName(name) ?? readWithoutOwnName(name);
+}
+
+/**
+ * The expression a label of license names joined by one word states: `MIT and Apache 2.0` is
+ * `Apache-2.0 AND MIT`. Unknown when it mixes `and` with `or`, or when a part is no precise license
+ * on its own.
+ */
+export function readJoinedNames(label: string): NormalizeResult {
+  if (label.length > MAX_LABEL_LENGTH) {
+    return UNKNOWN_RESULT;
+  }
+
+  const pieces = label.split(CONNECTIVE);
+  const names = pieces.filter((_, at) => at % 2 === 0);
+  const connectives = new Set(pieces.filter((_, at) => at % 2 === 1).map((w) => w.toUpperCase()));
+  const [connective, ...others] = connectives;
+
+  if (connective === undefined || others.length > 0 || names.length > MAX_JOINED_NAMES) {
+    return UNKNOWN_RESULT;
+  }
+
+  // Without its final comma, `MIT, CMU,` is the list it is, not the name MIT-CMU.
+  const licenses = names.map((name) => readWhole(name.trim().replace(/[\s,;:]+$/, "")).expression);
+
+  if (licenses.includes(null)) {
+    return UNKNOWN_RESULT;
+  }
+
+  const joined = licenses.map((license) => `(${license})`).join(` ${connective} `);
+
+  return { expression: canonicalizeExpression(asRawLicense(joined)), source: "named" };
+}
+
 /**
  * Normalize one raw license string: what its name says, else the license and exception it states,
- * else unknown. A registry key before the name is ignored.
- * `[[clarify]]` is the escape hatch.
+ * else the licenses it joins by `and` or `or`, else unknown. A registry key before the name is
+ * ignored. `[[clarify]]` is the escape hatch.
  *
  * Every non-null result is CANONICAL: the resolved text flows through {@link
  * canonicalizeExpression} before it leaves, so there is no intermediate verbatim-normalized state
@@ -538,7 +581,9 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
   }
 
   const name = label.replace(REGISTRY_KEY, "");
-  const result = exactExpression(name) ?? byOwnName(name) ?? readWithoutOwnName(name);
+  const whole = readWhole(name);
+  const isRead = whole.expression !== null || whole.imprecise === true;
+  const result = isRead ? whole : readJoinedNames(name);
 
   // An id behind a registry key is not the raw value itself.
   return name !== label && result.expression !== null && result.source === "generator"

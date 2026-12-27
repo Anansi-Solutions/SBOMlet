@@ -4,7 +4,7 @@ import { asRawLicense, widen } from "../../test/brandTestSupport";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { isWebAddress, licenseAtAddress } from "./licenseAddress";
 import { foldLicenseName } from "./licenseNames";
-import { normalizeRaw, readWithoutOwnName, statedTerms } from "./normalize";
+import { normalizeRaw, readJoinedNames, readWithoutOwnName, statedTerms } from "./normalize";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 import type { RawLicense } from "../model/dependencies";
 
@@ -36,6 +36,10 @@ const HOSTILE_LABELS: ReadonlyArray<readonly [shape: string, label: string]> = [
   ["commas", filled("MIT,")],
   ["parenthesized names", filled("MIT (")],
   ["ids without an operator", filled("MIT ")],
+  ["names joined by and", filled(" and MIT")],
+  ["the connective or", filled(" or ")],
+  ["the word and without spaces", filled("and")],
+  ["two long names joined by and", `${filled("a ")}and ${filled("MIT ")}`],
   ["an exception", `GPL-2.0 with ${filled("classpath ")}`],
 ];
 
@@ -63,6 +67,7 @@ describe("a long hostile label takes linear time", () => {
     licenseAtAddress,
     registeredExceptionNamedBy,
     readWithoutOwnName,
+    readJoinedNames,
   ];
 
   test.each(HOSTILE_LABELS)("each step of it alone, on %s", (_, label) => {

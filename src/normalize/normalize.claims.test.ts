@@ -569,6 +569,123 @@ describe("normalizeRaw — MIT and X11 named together", () => {
   });
 });
 
+describe("normalizeRaw — license names joined by and or or", () => {
+  const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
+
+  test.each([
+    ["MIT and Apache 2.0", "Apache-2.0 AND MIT"],
+    ["Apache 2.0 and MIT", "Apache-2.0 AND MIT"],
+    ["MIT AND Apache 2.0", "Apache-2.0 AND MIT"],
+    ["MIT\tand\nApache 2.0", "Apache-2.0 AND MIT"],
+    ["License :: OSI Approved :: MIT License and Apache 2.0", "Apache-2.0 AND MIT"],
+    ["GPLv2+ and LGPLv2+", "GPL-2.0-or-later AND LGPL-2.0-or-later"],
+    ["GPL 2 or GPL 3", "GPL-2.0-only OR GPL-3.0-only"],
+    ["MIT License or Apache License 2.0", "Apache-2.0 OR MIT"],
+    ["MIT or BSD 3-Clause or Apache 2.0", "Apache-2.0 OR BSD-3-Clause OR MIT"],
+    ["zlib and Boost", "BSL-1.0 AND Zlib"],
+    ["MIT, and Apache 2.0", "Apache-2.0 AND MIT"],
+    ["MIT or https://www.apache.org/licenses/LICENSE-2.0", "Apache-2.0 OR MIT"],
+    [
+      "Eclipse Public License 2.0 or GNU General Public License, version 2 with the GNU Classpath Exception",
+      "EPL-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0",
+    ],
+    [
+      "https://licenses.nuget.org/MIT%20OR%20Apache-2.0 and BSD 3-Clause",
+      "(Apache-2.0 OR MIT) AND BSD-3-Clause",
+    ],
+  ])("%p is %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    ["MIT and X11", "MIT AND X11"],
+    ["MIT or MIT", "MIT"],
+  ])("%p already is the SPDX expression %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "generator",
+    });
+  });
+
+  test.each([
+    ["Common Development and Distribution License 1.0", "CDDL-1.0"],
+    ["Historical Permission Notice and Disclaimer", "HPND"],
+    ["BSD with attribution and HPND disclaimer", "BSD-Attribution-HPND-disclaimer"],
+    ["Boost Software License 1.0", "BSL-1.0"],
+    ["GPL 2 or later", "GPL-2.0-or-later"],
+    ["GPL v2 or any later version", "GPL-2.0-or-later"],
+  ])("%p is the one license %p", (raw, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
+  });
+
+  test('"GNU Library or Lesser General Public License (LGPL)" stays the LGPL family', () => {
+    expect(
+      normalizeRaw(asRawLicense("GNU Library or Lesser General Public License (LGPL)")),
+    ).toEqual({ ...UNKNOWN, imprecise: true, impreciseFamily: "LGPL" });
+  });
+
+  test.each([
+    "Common Development and Distribution License",
+    "Creative Commons Attribution Non Commercial Share Alike 4.0",
+    "LGPL 2.1 or (at your option) any later version",
+    "GPL 2 or 3",
+    "GPL 2 or newer",
+  ])("%p names no single license and no two", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each([
+    "MIT and BSD",
+    "BSD or Apache License, Version 2.0",
+    "Public Domain and MIT",
+    "Artistic or GPL",
+    "MIT-like and BSD-3-Clause",
+    "MIT or Apache 2.0 for non-commercial use only",
+    "MIT and proprietary",
+    "MIT or see LICENSE",
+    "MIT, CMU, and ISC License",
+    "MIT (X11 and ISC License)",
+  ])("%p has a part that is no precise license, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each(["MIT and Apache 2.0 or GPL 2", "GPL 2 or later and MIT"])(
+    "%p mixes and with or, so it is unknown",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+    },
+  );
+
+  test.each([
+    "MIT/Apache-2.0",
+    "MIT, Apache-2.0",
+    "MIT; Apache 2.0",
+    "MIT + Apache 2.0",
+    "MIT & Apache 2.0",
+    "MIT and/or Apache 2.0",
+  ])("%p is joined by a mark, not by a word, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each(["and", "or", "MIT and", "and MIT", "MIT and and Apache 2.0"])(
+    "%p lacks a name beside a connective, so it is unknown",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+    },
+  );
+
+  test("eight names are read, nine are not", () => {
+    const joined = (count: number): NormalizeResult =>
+      normalizeRaw(asRawLicense(Array<string>(count).fill("MIT License").join(" and ")));
+
+    expect(joined(8)).toEqual({ expression: canon("MIT"), source: "named" });
+    expect(joined(9)).toEqual(UNKNOWN);
+  });
+});
+
 describe("normalizeRaw — a web address", () => {
   test.each([
     ["https://spdx.org/licenses/MIT", "MIT"],

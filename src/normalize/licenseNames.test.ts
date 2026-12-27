@@ -157,6 +157,19 @@ describe("the license name table", () => {
     expect(unresolved).toEqual([]);
   });
 
+  test("a published name that holds the word and or or is read whole, never as two names", () => {
+    const joining = PUBLISHED_NAMES.filter(({ name }) => /\s(?:and|or)\s/i.test(name));
+
+    expect(joining.length).toBeGreaterThan(50);
+    expect(
+      joining.filter(
+        ({ name }) =>
+          normalizeRaw(asRawLicense(name)).expression !==
+          (publishedNameOf(name)?.expression ?? null),
+      ),
+    ).toEqual([]);
+  });
+
   test("no name stands for two licenses unless an exclusion settles it", () => {
     expect([...LICENSE_NAME_TABLE.contested]).toEqual([]);
   });
