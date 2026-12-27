@@ -20,6 +20,13 @@ const ID_PATH =
 /** NuGet's license site, whose path is a percent-encoded SPDX expression. */
 const EXPRESSION_PATH = /^https:\/\/licenses\.nuget\.org\/(.+)$/;
 
+/** A Creative Commons legal code page: the license page it belongs to, then any language. */
+const LEGAL_CODE =
+  /^(https:\/\/creativecommons\.org\/(?:licenses|publicdomain)\/[^/]+\/[^/]+)\/legalcode(\.[a-z]{2,3}(?:-[a-z]+)?)?$/;
+
+/** The license pages whose legal code Creative Commons also publishes in other languages. */
+const TRANSLATED_PAGE = /\/(?:licenses\/[^/]+\/4\.0|publicdomain\/zero\/1\.0)$/;
+
 /** True when `label` is one web address and nothing else. */
 export function isWebAddress(label: string): boolean {
   return WEB_ADDRESS.test(label);
@@ -36,6 +43,18 @@ export function addressKey(address: string): string | undefined {
   return host === undefined
     ? undefined
     : `https://${host.toLowerCase()}${path}`.replace(/\/$/, "").replace(/\.(?:html|txt)$/, "");
+}
+
+/**
+ * The license page a Creative Commons legal code address belongs to: `…/by/4.0/legalcode.de`
+ * belongs to `…/by/4.0`. Undefined for any other address.
+ */
+export function licensePageOfLegalCode(address: string): string | undefined {
+  const [, page, language] = LEGAL_CODE.exec(addressKey(address) ?? "") ?? [];
+
+  return language === undefined || (page !== undefined && TRANSLATED_PAGE.test(page))
+    ? page
+    : undefined;
 }
 
 /** The license the registered id `text`, in any case, stands for; undefined for other text. */

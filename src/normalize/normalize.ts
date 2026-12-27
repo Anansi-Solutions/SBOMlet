@@ -42,7 +42,7 @@ import {
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
-import { isWebAddress, licenseAtAddress } from "./licenseAddress";
+import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licenseAddress";
 import { excludedNameOf, foldLicenseName, ownNameOf, publishedNameOf } from "./licenseNames";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
@@ -346,11 +346,13 @@ function exactExpression(text: string): NormalizeResult | undefined {
 }
 
 /**
- * The license a web address names, in its path or by a published list's entry for the page; else
- * unknown.
+ * The license a web address names, in its path or by a published list's entry for the page or, for
+ * a legal code page, for its license page; else unknown.
  */
 function byAddress(address: string): NormalizeResult {
-  const expression = licenseAtAddress(address) ?? publishedNameOf(address)?.expression;
+  const page = licensePageOfLegalCode(address) ?? address;
+  const expression =
+    licenseAtAddress(address) ?? (publishedNameOf(address) ?? publishedNameOf(page))?.expression;
 
   return expression === undefined ? UNKNOWN_RESULT : { expression, source: "named" };
 }

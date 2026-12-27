@@ -519,6 +519,30 @@ describe("the project's own license names", () => {
   });
 
   test.each([
+    ["https://creativecommons.org/licenses/by/4.0/legalcode", "CC-BY-4.0"],
+    ["http://creativecommons.org/licenses/by-sa/3.0/legalcode", "CC-BY-SA-3.0"],
+    ["https://creativecommons.org/licenses/by/4.0/legalcode.txt", "CC-BY-4.0"],
+    ["https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.de", "CC-BY-NC-SA-4.0"],
+    ["https://creativecommons.org/licenses/by/4.0/legalcode.zh-hans", "CC-BY-4.0"],
+    ["https://creativecommons.org/publicdomain/zero/1.0/legalcode", "CC0-1.0"],
+    ["https://creativecommons.org/publicdomain/zero/1.0/legalcode.fr", "CC0-1.0"],
+  ])("the legal code page %p is %p", (address, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(address)).expression)).toBe(expected);
+  });
+
+  test.each([
+    "https://creativecommons.org/licenses/by/9.0/legalcode",
+    "https://creativecommons.org/licenses/by/3.0/de/legalcode",
+    "https://creativecommons.org/licenses/publicdomain/legalcode",
+    "https://creativecommons.org/about/legalcode",
+    "https://creativecommons.org/licenses/by/3.0/legalcode.de",
+    "https://creativecommons.org/licenses/by/4.0/legalcode/extra",
+    "https://example.com/licenses/by/4.0/legalcode",
+  ])("%p is no listed legal code page, so it is unknown", (address) => {
+    expect(normalizeRaw(asRawLicense(address)).expression).toBeNull();
+  });
+
+  test.each([
     ["CC0", "CC0-1.0"],
     ["PSF", "PSF-2.0"],
     ["PSFL", "PSF-2.0"],
