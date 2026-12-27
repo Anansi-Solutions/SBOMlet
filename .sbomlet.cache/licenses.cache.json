@@ -690,12 +690,6 @@
       "resolvable": true,
       "via": "version-license"
     },
-    "pkg:npm/%40types/spdx-correct@3.1.3": {
-      "fetchedFrom": "npm",
-      "license": "MIT",
-      "resolvable": true,
-      "via": "version-license"
-    },
     "pkg:npm/%40types/spdx-expression-parse@4.0.0": {
       "fetchedFrom": "npm",
       "license": "MIT",
@@ -2163,12 +2157,6 @@
     "pkg:npm/spdx-compare@1.0.0": {
       "fetchedFrom": "npm",
       "license": "MIT",
-      "resolvable": true,
-      "via": "version-license"
-    },
-    "pkg:npm/spdx-correct@3.2.0": {
-      "fetchedFrom": "npm",
-      "license": "Apache-2.0",
       "resolvable": true,
       "via": "version-license"
     },
