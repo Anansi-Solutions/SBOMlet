@@ -580,6 +580,36 @@ describe("normalizeRaw — a published license name", () => {
     expect(impreciseFamily).toBe(family ?? undefined);
   });
 
+  test.each([
+    "Free Software Foundation - Unlimited License",
+    "Intel BSD - Export Control",
+    "intel bsd export control",
+    "bzip2 1.0.5",
+    "bzip2 v1.0.5",
+  ])("%p is a name the table leaves out, so it is unknown and never guessed", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+  });
+
+  test.each(["BSLA", "Berkeley Software License Agreement"])(
+    "%p is left out of the table for reading as a bare family, so it is that imprecise family",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual({
+        expression: null,
+        source: "generator",
+        imprecise: true,
+        impreciseFamily: "BSD",
+      });
+    },
+  );
+
+  test("no excluded name is guessed", () => {
+    const guessed = EXCLUDED_NAMES.filter(
+      ({ name }) => normalizeRaw(asRawLicense(name)).source === "corrected",
+    );
+
+    expect(guessed).toEqual([]);
+  });
+
   test("a name SPDX registers outranks the use-restriction and hedge guards", () => {
     expect(widen(normalizeRaw(asRawLicense("CC BY-NC-ND 4.0")).expression)).toBe("CC-BY-NC-ND-4.0");
     expect(widen(normalizeRaw(asRawLicense("HPND sell variant")).expression)).toBe(

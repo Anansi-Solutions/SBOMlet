@@ -310,7 +310,9 @@ up to 5,000. Otherwise `normalizeRaw` tries, in order:
    hedged family label is imprecise, and a stated exception must name one
    registered SPDX exception;
 7. the same lookup in the names ScanCode LicenseDB publishes, unless the label
-   states an exception;
+   states an exception; a name the table leaves out on purpose
+   (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
+   reads as;
 8. a guarded `spdx-correct` guess;
 9. otherwise unknown.
 

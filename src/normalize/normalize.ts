@@ -45,7 +45,12 @@ import {
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
-import { foldLicenseName, publishedNameOf, type PublishedName } from "./licenseNames";
+import {
+  excludedNameOf,
+  foldLicenseName,
+  publishedNameOf,
+  type PublishedName,
+} from "./licenseNames";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
 
@@ -245,9 +250,7 @@ function hedgedResult(label: string): NormalizeResult {
   const imprecise =
     others.length === 0 && family !== undefined ? HEDGEABLE_FAMILY.get(family) : undefined;
 
-  return imprecise === undefined
-    ? UNKNOWN_RESULT
-    : { expression: null, source: "generator", imprecise: true, impreciseFamily: imprecise };
+  return familyResult(imprecise);
 }
 
 /**
@@ -321,10 +324,18 @@ export interface NormalizeResult {
 
 const UNKNOWN_RESULT: NormalizeResult = { expression: null, source: "generator" };
 
+/** The result for a label that names only `family`; unknown when there is none. */
+function familyResult(family: LicenseFamily | undefined): NormalizeResult {
+  return family === undefined
+    ? UNKNOWN_RESULT
+    : { expression: null, source: "generator", imprecise: true, impreciseFamily: family };
+}
+
 /**
  * The outcome for a label that is no SPDX name: unknown when {@link namesNoLicense}, the imprecise
  * family when hedged, the stated exception when it attaches one, else the license of the ScanCode
- * name it spells, else a spdx-correct guess that keeps every term the label states.
+ * name it spells, else a spdx-correct guess that keeps every term the label states. A name the
+ * table leaves out on purpose is never guessed.
  */
 function guardedResult(label: string, published: PublishedName | undefined): NormalizeResult {
   if (namesNoLicense(label)) {
@@ -337,6 +348,12 @@ function guardedResult(label: string, published: PublishedName | undefined): Nor
 
   if (published !== undefined && !statesException(label)) {
     return { expression: published.expression, source: "named" };
+  }
+
+  const excluded = excludedNameOf(label);
+
+  if (excluded !== undefined) {
+    return familyResult(excluded.family);
   }
 
   const guess = spdxCorrectGuess(label);
@@ -397,12 +414,7 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
   const family = AMBIGUOUS_FAMILY.get(foldLicenseName(trimmed));
 
   if (family !== undefined) {
-    return {
-      expression: null,
-      source: "generator",
-      imprecise: true,
-      impreciseFamily: family,
-    };
+    return familyResult(family);
   }
 
   const folded = trimmed.toLowerCase();

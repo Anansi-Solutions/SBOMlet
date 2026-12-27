@@ -54,7 +54,7 @@ counts, so "GPL (>= 2.0)" is not "GPL 2.0".
 Tests keep the table honest. They fail when a name stands for two licenses, when
 it states a family, version or later-versions grant its license does not carry,
 or when it leaves open which of several versions it means. Such a name is left
-out, with a reason. The resolved table is committed, so new data shows as a diff
+out, with a reason, and never guessed. The resolved table is committed, so new data shows as a diff
 of the names it changes.
 
 ## Consequences

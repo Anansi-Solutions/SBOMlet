@@ -1,5 +1,7 @@
 /** Published license names that would resolve a label to a license it does not identify. */
 
+import type { LicenseFamily } from "../model/dependencies";
+
 /** A published name left out of the name table, and why. */
 export interface ExcludedName {
   source: "spdx" | "scancode";
@@ -7,11 +9,14 @@ export interface ExcludedName {
   /** The expression the source gives the name. */
   expression: string;
   reason: string;
+  /** The imprecise family a label with this name is; absent when it is unknown. */
+  family?: LicenseFamily;
 }
 
 interface Exclusion {
   source: ExcludedName["source"];
   reason: string;
+  family?: LicenseFamily;
   names: ReadonlyArray<readonly [name: string, expression: string]>;
 }
 
@@ -44,6 +49,7 @@ const EXCLUSIONS: readonly Exclusion[] = [
   {
     source: "scancode",
     reason: "reads as the BSD family, with no clause count",
+    family: "BSD",
     names: [
       ["Berkeley Software License Agreement", "BSD-4.3TAHOE"],
       ["BSLA", "BSD-4.3TAHOE"],
@@ -202,6 +208,6 @@ const EXCLUSIONS: readonly Exclusion[] = [
 ];
 
 export const EXCLUDED_NAMES: readonly ExcludedName[] = EXCLUSIONS.flatMap(
-  ({ source, reason, names }) =>
-    names.map(([name, expression]) => ({ source, name, expression, reason })),
+  ({ names, ...exclusion }) =>
+    names.map(([name, expression]) => ({ ...exclusion, name, expression })),
 );

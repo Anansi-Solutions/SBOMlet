@@ -196,7 +196,16 @@ export const LICENSE_NAME_TABLE: LicenseNameTable = buildLicenseNameTable(
   EXCLUDED_NAMES,
 );
 
+const EXCLUDED_BY_KEY: ReadonlyMap<string, ExcludedName> = new Map(
+  EXCLUDED_NAMES.map((excluded) => [foldLicenseName(excluded.name), excluded]),
+);
+
 /** The published name `label` spells, or undefined when no license publishes that name. */
 export function publishedNameOf(label: string): PublishedName | undefined {
   return LICENSE_NAME_TABLE.published.get(foldLicenseName(label));
+}
+
+/** The name left out of the table that `label` spells, unless another source's name settles it. */
+export function excludedNameOf(label: string): ExcludedName | undefined {
+  return publishedNameOf(label) ? undefined : EXCLUDED_BY_KEY.get(foldLicenseName(label));
 }
