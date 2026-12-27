@@ -82,11 +82,14 @@ const SPELLED_GNU_FAMILY: ReadonlyMap<string, string> = new Map([
   ["library", "lgpl"],
 ]);
 
-/** A version a label or id states (`v2`, `2.0`, `3-Clause`); a four-digit year is not one. */
-const STATED_VERSION = /\bv?(\d{1,2}(?:\.\d+)*)\b/gi;
+/**
+ * A version a label or id states: `v2`, `2.0`, `3-Clause`, or a dotted number glued to a word, as
+ * in `AFLv2.1`. A four-digit year is not one, nor is the 11 of `X11`.
+ */
+const STATED_VERSION = /(?:\bv?|(?<=[a-z_])v?(?=\d{1,2}\.\d))(\d{1,2}(?:\.\d+)*)\b/gi;
 
 /** A grant of later versions: `GPLv2+`, `2.0-or-later`, `v2 or any later version`. */
-const OR_LATER_GRANT = /\w\+|\bor[\s-]+(?:any[\s-]+)?later\b/i;
+const OR_LATER_GRANT = /\w\+|\bor[\s-]+(?:any[\s-]+)?(?:later|greater)\b/i;
 
 /** The connector that sets a label's exception apart from its license: `with`, `w/`. */
 const EXCEPTION_CONNECTOR = /\bwith\b|\bw\//i;
@@ -158,7 +161,6 @@ export const PRECISE_LABEL_FIXUP: ReadonlyMap<string, string> = new Map([
  * The versioned GNU short names (`GPL-2+`) are spellings {@link publishedNameOf} resolves.
  */
 export const DEBIAN_SHORTHAND: ReadonlyMap<string, string> = new Map([
-  ["expat", "MIT"], // Debian's name for the MIT/Expat license
   ["mit/x11", "MIT"], // ncurses' DEP-5 "MIT/X11" Debian-ism
 ]);
 
@@ -189,13 +191,16 @@ function spdxCorrectGuess(label: string): string | null {
 
 /**
  * True when a raw value is a list of licenses - it has separators and every part between them is
- * independently license-like (parses, is a published name, or corrects). Such lists must never
- * reach the name lookup, where "MIT, CMU" spells MIT-CMU, nor correct(): correct("MIT,Apache-2.0")
- * returns "Apache-2.0", silently dropping MIT. A comma inside a single license name ("Apache
- * License, Version 2.0") is not a list - its parts ("Version 2.0") are not license-like - and stays
- * correctable.
+ * independently license-like (parses, is a published name, or is `alsoLicense`). Such lists must
+ * never reach the name lookup, where "MIT, CMU" spells MIT-CMU, nor correct():
+ * correct("MIT,Apache-2.0") returns "Apache-2.0", silently dropping MIT. A comma inside a single
+ * license name ("Apache License, Version 2.0") is not a list - its parts ("Version 2.0") are not
+ * license-like - and stays correctable.
  */
-function isLicenseList(value: string): boolean {
+function isLicenseList(
+  value: string,
+  alsoLicense: (part: string) => boolean = () => false,
+): boolean {
   if (!LIST_SEPARATOR.test(value)) {
     return false;
   }
@@ -214,7 +219,7 @@ function isLicenseList(value: string): boolean {
       /* not an exact id/expression */
     }
 
-    return publishedNameOf(candidate) !== undefined || spdxCorrectGuess(candidate) !== null;
+    return publishedNameOf(candidate) !== undefined || alsoLicense(candidate);
   });
 }
 
@@ -348,6 +353,10 @@ function familyResult(family: LicenseFamily | undefined): NormalizeResult {
 /** The license spdx-correct guesses for `label`, kept only when it holds every term stated. */
 function guessed(label: string): NormalizeResult {
   const guess = spdxCorrectGuess(label);
+
+  if (isLicenseList(label, (part) => spdxCorrectGuess(part) !== null)) {
+    return UNKNOWN_RESULT;
+  }
 
   if (guess === null || !keepsStatedTerms(label, guess)) {
     return UNKNOWN_RESULT;

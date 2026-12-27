@@ -9,7 +9,7 @@ import {
 } from "../../scripts/render-license-name-table";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
 import { EXCLUDED_NAMES } from "./excludedLicenseNames";
-import { canonicalizeExpression } from "./expression";
+import { canonicalizeExpression, type ExpressionNode, leafIds } from "./expression";
 import {
   buildLicenseNameTable,
   foldLicenseName,
@@ -127,6 +127,10 @@ describe("the license name table", () => {
     expect([...LICENSE_NAME_TABLE.contested]).toEqual([]);
   });
 
+  test("no ORT name disagrees with the license SPDX or ScanCode gives the same name", () => {
+    expect(LICENSE_NAME_TABLE.overruled).toEqual([]);
+  });
+
   test("every exclusion still names a published entry", () => {
     const published = new Set(
       PUBLISHED_NAMES.map(({ source, name, expression }) =>
@@ -149,10 +153,10 @@ describe("the license name table", () => {
     ]);
 
     for (const { expression } of LICENSE_NAME_TABLE.published.values()) {
-      const node = parse(expression);
+      const { ids } = leafIds(parse(expression) as ExpressionNode);
 
       expect(widen(canonicalizeExpression(asRawLicense(expression)))).toBe(widen(expression));
-      expect("license" in node && !deprecated.has(node.license)).toBe(true);
+      expect(ids.filter((id) => deprecated.has(id))).toEqual([]);
     }
   });
 
@@ -186,9 +190,13 @@ describe("the license name table", () => {
   });
 
   test("no name states a term that neither its SPDX id nor that id's SPDX name carries", () => {
-    // The Library of "w/GCC Runtime Library exception" is the exception's word, not the LGPL.
+    // The Library of "w/GCC Runtime Library exception" is the exception's word, not the LGPL. An
+    // address may write a version without its dot: `epl-v10.html` is EPL-1.0.
     const licensePart = ({ name, expression }: PublishedName): string =>
-      expression.includes(" WITH ") ? name.replace(/ w\/.*/, "") : name;
+      (expression.includes(" WITH ") ? name.replace(/ w\/.*/, "") : name).replace(
+        /^(https?:.*-v\d)(?=\d\.html$)/,
+        "$1.",
+      );
 
     expect(
       LISTED_NAMES.filter(
@@ -201,7 +209,16 @@ describe("the license name table", () => {
     ).toEqual([]);
   });
 
-  test("no ScanCode name leaves open which of several registered versions it means", () => {
+  test("no name leaves out the or-later grant its license carries", () => {
+    expect(
+      LISTED_NAMES.filter(
+        ({ name, expression }) =>
+          expression.includes("-or-later") && !statedTerms(name).has("or-later"),
+      ),
+    ).toEqual([]);
+  });
+
+  test("no name below SPDX's leaves open which of several registered versions it means", () => {
     const withoutGrant = (id: string): string => id.replace(/-(?:only|or-later)$/, "");
     const withoutVersion = (id: string): string =>
       withoutGrant(id).replace(/-[1-9]\d*(?:\.\d+)*(?=-(?!Clause)|$)/g, "");
@@ -217,15 +234,28 @@ describe("the license name table", () => {
         foldLicenseName(name),
       ),
     );
-    const statesVersion = (name: string): boolean =>
-      /\b\d{4}(?:\d{4})?\b/.test(name) || [...statedTerms(name)].some((term) => /^v\d/.test(term));
+    const statesYear = (name: string): boolean => /\b\d{4}(?:\d{4})?\b/.test(name);
+    const versionTerms = (text: string): string[] =>
+      [...statedTerms(text)].filter((term) => /^v\d/.test(term));
+    const statesVersion = (name: string, expression: string): boolean => {
+      const { ids } = leafIds(parse(expression) as ExpressionNode);
+      const stated = versionTerms(name);
+
+      // Several licenses in one name each need their own version.
+      return ids.length === 1
+        ? stated.length > 0
+        : ids
+            .filter(hasSeveralVersions)
+            .every((id) => versionTerms(id).every((term) => stated.includes(term)));
+    };
 
     expect(
       LISTED_NAMES.filter(
         ({ name, expression }) =>
           !spdxKeys.has(foldLicenseName(name)) &&
-          !statesVersion(name) &&
-          hasSeveralVersions(expression),
+          !statesYear(name) &&
+          !statesVersion(name, expression) &&
+          leafIds(parse(expression) as ExpressionNode).ids.some(hasSeveralVersions),
       ),
     ).toEqual([]);
   });
@@ -262,5 +292,74 @@ describe("the license name table", () => {
 
     expect(widen(settled.published.get("example")?.expression ?? null)).toBe("MIT");
     expect(settled.contested.size).toBe(0);
+  });
+
+  test("an ORT name yields to the license another source gives the same name", () => {
+    const names: PublishedName[] = [
+      { source: "ort", name: "Example", expression: canon("ISC") },
+      { source: "scancode", name: "Example License", expression: canon("MIT") },
+    ];
+    const { published, contested, overruled } = buildLicenseNameTable(names, []);
+
+    expect(published.get("example")?.source).toBe("scancode");
+    expect(contested.size).toBe(0);
+    expect(overruled).toEqual([names[0]!]);
+  });
+
+  test("two ORT names for one key are contested when no other source has it", () => {
+    const names: PublishedName[] = [
+      { source: "ort", name: "Example", expression: canon("ISC") },
+      { source: "ort", name: "Example License", expression: canon("MIT") },
+    ];
+
+    expect([...buildLicenseNameTable(names, []).contested.keys()]).toEqual(["example"]);
+  });
+
+  test("an ORT entry that names no license, or none SPDX registers, is not published", () => {
+    const ort = PUBLISHED_NAMES.filter(({ source }) => source === "ort");
+
+    expect(ort.length).toBeGreaterThan(300);
+    expect(
+      ort.filter(({ name }) => ["OSI Approved", "Public Domain", "UNLICENSED"].includes(name)),
+    ).toEqual([]);
+  });
+
+  test.each([
+    ["3-Clause BSD", "BSD-3-Clause"],
+    ["New BSD License", "BSD-3-Clause"],
+    ["Simplified BSD License", "BSD-2-Clause"],
+    ["FreeBSD License", "BSD-2-Clause-Views"],
+    ["Apache Software License - Version 2.0", "Apache-2.0"],
+    ["CC0 1.0 Universal", "CC0-1.0"],
+    ["GNU GPL v3", "GPL-3.0-only"],
+    ["AFLv2.1", "AFL-2.1"],
+    ["MIT -or- Apache License 2.0", "Apache-2.0 OR MIT"],
+    ["https://www.eclipse.org/legal/epl-v20.html", "EPL-2.0"],
+  ])("the ORT name %p is %p", (label, expression) => {
+    const result = normalizeRaw(asRawLicense(label));
+
+    expect(widen(result.expression)).toBe(expression);
+    expect(result.source).toBe("named");
+  });
+
+  test.each([
+    ["UNLICENSED", undefined],
+    ["MIT-like", undefined],
+    ["Bouncy Castle License", undefined],
+    ["jQuery license", undefined],
+    ["Eclipse Distribution License - v 1.0", undefined],
+    ["Perl Artistic v2", undefined],
+    ["Zlib/Libpng License", undefined],
+    ["Eclipse Public License", undefined],
+    ["MIT, 2-clause BSD", undefined],
+    ["http://www.gnu.org/copyleft/lesser.html", undefined],
+    ["Creative Commons License Attribution-NoDerivs 3.0 Unported", undefined],
+    ["Apache Software License", "Apache"],
+    ["GNU LGPL v2", "LGPL"],
+  ] as const)("the ORT name %p stands for no license", (label, family) => {
+    const { expression, impreciseFamily } = normalizeRaw(asRawLicense(label));
+
+    expect(expression).toBeNull();
+    expect(impreciseFamily).toBe(family);
   });
 });

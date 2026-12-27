@@ -7,11 +7,8 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { compareCodeUnits } from "../src/model/dependencies";
-import {
-  LICENSE_NAME_TABLE,
-  type LicenseNameTable,
-  type PublishedName,
-} from "../src/normalize/licenseNames";
+import { LICENSE_NAME_TABLE, type LicenseNameTable } from "../src/normalize/licenseNames";
+import { NAME_SOURCES, type NameSource } from "../src/normalize/nameSources";
 
 export const LICENSE_NAME_TABLE_PATH = join(
   import.meta.dir,
@@ -24,7 +21,7 @@ export const LICENSE_NAME_TABLE_PATH = join(
 
 /** The file's text: each list's keys in code-unit order, each with its expression. */
 export function renderLicenseNameTable({ published }: LicenseNameTable): string {
-  const expressionsFrom = (source: PublishedName["source"]): Record<string, string> =>
+  const expressionsFrom = (source: NameSource): Record<string, string> =>
     Object.fromEntries(
       [...published]
         .filter(([, name]) => name.source === source)
@@ -33,7 +30,7 @@ export function renderLicenseNameTable({ published }: LicenseNameTable): string 
     );
 
   return `${JSON.stringify(
-    { spdx: expressionsFrom("spdx"), scancode: expressionsFrom("scancode") },
+    Object.fromEntries(NAME_SOURCES.map((source) => [source, expressionsFrom(source)])),
     null,
     2,
   )}\n`;

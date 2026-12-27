@@ -1,18 +1,24 @@
 /**
  * Resolves a declared license name ("Apache License 2.0") to the SPDX expression that registers it,
- * by exact lookup in the names SPDX and ScanCode LicenseDB publish. A name neither publishes has no
- * entry: nothing here matches part of a label or picks the closest one.
+ * by exact lookup in the names SPDX, ScanCode LicenseDB and the OSS Review Toolkit (ORT) publish. A
+ * name none of them publishes has no entry: nothing here matches part of a label or picks the
+ * closest one.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { asRawLicense, type CanonicalLicense } from "../model/dependencies";
-import { SCANCODE_LICENSE_NAMES } from "../policy/compat/data";
+import {
+  NO_LICENSE_TARGET,
+  ORT_LICENSE_NAMES,
+  SCANCODE_LICENSE_NAMES,
+} from "../policy/compat/data";
 import { EXCLUDED_NAMES, type ExcludedName } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
+import { NAME_SOURCES, type NameSource } from "./nameSources";
 import { statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
 
@@ -105,17 +111,13 @@ export function foldLicenseName(name: string): string {
 
 /** One published name of a license, with the expression it stands for. */
 export interface PublishedName {
-  /**
-   * Who gives the license this name. SPDX assigns the ids, so its names are authoritative;
-   * ScanCode's are its curators' descriptions of a license text.
-   */
-  source: "spdx" | "scancode";
+  source: NameSource;
   name: string;
   expression: CanonicalLicense;
 }
 
 function namesOf(
-  source: PublishedName["source"],
+  source: "spdx" | "scancode",
   namesById: Iterable<readonly [id: string, names: readonly string[]]>,
 ): PublishedName[] {
   return Array.from(namesById).flatMap(([id, names]) =>
@@ -135,9 +137,20 @@ function joinsException(id: string): boolean {
   return DEPRECATED_ID_SUCCESSOR.get(id)?.exception !== undefined;
 }
 
-/** False for a name the guards or the stated-exception step take before the ScanCode lookup. */
+/** False for a name the guards or the stated-exception step take before ScanCode's and ORT's. */
 function isReachable(name: string): boolean {
   return !namesNoLicense(name) && !hedgesResemblance(name) && !statesException(name);
+}
+
+/** ORT's names, without those it maps to no license or to one outside the SPDX license list. */
+function ortNames(): PublishedName[] {
+  return Array.from(ORT_LICENSE_NAMES)
+    .filter(([, target]) => target !== NO_LICENSE_TARGET && !target.includes("LicenseRef-"))
+    .map(([name, target]) => ({
+      source: "ort",
+      name,
+      expression: canonicalizeExpression(asRawLicense(target)),
+    }));
 }
 
 /** Read an id→name map from the parsed spdx.json, whose every entry must carry a name. */
@@ -166,12 +179,13 @@ export const SPDX_LICENSE_NAMES: ReadonlyMap<string, string> = narrowSpdxLicense
 );
 
 /**
- * Every published name before exclusions: SPDX ids and names, then ScanCode's names.
+ * Every published name before exclusions: SPDX ids and names, then ScanCode's and ORT's names.
  *
  * An SPDX name is listed whatever words it holds (`Good Luck With That Public License`). A
- * deprecated id that joins an exception, or a ScanCode name that states one, is left out: spelled
- * with spaces, `GPL-2.0 with GCC exception` does not say which registered GCC exception is meant.
- * So is a ScanCode name a guard stops before any lookup (`CMU Style`), which could never resolve.
+ * deprecated id that joins an exception, or another source's name that states one, is left out:
+ * spelled with spaces, `GPL-2.0 with GCC exception` does not say which registered GCC exception is
+ * meant. So is another source's name a guard stops before any lookup (`CMU Style`, `UNLICENSED`),
+ * which could never resolve.
  */
 export const PUBLISHED_NAMES: readonly PublishedName[] = [
   ...namesOf(
@@ -185,14 +199,20 @@ export const PUBLISHED_NAMES: readonly PublishedName[] = [
     "scancode",
     Array.from(SCANCODE_LICENSE_NAMES, ([id, names]) => [id, names.filter(isReachable)] as const),
   ),
+  ...ortNames().filter(({ name }) => isReachable(name)),
 ];
 
 /** The lookup table, and the keys left out of it because their names disagree. */
 export interface LicenseNameTable {
-  /** The published name each key resolves to: SPDX's own when both lists have the key. */
+  /** The published name each key resolves to: that of the most authoritative source having it. */
   published: ReadonlyMap<string, PublishedName>;
-  /** Keys whose names stand for different expressions; these resolve to nothing. */
+  /**
+   * Keys that SPDX's and ScanCode's names, or ORT's where neither has the key, give different
+   * expressions; these resolve to nothing.
+   */
   contested: ReadonlyMap<string, readonly PublishedName[]>;
+  /** ORT names whose key SPDX or ScanCode resolves to another expression, which stands. */
+  overruled: readonly PublishedName[];
 }
 
 /** Index `names` by folded key, leaving out the `excluded` ones. */
@@ -200,17 +220,13 @@ export function buildLicenseNameTable(
   names: readonly PublishedName[],
   excluded: readonly ExcludedName[],
 ): LicenseNameTable {
+  const entryKey = (entry: { source: string; name: string; expression: string }): string =>
+    [entry.source, entry.name, entry.expression].join("\0");
+  const excludedEntries = new Set(excluded.map(entryKey));
   const namesByKey = new Map<string, PublishedName[]>();
 
   for (const published of names) {
-    const isExcluded = excluded.some(
-      ({ source, name, expression }) =>
-        source === published.source &&
-        name === published.name &&
-        expression === String(published.expression),
-    );
-
-    if (!isExcluded) {
+    if (!excludedEntries.has(entryKey(published))) {
       const key = foldLicenseName(published.name);
 
       namesByKey.set(key, [...(namesByKey.get(key) ?? []), published]);
@@ -219,18 +235,23 @@ export function buildLicenseNameTable(
 
   const published = new Map<string, PublishedName>();
   const contested = new Map<string, readonly PublishedName[]>();
+  const overruled: PublishedName[] = [];
 
   for (const [key, same] of namesByKey) {
-    const [preferred] = [...same.filter(({ source }) => source === "spdx"), ...same];
+    const ranked = NAME_SOURCES.flatMap((source) => same.filter((name) => name.source === source));
+    const aboveOrt = ranked.filter(({ source }) => source !== "ort");
+    const deciding = aboveOrt.length > 0 ? aboveOrt : ranked;
+    const [preferred] = deciding;
 
-    if (new Set(same.map(({ expression }) => expression)).size > 1) {
+    if (new Set(deciding.map(({ expression }) => expression)).size > 1) {
       contested.set(key, same);
     } else if (preferred !== undefined) {
       published.set(key, preferred);
+      overruled.push(...ranked.filter(({ expression }) => expression !== preferred.expression));
     }
   }
 
-  return { published, contested };
+  return { published, contested, overruled };
 }
 
 export const LICENSE_NAME_TABLE: LicenseNameTable = buildLicenseNameTable(
@@ -238,8 +259,9 @@ export const LICENSE_NAME_TABLE: LicenseNameTable = buildLicenseNameTable(
   EXCLUDED_NAMES,
 );
 
+/** The exclusion each key belongs to; the first listed one when several names fold to it. */
 const EXCLUDED_BY_KEY: ReadonlyMap<string, ExcludedName> = new Map(
-  EXCLUDED_NAMES.map((excluded) => [foldLicenseName(excluded.name), excluded]),
+  [...EXCLUDED_NAMES].reverse().map((excluded) => [foldLicenseName(excluded.name), excluded]),
 );
 
 /** The published name `label` spells, or undefined when no license publishes that name. */

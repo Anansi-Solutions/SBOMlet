@@ -12,6 +12,7 @@ import { SPDX_LICENSE_NAMES } from "./licenseNames";
 import {
   annotateFindings,
   normalizeRaw,
+  statedTerms,
   type ClarifyInput,
   type NormalizeResult,
 } from "./normalize";
@@ -392,10 +393,10 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     expect(result.expression ?? result.impreciseFamily).toBeTruthy();
   });
 
-  test("an exception stated for a license no table lists is attached to the guessed one", () => {
+  test("a stated exception is attached to a license only the ORT names list", () => {
     expect(normalizeRaw(asRawLicense("GNU GPL v2 with Classpath exception"))).toEqual({
       expression: canon("GPL-2.0-only WITH Classpath-exception-2.0"),
-      source: "corrected",
+      source: "named",
     });
   });
 
@@ -462,12 +463,12 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     },
   );
 
-  test.each([
-    "Eclipse Public License (EPL) v2.0",
-    "GNU Lesser General Public License v2 or later (LGPLv2+)",
-  ])("%p states a version or or-later grant the correction drops, so it is unknown", (raw) => {
-    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
-  });
+  test.each(["Eclipse Public License, EPL v2.0", "Lesser GPL, v2 or later"])(
+    "%p states a version or or-later grant the correction drops, so it is unknown",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+    },
+  );
 
   test.each([
     ["BSD-like", "BSD"],
@@ -498,13 +499,8 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   );
 
   test.each([
-    ["Apache Software License 2.0", "Apache-2.0"],
-    ["Apache Public License 2.0", "Apache-2.0"],
     ["Apache License Version 2.0, January 2004", "Apache-2.0"],
-    ["New BSD License", "BSD-3-Clause"],
-    ["Modified BSD License", "BSD-3-Clause"],
-    ["Zlib/libpng", "Zlib"],
-    ["zlib/libpng License", "Zlib"],
+    ["Affero General Public License v3", "AGPL-3.0-or-later"],
   ])("spdx-correct resolves the alias or respelling %p to %p", (raw, expected) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canon(expected),
@@ -513,13 +509,13 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   });
 
   test("a corrected finding records the raw labels the correction rewrote, never a resolved name", () => {
-    const claims = [claim("MIT License", "name"), claim("Apache Software License 2.0", "name")];
+    const claims = [claim("MIT License", "name"), claim("Original BSD License", "name")];
     const { model } = annotateFindings(modelOf(pkg("two-claims", "1.0.0", claims)), []);
 
     const finding = model.packages[0]!.finding!;
 
     expect(finding.confidence).toBe("corrected");
-    expect(finding.correctedFrom).toEqual([asRawLicense("Apache Software License 2.0")]);
+    expect(finding.correctedFrom).toEqual([asRawLicense("Original BSD License")]);
   });
 
   test("a valid expression naming a commercial LicenseRef is kept exactly", () => {
@@ -530,6 +526,15 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
 });
 
 describe("normalizeRaw — a published license name", () => {
+  test.each([
+    ["AFLv2.1", ["v2.1"]],
+    ["bsl1.0", ["v1"]],
+    ["MIT/X11", ["mit"]],
+    ["GPL version 3 or greater", ["gpl", "v3", "or-later"]],
+  ])("%p states the terms %p", (label, terms) => {
+    expect([...statedTerms(label)]).toEqual(terms);
+  });
+
   test.each([
     ["MIT No Attribution", "MIT-0"],
     ["BSD Zero Clause License", "0BSD"],
@@ -818,7 +823,7 @@ describe("normalizeRaw — a published license name", () => {
   test.each([
     [[claim("Apache License 2.0", "name")], "named"],
     [[claim("Apache License 2.0", "name"), claim("MIT")], "named"],
-    [[claim("Apache License 2.0", "name"), claim("New BSD License", "name")], "corrected"],
+    [[claim("Apache License 2.0", "name"), claim("Original BSD License", "name")], "corrected"],
   ] as const)("a finding is only as confident as its weakest claim", (claims, confidence) => {
     const { model } = annotateFindings(modelOf(pkg("by-name", "1.0.0", [...claims])), []);
 

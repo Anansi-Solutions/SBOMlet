@@ -4087,24 +4087,24 @@ describe("License column: a corrected finding names the label it was corrected f
       name: asDependencyName("corrected-pkg"),
       version: asDependencyVersion("1.0.0"),
       licenseClaims: [
-        { raw: asRawLicense("Apache Software License 2.0"), kind: "name", source: "generator" },
+        { raw: asRawLicense("Original BSD License"), kind: "name", source: "generator" },
       ],
     });
     const output = renderMarkdown(annotateFindings({ packages: [corrected] }, []).model);
 
     expect(
       output.includes(
-        '| corrected-pkg | pypi | 1.0.0 | Apache-2.0 (corrected from "Apache Software License 2.0") | apps/a |',
+        '| corrected-pkg | pypi | 1.0.0 | BSD-4-Clause (corrected from "Original BSD License") | apps/a |',
       ),
     ).toBe(true);
   });
 
   test("the marker truncates each label to 80 characters and names at most 3", () => {
     const labels = [
-      "Apache Software License 2.0",
-      "Simplified BSD License",
-      "New BSD License",
-      "Zlib/libpng",
+      "Original BSD License",
+      "Apache License Version 2.0, January 2004",
+      "Affero General Public License v3",
+      "MIT X11 License",
     ];
     const pkg = entry({
       purl: asPurl("pkg:pypi/long-label@1.0.0"),

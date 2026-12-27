@@ -1,10 +1,11 @@
 /** Published license names that would resolve a label to a license it does not identify. */
 
 import type { LicenseFamily } from "../model/dependencies";
+import type { NameSource } from "./nameSources";
 
 /** A published name left out of the name table, and why. */
 export interface ExcludedName {
-  source: "spdx" | "scancode";
+  source: NameSource;
   name: string;
   /** The expression the source gives the name. */
   expression: string;
@@ -189,6 +190,281 @@ const EXCLUSIONS: readonly Exclusion[] = [
     source: "scancode",
     reason: "the + of the product name cannot be told from an or-later grant",
     names: [["M+ Fonts license", "mplus"]],
+  },
+  // ORT: the license is not the one the name states.
+  {
+    source: "ort",
+    reason: "adds a NonCommercial term the name does not state",
+    names: [["Creative Commons License Attribution-NoDerivs 3.0 Unported", "CC-BY-NC-ND-3.0"]],
+  },
+  {
+    source: "ort",
+    reason: "is the address of CECILL-C, not of CECILL-1.0",
+    names: [["http://www.cecill.info/licences/Licence_CeCILL-C_V1-en.txt", "CECILL-1.0"]],
+  },
+  {
+    source: "ort",
+    reason: "states version 2, while version 1.0 of the Perl license is the one given",
+    names: [["Perl Artistic v2", "Artistic-1.0-Perl"]],
+  },
+  {
+    source: "ort",
+    reason: "states LGPL version 2, not 2.1",
+    family: "LGPL",
+    names: [
+      ["GNU LGPL v2", "LGPL-2.1-only"],
+      ["GNU LGPL v2+", "LGPL-2.1-or-later"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "states no or-later grant",
+    names: [["GNU LGPL v2.1", "LGPL-2.1-or-later"]],
+  },
+  {
+    source: "ort",
+    reason: "states CDDL version 1.1, not 1.0",
+    names: [["CDDL v1.1 / GPL v2 dual license", "CDDL-1.0 OR GPL-2.0-only"]],
+  },
+  {
+    source: "ort",
+    reason: "states an or-later grant, which SPDX has no expression for with this license",
+    names: [
+      ["Apache License, V2 or later", "Apache-2.0"],
+      ["Apache License, V2.0 or later", "Apache-2.0"],
+      ["EPL (Eclipse Public License), V1.0 or later", "EPL-1.0"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "the OSI gives this title to Zlib",
+    names: [
+      ["Zlib / Libpng License", "zlib-acknowledgement"],
+      ["Zlib/Libpng License", "zlib-acknowledgement"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "states a license version that BSD-3-Clause does not carry",
+    names: [
+      ["EDL 1.0", "BSD-3-Clause"],
+      ["EDL-1.0", "BSD-3-Clause"],
+      ["Eclipse Distribution License (EDL), Version 1.0", "BSD-3-Clause"],
+      ["Eclipse Distribution License - Version 1.0", "BSD-3-Clause"],
+      ["Eclipse Distribution License - v 1.0", "BSD-3-Clause"],
+      ["Eclipse Distribution License v. 1.0", "BSD-3-Clause"],
+      ["Eclipse Distribution License v1.0", "BSD-3-Clause"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "spells out the GPL after an abbreviation of the LGPL",
+    names: [["GNU LGP (GNU General Public License), V2 or later", "LGPL-2.0-or-later"]],
+  },
+  // ORT: the name fits several licenses.
+  {
+    source: "ort",
+    reason: "reads as the BSD family, with no clause count",
+    family: "BSD",
+    names: [
+      ["Berkeley Software Distribution (BSD) License", "BSD-2-Clause"],
+      ["BSD License for HSQL", "BSD-3-Clause"],
+      ["HSQLDB License, a BSD open source license", "BSD-3-Clause"],
+      ["Kirkk.com BSD License", "BSD-3-Clause"],
+      ["BSD - See ndg/httpsclient/LICENCE file for details", "BSD-3-Clause"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "states no clause count",
+    names: [["ISC/BSD License", "BSD-2-Clause OR ISC"]],
+  },
+  {
+    source: "ort",
+    reason: "Simplified and FreeBSD are two titles of one license, not a choice of two",
+    names: [
+      [
+        "BSD 2-clause &quot;Simplified&quot; or &quot;FreeBSD&quot; License",
+        "BSD-2-Clause OR BSD-2-Clause-Views",
+      ],
+      [
+        'BSD 2-clause \\"Simplified\\" or \\"FreeBSD\\" License',
+        "BSD-2-Clause OR BSD-2-Clause-Views",
+      ],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "Debian's short name for the MIT license alone",
+    names: [["MIT/X11", "MIT OR X11"]],
+  },
+  {
+    source: "ort",
+    reason: "reads as the Apache family, with no version",
+    family: "Apache",
+    names: [["Apache Software License", "Apache-2.0"]],
+  },
+  {
+    source: "ort",
+    reason: "states no version, and several are registered",
+    names: [
+      ["CeCILL Licence française de logiciel libre", "CECILL-2.0"],
+      ["Eclipse Public License", "EPL-1.0"],
+      ["Eiffel Forum License", "EFL-2.0"],
+      ["Eiffel Forum License (EFL)", "EFL-2.0"],
+      ["Netscape Public License", "NPL-1.0"],
+      ["Netscape Public License (NPL)", "NPL-1.0"],
+      ["Sun Industry Standards Source License (SISSL)", "SISSL"],
+      ["The SAX License", "SAX-PD"],
+      ["The W3C Software License", "W3C"],
+      ["w3cl", "W3C"],
+      ["Zope Public", "ZPL-2.1"],
+      ["Zope Public License", "ZPL-2.1"],
+      ["zope license", "ZPL-2.1"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "writes its version without a dot, which the checks cannot read; afl2.0 is listed",
+    names: [["afl2", "AFL-2.0"]],
+  },
+  {
+    source: "ort",
+    reason: "reads as the GPL or the Library GPL, with no version",
+    names: [["GNU General Public Library", "GPL-3.0-or-later"]],
+  },
+  {
+    source: "ort",
+    reason: "does not say which Creative Commons license",
+    names: [
+      ["Creative Commons 3.0", "CC-BY-3.0"],
+      ["Creative Commons Public Domain", "CC-PDDC"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "SPDX uses APL for the Adaptive Public License",
+    names: [
+      ["APL2", "Apache-2.0"],
+      ["APLv2.0", "Apache-2.0"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "the Eclipse Foundation publishes a Distribution License too",
+    names: [
+      ["eclipse 1.0", "EPL-1.0"],
+      ["eclipse 2.0", "EPL-2.0"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "the Python and CNRI licenses are registered too",
+    names: [["Python license", "PSF-2.0"]],
+  },
+  {
+    source: "ort",
+    reason: "ICU moved from its own license to the Unicode one",
+    names: [
+      ["Unicode/ICU License", "ICU"],
+      ["icu-unicode license", "ICU"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "a list that does not say whether both licenses apply or one is chosen",
+    names: [
+      ["MIT, 2-clause BSD", "BSD-2-Clause AND MIT"],
+      ["MIT, 3-clause BSD", "BSD-3-Clause AND MIT"],
+      ["MPLv2.0, MIT Licences", "MIT AND MPL-2.0"],
+    ],
+  },
+  // ORT: the name is not a license's.
+  {
+    source: "ort",
+    reason: "names a product or project, not its license",
+    names: [
+      ["Bouncy", "MIT"],
+      ["Bouncy Castle Licence", "MIT"],
+      ["Bouncy Castle License", "MIT"],
+      ["bouncy-license", "MIT"],
+      ["CUP Parser Generator Copyright Notice, License, and Disclaimer", "HPND"],
+      [
+        "GWT Terms",
+        "Apache-2.0 AND BSD-3-Clause AND CC0-1.0 AND EPL-1.0 AND LGPL-2.1-only AND MPL-1.1",
+      ],
+      ["Go license", "BSD-3-Clause"],
+      ["The Go license", "BSD-3-Clause"],
+      ["HSQLDB License", "BSD-3-Clause"],
+      ["Jython Software License", "Python-2.0"],
+      [
+        "License Agreement For Open Source Computer Vision Library (3-clause BSD License)",
+        "BSD-3-Clause",
+      ],
+      ["Ruby's", "Ruby"],
+      ["Scala License", "Apache-2.0 AND BSD-3-Clause AND MIT"],
+      ["jQuery license", "MIT"],
+      ["zope 1.1", "ZPL-1.1"],
+      ["zope 2.0", "ZPL-2.0"],
+      ["zope 2.1", "ZPL-2.1"],
+      ["zope v2.1", "ZPL-2.1"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "says the license is only based on the one given",
+    names: [["Mockrunner License, based on Apache Software License, version 1.1", "Apache-1.1"]],
+  },
+  {
+    source: "ort",
+    reason: "too short a word to name a license",
+    names: [["wtf", "WTFPL"]],
+  },
+  {
+    source: "ort",
+    reason: "the page at a project's own address can change",
+    names: [
+      ["http://ant-contrib.sourceforge.net/tasks/LICENSE.txt", "Apache-1.1"],
+      ["http://asm.ow2.org/license.html", "BSD-3-Clause"],
+      ["http://json.codeplex.com/license", "MIT"],
+      ["http://polymer.github.io/LICENSE.txt", "BSD-3-Clause"],
+      [
+        "http://www.gwtproject.org/terms.html",
+        "Apache-2.0 AND BSD-3-Clause AND CC0-1.0 AND EPL-1.0 AND LGPL-2.1-only AND MPL-1.1",
+      ],
+      ["http://www.scala-lang.org/downloads/license.html", "Apache-2.0 AND BSD-3-Clause AND MIT"],
+      ["http://www.scala-lang.org/node/146", "Apache-2.0 AND BSD-3-Clause AND MIT"],
+      ["https://github.com/dotnet/core-setup/blob/master/LICENSE.TXT", "MIT"],
+      ["https://github.com/dotnet/corefx/blob/master/LICENSE.TXT", "MIT"],
+      ["https://raw.github.com/RDFLib/rdflib/master/LICENSE", "BSD-3-Clause"],
+      ["https://raw.githubusercontent.com/NuGet/NuGet.Client/dev/LICENSE.txt", "Apache-2.0"],
+      ["https://raw.githubusercontent.com/aspnet/AspNetCore/2.0.0/LICENSE.txt", "Apache-2.0"],
+      ["https://raw.githubusercontent.com/aspnet/Home/2.0.0/LICENSE.txt", "Apache-2.0"],
+      ["https://www.scala-lang.org/license.html", "Apache-2.0 AND BSD-3-Clause AND MIT"],
+      ["https://www.scala-lang.org/license/", "Apache-2.0 AND BSD-3-Clause AND MIT"],
+    ],
+  },
+  {
+    source: "ort",
+    reason: "an encyclopedia article about the license",
+    names: [["http://en.wikipedia.org/wiki/Zlib_License", "Zlib"]],
+  },
+  {
+    source: "ort",
+    reason: "the address states no version",
+    names: [["http://www.gnu.org/copyleft/lesser.html", "LGPL-3.0-only"]],
+  },
+  // ORT: the name states something the checks cannot tell from a version or a grant.
+  {
+    source: "ort",
+    reason: "states a number that is not a version but cannot be told from one",
+    names: [["The OpenLDAP Public License, Version 2.8, 17 August 2003", "OLDAP-2.8"]],
+  },
+  {
+    source: "ort",
+    reason: "the + before the exception cannot be told from an or-later grant",
+    family: "GPL",
+    names: [["GPLv2+CE", "GPL-2.0-only WITH Classpath-exception-2.0"]],
   },
 ];
 
