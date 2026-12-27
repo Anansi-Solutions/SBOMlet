@@ -16,6 +16,7 @@ import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { NAME_SOURCES, type NameSource } from "./nameSources";
+import { stemOfOnlyVersion } from "./registeredVersions";
 import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
@@ -125,9 +126,33 @@ function joinsException(id: string): boolean {
   return DEPRECATED_ID_SUCCESSOR.get(id)?.exception !== undefined;
 }
 
-/** False for a name the guards or the stated-exception step take before ScanCode's and ORT's. */
+/** False for a name the guards or the stated-exception step take before the names below SPDX's. */
 function isReachable(name: string): boolean {
   return !namesNoLicense(name) && !hedgesResemblance(name) && !statesException(name);
+}
+
+/**
+ * The names a license with a single version, 1.0, has without it: the id's stem and the SPDX name
+ * less the version. `CC0` and `Boost Software License` can mean no other version.
+ */
+function versionlessNames(): PublishedName[] {
+  return Array.from(SPDX_LICENSE_NAMES).flatMap(([id, name]): PublishedName[] => {
+    const stem = stemOfOnlyVersion(id);
+
+    if (stem === undefined) {
+      return [];
+    }
+
+    const words = foldLicenseName(name).split(" ");
+    const withoutVersion = words.filter((word) => word !== "1").join(" ");
+    const names = words.includes("1") ? [stem, withoutVersion] : [stem];
+
+    return names.map((versionless) => ({
+      source: "versionless",
+      name: versionless,
+      expression: canonicalizeExpression(asRawLicense(id)),
+    }));
+  });
 }
 
 /** ORT's names, without those it maps to no license or to one outside the SPDX license list. */
@@ -142,7 +167,8 @@ function ortNames(): PublishedName[] {
 }
 
 /**
- * Every published name before exclusions: SPDX ids and names, then ScanCode's and ORT's names.
+ * Every published name before exclusions: SPDX ids and names, ScanCode's names, SPDX's without
+ * their version, and ORT's names.
  *
  * An SPDX name is listed whatever words it holds (`Good Luck With That Public License`). A
  * deprecated id that joins an exception, or another source's name that states one, is left out:
@@ -162,7 +188,7 @@ export const PUBLISHED_NAMES: readonly PublishedName[] = [
     "scancode",
     Array.from(SCANCODE_LICENSE_NAMES, ([id, names]) => [id, names.filter(isReachable)] as const),
   ),
-  ...ortNames().filter(({ name }) => isReachable(name)),
+  ...[...versionlessNames(), ...ortNames()].filter(({ name }) => isReachable(name)),
 ];
 
 /** The lookup table, and the keys left out of it because their names disagree. */
@@ -170,11 +196,11 @@ export interface LicenseNameTable {
   /** The published name each key resolves to: that of the most authoritative source having it. */
   published: ReadonlyMap<string, PublishedName>;
   /**
-   * Keys that SPDX's and ScanCode's names, or ORT's where neither has the key, give different
-   * expressions; these resolve to nothing.
+   * Keys that the names of the sources above ORT, or ORT's where none of those has the key, give
+   * different expressions; these resolve to nothing.
    */
   contested: ReadonlyMap<string, readonly PublishedName[]>;
-  /** ORT names whose key SPDX or ScanCode resolves to another expression, which stands. */
+  /** ORT names whose key another source resolves to another expression, which stands. */
   overruled: readonly PublishedName[];
 }
 

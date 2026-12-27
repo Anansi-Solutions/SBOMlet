@@ -191,6 +191,71 @@ const EXCLUSIONS: readonly Exclusion[] = [
     reason: "the + of the product name cannot be told from an or-later grant",
     names: [["M+ Fonts license", "mplus"]],
   },
+  // SPDX's names without their version.
+  {
+    source: "versionless",
+    reason: "also the usual abbreviation of the Business Source License, BUSL-1.1",
+    names: [["BSL", "BSL-1.0"]],
+  },
+  {
+    source: "versionless",
+    reason: "also an abbreviation of the Apache License",
+    names: [["APL", "APL-1.0"]],
+  },
+  {
+    source: "versionless",
+    reason: "also an abbreviation of the Open Publication License",
+    names: [["OPL", "OPL-1.0"]],
+  },
+  {
+    source: "versionless",
+    reason: "also an abbreviation of the Interbase Public License",
+    names: [["IPL", "IPL-1.0"]],
+  },
+  {
+    source: "versionless",
+    reason: "an abbreviation other licenses or agreements use too",
+    names: [
+      ["CAL", "CAL-1.0"],
+      ["CDL", "CDL-1.0"],
+      ["SPL", "SPL-1.0"],
+      ["SUL", "SUL-1.0"],
+      ["TPL", "TPL-1.0"],
+      ["UCL", "UCL-1.0"],
+      ["VSL", "VSL-1.0"],
+    ],
+  },
+  {
+    source: "versionless",
+    reason: "names a product or an organization, not its license",
+    names: [
+      ["3D-Slicer", "3D-Slicer-1.0"],
+      ["3d slicer license", "3D-Slicer-1.0"],
+      ["Frameworx", "Frameworx-1.0"],
+      ["Interbase", "Interbase-1.0"],
+      ["NICTA", "NICTA-1.0"],
+      ["OGC", "OGC-1.0"],
+      ["Watcom", "Watcom-1.0"],
+      ["libselinux", "libselinux-1.0"],
+    ],
+  },
+  {
+    source: "versionless",
+    reason: "a version outside the SPDX license list exists",
+    names: [
+      ["CC-SA", "CC-SA-1.0"],
+      ["creative commons share alike generic", "CC-SA-1.0"],
+      ["COIL", "COIL-1.0"],
+      ["OPUBL", "OPUBL-1.0"],
+      ["open publication license", "OPUBL-1.0"],
+      ["sybase open watcom public license", "Watcom-1.0"],
+    ],
+  },
+  {
+    source: "versionless",
+    reason: "a phrase many licenses could be called by",
+    names: [["open public license", "OPL-1.0"]],
+  },
   // ORT: the license is not the one the name states.
   {
     source: "ort",
@@ -308,6 +373,7 @@ const EXCLUSIONS: readonly Exclusion[] = [
     source: "ort",
     reason: "states no version, and several are registered",
     names: [
+      ["bzip2 license", "bzip2-1.0.6"],
       ["CeCILL Licence française de logiciel libre", "CECILL-2.0"],
       ["Eclipse Public License", "EPL-1.0"],
       ["Eiffel Forum License", "EFL-2.0"],

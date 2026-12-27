@@ -26,12 +26,8 @@ import {
   PRECISE_LABEL_FIXUP,
   statedTerms,
 } from "./normalize";
-import {
-  CANONICAL_LICENSE_ID,
-  DEPRECATED_ID_RENAME,
-  DEPRECATED_ID_SUCCESSOR,
-  DEPRECATED_IDS_KEPT,
-} from "./spdxCasing";
+import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
+import { hasOtherVersions, stemOfOnlyVersion } from "./registeredVersions";
 import { narrowSpdxLicenseNames, SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { statesException } from "./statedException";
 
@@ -218,16 +214,6 @@ describe("the license name table", () => {
   });
 
   test("no name below SPDX's leaves open which of several registered versions it means", () => {
-    const withoutGrant = (id: string): string => id.replace(/-(?:only|or-later)$/, "");
-    const withoutVersion = (id: string): string =>
-      withoutGrant(id).replace(/-[1-9]\d*(?:\.\d+)*(?=-(?!Clause)|$)/g, "");
-    const registeredIds = new Set(
-      [...CANONICAL_LICENSE_ID.values()]
-        .filter((id) => !DEPRECATED_ID_SUCCESSOR.has(id) && !DEPRECATED_ID_RENAME.has(id))
-        .map(withoutGrant),
-    );
-    const hasSeveralVersions = (id: string): boolean =>
-      [...registeredIds].filter((other) => withoutVersion(other) === withoutVersion(id)).length > 1;
     const spdxKeys = new Set(
       PUBLISHED_NAMES.filter(({ source }) => source === "spdx").map(({ name }) =>
         foldLicenseName(name),
@@ -244,7 +230,7 @@ describe("the license name table", () => {
       return ids.length === 1
         ? stated.length > 0
         : ids
-            .filter(hasSeveralVersions)
+            .filter(hasOtherVersions)
             .every((id) => versionTerms(id).every((term) => stated.includes(term)));
     };
 
@@ -254,7 +240,7 @@ describe("the license name table", () => {
           !spdxKeys.has(foldLicenseName(name)) &&
           !statesYear(name) &&
           !statesVersion(name, expression) &&
-          leafIds(parse(expression) as ExpressionNode).ids.some(hasSeveralVersions),
+          leafIds(parse(expression) as ExpressionNode).ids.some(hasOtherVersions),
       ),
     ).toEqual([]);
   });
@@ -361,4 +347,52 @@ describe("the license name table", () => {
     expect(expression).toBeNull();
     expect(impreciseFamily).toBe(family);
   });
+});
+
+describe("the versions SPDX registers of one license", () => {
+  test.each([
+    ["MPL-2.0", true],
+    ["GPL-2.0-only", true],
+    ["LPPL-1.3c", true],
+    ["bzip2-1.0.6", true],
+    ["W3C", true],
+    ["CC0-1.0", false],
+    ["Elastic-2.0", false],
+    ["BSD-3-Clause", false],
+    ["MIT-0", false],
+  ])("another version than %p: %p", (id, expected) => {
+    expect(hasOtherVersions(id)).toBe(expected);
+  });
+
+  test.each([
+    ["CC0-1.0", "CC0"],
+    ["BlueOak-1.0.0", "BlueOak"],
+    ["MPL-2.0", undefined],
+    ["EPL-1.0", undefined],
+    ["Elastic-2.0", undefined],
+    ["BUSL-1.1", undefined],
+    ["MIT", undefined],
+  ])("%p without its only version is %p", (id, stem) => {
+    expect(stemOfOnlyVersion(id)).toBe(stem);
+  });
+
+  test.each([
+    ["CC0", "CC0-1.0"],
+    ["CPL", "CPL-1.0"],
+    ["UPL License", "UPL-1.0"],
+    ["Common Public Attribution License", "CPAL-1.0"],
+    ["Blue Oak Model License", "BlueOak-1.0.0"],
+  ])("%p names the one version, %p", (label, expected) => {
+    const result = normalizeRaw(asRawLicense(label));
+
+    expect(widen(result.expression)).toBe(expected);
+    expect(result.source).toBe("named");
+  });
+
+  test.each(["BSL", "Elastic License", "Business Source License"])(
+    "%p does not say which license or version it means",
+    (label) => {
+      expect(normalizeRaw(asRawLicense(label)).expression).toBeNull();
+    },
+  );
 });
