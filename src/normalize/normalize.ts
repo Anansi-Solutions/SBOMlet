@@ -162,15 +162,6 @@ export const PRECISE_LABEL_FIXUP: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Debian/DEP-5 copyright short names that no published name table lists, keyed by the case-folded
- * exact token. Matching is never by substring: a custom name such as `Expat-ISC` is not `Expat`.
- * The versioned GNU short names (`GPL-2+`) are spellings {@link publishedNameOf} resolves.
- */
-export const DEBIAN_SHORTHAND: ReadonlyMap<string, string> = new Map([
-  ["mit/x11", "MIT"], // ncurses' DEP-5 "MIT/X11" Debian-ism
-]);
-
-/**
  * Bare SPDX CONNECTIVE tokens. syft tokenizes a compound license ("GPL-2.0-only AND MIT") into
  * SEPARATE component license entries - INCLUDING the bare connective words "AND"/"OR"/"WITH". Those
  * are SYNTAX artifacts, not licenses: they neither normalize nor identify anything, so they must be
@@ -395,7 +386,7 @@ function byPublishedName(label: string): NormalizeResult | undefined {
   }
 
   const lowerCased = trimmed.toLowerCase();
-  const fixup = PRECISE_LABEL_FIXUP.get(lowerCased) ?? DEBIAN_SHORTHAND.get(lowerCased);
+  const fixup = PRECISE_LABEL_FIXUP.get(lowerCased);
 
   if (fixup !== undefined) {
     return { expression: canonicalizeExpression(asRawLicense(fixup)), source: "named" };

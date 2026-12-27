@@ -503,19 +503,36 @@ describe("normalizeRaw — nothing the label states is lost", () => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
-  test.each([
-    "MIT X11 License",
-    "MIT (X11)",
-    "GNU GPLv3-ish",
-    "Redistributable, no modification permitted",
-  ])("%p is close to a listed name but not one, so it is unknown", (raw) => {
-    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
-  });
+  test.each(["MIT X11 variant", "GNU GPLv3-ish", "Redistributable, no modification permitted"])(
+    "%p is close to a listed name but not one, so it is unknown",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+    },
+  );
 
   test("a valid expression naming a commercial LicenseRef is kept exactly", () => {
     expect(
       widen(normalizeRaw(asRawLicense("GPL-3.0-only OR LicenseRef-Commercial")).expression),
     ).toBe("GPL-3.0-only OR LicenseRef-Commercial");
+  });
+});
+
+describe("normalizeRaw — MIT and X11 named together", () => {
+  test.each(["MIT X11 License", "MIT (X11)", "MIT/X11", "MIT X11", "MIT-X11", "MIT/X11 License"])(
+    "%p is the X11 license",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual({
+        expression: canon("X11"),
+        source: "named",
+      });
+    },
+  );
+
+  test("Expat (MIT/X11) is the MIT text, which the parenthetical only explains", () => {
+    expect(normalizeRaw(asRawLicense("Expat (MIT/X11)"))).toEqual({
+      expression: canon("MIT"),
+      source: "named",
+    });
   });
 });
 
@@ -702,7 +719,7 @@ describe("normalizeRaw — a published license name", () => {
     });
   });
 
-  test.each(["MIT (CMU)", "MIT (X11)", "HPND (DOC)", "Apache License 2.0 (MIT)"])(
+  test.each(["MIT (CMU)", "X11 (MIT)", "HPND (DOC)", "Apache License 2.0 (MIT)"])(
     "%p names two licenses, so it is unknown",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
@@ -1276,9 +1293,8 @@ describe("annotateFindings — coverage, immutability, election", () => {
 // syft fills ~98% of OS-package licenses, but Debian's machine-readable copyright
 // (DEP-5) uses copyright shorthands ("Expat", "GPL-2+", "BSD-3-clause") that are
 // NOT valid SPDX ids, so they render `unknown` after normalization. The vendored
-// name lists hold most of these shorthands, and the DEBIAN_SHORTHAND map holds the
-// rest. Case-insensitive on the EXACT shorthand token only — never substring,
-// never broadened.
+// name lists and the project's own names hold these shorthands. Each matches the
+// EXACT token, in any case — never a substring.
 // ---------------------------------------------------------------------------
 
 // [shorthand, expected SPDX id]. Every TARGET is validated against
@@ -1304,8 +1320,8 @@ const DEBIAN_SHORTHAND_CASES: ReadonlyArray<
   ["LGPL-3+", "LGPL-3.0-or-later", "named"],
   ["BSD-2-clause", "BSD-2-Clause", "named"],
   ["BSD-3-clause", "BSD-3-Clause", "named"],
-  // Observed in the committed docker.sbom.json: ncurses' "MIT/X11" Debian-ism.
-  ["MIT/X11", "MIT", "named"],
+  // ncurses' copyright file writes "MIT/X11" for the X11 license.
+  ["MIT/X11", "X11", "named"],
 ];
 
 describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
@@ -1340,7 +1356,7 @@ describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
     expect(widen(normalizeRaw(asRawLicense("gpl-2+")).expression)).toBe("GPL-2.0-or-later");
   });
 
-  test("the DEBIAN_SHORTHAND map itself never broadens to substring — a custom name that merely CONTAINS a shorthand is not mapped BY THE MAP", () => {
+  test("a custom name that merely CONTAINS a shorthand is not read as it", () => {
     // Bare "Expat" is a listed name, but a custom name that only starts with it
     // names another license text.
     expect(normalizeRaw(asRawLicense("Expat-ISC")).expression).toBeNull();
@@ -1348,8 +1364,8 @@ describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
     expect(normalizeRaw(asRawLicense("Expat-ISC")).imprecise).toBeUndefined();
   });
 
-  test("bare GPL/LGPL/AGPL stay IMPRECISE — the shorthand map never collides with the family lane", () => {
-    // The shorthand keys are all VERSIONED; bare family labels must still route
+  test("bare GPL/LGPL/AGPL stay IMPRECISE — a shorthand never collides with the family lane", () => {
+    // The shorthands are all VERSIONED; bare family labels must still route
     // to the could-be-copyleft imprecise lane, never a guessed id.
     for (const fam of ["GPL", "LGPL", "AGPL"] as const) {
       const result = normalizeRaw(asRawLicense(fam));
@@ -1405,11 +1421,11 @@ describe("annotateFindings — OS packages render real licenses for mapped short
     expect(finding.confidence).toBe("named");
   });
 
-  test("a MIT/X11 OS package (ncurses) lifts from unknown to MIT", () => {
+  test("a MIT/X11 OS package (ncurses) lifts from unknown to X11", () => {
     const entry = pkg("libtinfo6", "6.4-4", [claim("MIT/X11", "name")]);
     const { model } = annotateFindings(modelOf(entry), []);
 
-    expect(widen(model.packages[0]!.finding!.expression)).toBe("MIT");
+    expect(widen(model.packages[0]!.finding!.expression)).toBe("X11");
   });
 
   test("a real coreutils-style GPL OS package renders a real copyleft license", () => {

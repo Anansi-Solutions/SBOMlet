@@ -22,7 +22,6 @@ import {
 } from "./licenseNames";
 import {
   AMBIGUOUS_FAMILY,
-  DEBIAN_SHORTHAND,
   keepsStatedTerms,
   normalizeRaw,
   PRECISE_LABEL_FIXUP,
@@ -244,7 +243,7 @@ describe("the license name table", () => {
   });
 
   test("no literal fixup repeats a name the table resolves", () => {
-    const fixups = [...PRECISE_LABEL_FIXUP.keys(), ...DEBIAN_SHORTHAND.keys()];
+    const fixups = [...PRECISE_LABEL_FIXUP.keys()];
 
     expect(fixups.filter((label) => publishedNameOf(label))).toEqual([]);
   });
@@ -538,6 +537,11 @@ describe("the project's own license names", () => {
     ["Affero General Public License v3 or later", "AGPL-3.0-or-later"],
     ["https://www.eclipse.org/legal/epl-2.0/", "EPL-2.0"],
     ["http://eclipse.org/legal/epl-2.0", "EPL-2.0"],
+    ["MIT X11 License", "X11"],
+    ["MIT-X11", "X11"],
+    ["MIT (X11)", "X11"],
+    ["The MIT/X11 License", "X11"],
+    ["Expat (MIT/X11)", "MIT"],
     ["BSD License (3-clause)", "BSD-3-Clause"],
     ["BSD Licence (3 clause)", "BSD-3-Clause"],
     ["Python Software Foundation License Version 2", "PSF-2.0"],

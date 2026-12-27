@@ -245,7 +245,7 @@ lookup: a name SPDX publishes, such as `"Apache License, Version 2.0"` for
 the value carries no use restriction or hedge; a name without its version, such as
 `"CC0"`, when 1.0 is the only version SPDX registers; a web address that holds an
 SPDX id or is a listed page of the license's publisher; or a built-in entry such as
-Debian's `"MIT/X11"` for `MIT` or `"PSFL"` for `PSF-2.0`.
+`"MIT/X11"` for `X11` or `"PSFL"` for `PSF-2.0`.
 A value that states an exception is `named` when the license it names before the
 `with` is. When several claims combine, one named claim makes the finding `named`.
 

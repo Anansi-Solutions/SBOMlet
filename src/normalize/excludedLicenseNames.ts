@@ -361,7 +361,7 @@ const EXCLUSIONS: readonly Exclusion[] = [
   },
   {
     source: "ort",
-    reason: "Debian's short name for the MIT license alone",
+    reason: "a name of the X11 license alone, not a choice of two",
     names: [["MIT/X11", "MIT OR X11"]],
   },
   {

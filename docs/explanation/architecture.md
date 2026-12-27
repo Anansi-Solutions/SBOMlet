@@ -279,9 +279,8 @@ provenance. A registry key in front of the claim, such as `License ::`, is dropp
 and a name repeated in parentheses, as in `MIT License (MIT)`, is read once. Each
 claim then runs through a fixed sequence: an exact SPDX parse, an exact lookup in a
 few names of the tool's own, a lookup of the license's web address, an
-imprecise-family intercept, a precise-label fixup, a Debian/DEP-5 shorthand map, a
-check for a list of licenses, an exact lookup in SPDX's license names, the
-use-restriction and hedge guards, an exact lookup in the other published names
+imprecise-family intercept, a precise-label fixup, a check for a list of
+licenses, an exact lookup in SPDX's license names, the use-restriction and hedge guards, an exact lookup in the other published names
 (ScanCode LicenseDB's, SPDX's names without their version, and the OSS Review
 Toolkit's), and finally unknown. It relies on
 `spdx-expression-parse`, `spdx-license-list`, and `spdx-satisfies`. Hostile or

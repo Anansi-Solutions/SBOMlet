@@ -23,6 +23,26 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     reason: "SPDX's name for PSF-2.0 with Python Software Foundation shortened to PSF",
   },
   {
+    name: "MIT X11",
+    id: "X11",
+    reason: "the X11 license was also called the MIT/X Consortium License",
+  },
+  {
+    name: "MIT (X11)",
+    id: "X11",
+    reason: "the X11 license was also called the MIT/X Consortium License",
+  },
+  {
+    name: "MIT/X11",
+    id: "X11",
+    reason: "the X11 license was also called the MIT/X Consortium License; ncurses writes this",
+  },
+  {
+    name: "Expat (MIT/X11)",
+    id: "MIT",
+    reason: "Expat is the MIT text, and the parenthetical only explains the name",
+  },
+  {
     name: "Original BSD License",
     id: "BSD-4-Clause",
     reason: 'SPDX names BSD-4-Clause the BSD 4-Clause "Original" or "Old" License',
