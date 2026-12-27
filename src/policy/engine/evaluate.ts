@@ -141,7 +141,7 @@ import type { SuppressedWorkspace } from "../schema/exemptions";
 import type { Policy } from "../schema";
 
 /** Per-package facts computed once before the per-occurrence walk. */
-interface Assessment {
+export interface Assessment {
   /** Full normalized expression; null = unknown OR imprecise (incl. defensive parse failure). */
   expression: string | null;
   /** Rendered elected branch; null when unknown/imprecise. */
@@ -196,7 +196,7 @@ const UNKNOWN_ASSESSMENT: Assessment = {
  * - it must never be conflated with genuine unknown and never reach satisfies() (it has no valid
  * expression).
  */
-function assessPackage(entry: PackageEntry, rankers: BranchRankers): Assessment {
+export function assessPackage(entry: PackageEntry, rankers: BranchRankers): Assessment {
   const finding = entry.finding;
 
   if (finding?.confidence === "imprecise") {
@@ -1628,7 +1628,7 @@ export interface AcceptedContainerNotice {
  * agplContainerVerdict and impreciseVerdict already gate os-scope escalation on, reused here so
  * detection can never drift from the escalation itself.
  */
-function carriesAgplObligation(assessment: Assessment): boolean {
+export function carriesAgplObligation(assessment: Assessment): boolean {
   if (
     assessment.electedNode !== null &&
     copyleftLeafIds(assessment.electedNode).some((id) => AGPL_IDS.has(id))
