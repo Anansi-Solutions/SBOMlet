@@ -57,6 +57,12 @@ describe("foldLicenseName", () => {
     ["(Apache License 2.0)", "Apache License 2.0"],
     ["MIT License;", "MIT"],
     ["Sun PPP License (2000)", "Sun PPP License(2000)"],
+    ["GPL v2 or any later version", "GPL 2.0 or later"],
+    ["GPL 2 or any later versions", "GPL 2 or later"],
+    ["GPL 2 or later version", "GPL 2 or later"],
+    ["GPL 2 or later versions", "GPL 2 or later"],
+    ["GPL 2 or any later", "GPL 2 or later"],
+    ["GPL 2.0 +", "GPL 2.0+"],
   ])("%p and %p are one name", (a, b) => {
     expect(foldLicenseName(a)).toBe(foldLicenseName(b));
   });
@@ -75,6 +81,10 @@ describe("foldLicenseName", () => {
     ["MIT; CMU", "MIT CMU"],
     ["MIT: CMU", "MIT CMU"],
     ["MIT) CMU", "MIT CMU"],
+    ["Apache 2.0 + MIT", "Apache 2.0+ MIT"],
+    ["PHP + Zend", "PHP+ Zend"],
+    ["PHP +", "PHP+"],
+    ["GPL 2 or latest", "GPL 2 or later"],
   ])("%p and %p are two names", (a, b) => {
     expect(foldLicenseName(a)).not.toBe(foldLicenseName(b));
   });

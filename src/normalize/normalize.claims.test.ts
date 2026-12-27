@@ -622,6 +622,10 @@ describe("normalizeRaw — a published license name", () => {
   test.each([
     ["GPL 2.0 (or later)", "GPL-2.0-or-later"],
     ["GPL (version 2.0 or later)", "GPL-2.0-or-later"],
+    ["GPL (v2 or any later version)", "GPL-2.0-or-later"],
+    ["LGPL (v2.1 or any later version)", "LGPL-2.1-or-later"],
+    ["GPL 2.0 (+)", "GPL-2.0-or-later"],
+    ["LGPL 2.1 (+)", "LGPL-2.1-or-later"],
     ["GPL (2+)", "GPL-2.0-or-later"],
     ["GPL (2)", "GPL-2.0-only"],
     ["GNU General Public License v2.0 (only)", "GPL-2.0-only"],
@@ -637,6 +641,33 @@ describe("normalizeRaw — a published license name", () => {
       });
     },
   );
+
+  test.each([
+    ["GPL v2 or any later version", "GPL-2.0-or-later"],
+    ["GPL 2 or any later version", "GPL-2.0-or-later"],
+    ["GNU General Public License v2 or any later version", "GPL-2.0-or-later"],
+    ["GNU General Public License version 2 or any later version", "GPL-2.0-or-later"],
+    ["GPL 2.0 +", "GPL-2.0-or-later"],
+    ["GPL v2 or later", "GPL-2.0-or-later"],
+    ["GPL 2.0 or later", "GPL-2.0-or-later"],
+    ["GPL 2.0+", "GPL-2.0-or-later"],
+    ["GPLv2+", "GPL-2.0-or-later"],
+    ["MIT +no-false-attribs", "MITNFA"],
+  ])("%p is looked up as %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    "Apache 2.0 + MIT",
+    "CDDL + GPLv2 with classpath exception",
+    "GPL 2 + MIT",
+    "GPL 2 or (at your option) any later version",
+  ])("%p stays unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+  });
 
   test.each(["MIT (-)", "MIT ()", "GPL (2 or MIT)", "Apache License 2.0 (3)"])(
     "the parenthetical in %p is no qualifier of a listed name, so no lookup finds one",

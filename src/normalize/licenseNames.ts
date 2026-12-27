@@ -40,6 +40,12 @@ const VERSION_MARKER = /\b(?:version |v ?)(?=\d)/g;
 /** A number or dotted version: `3`, `3.0`, `1.0.5`. */
 const VERSION_NUMBER = /\d+(?:\.\d+)*/g;
 
+/** A grant of later versions, however worded: `or later versions`, `or any later version`. */
+const LATER_GRANT = /(?<![^ ])or (?:any )?later(?: versions?)?(?![^ ])/g;
+
+/** A `+` that ends a name and stands apart from the version number before it: `2 +`. */
+const DETACHED_PLUS = /(?<=\d) \+$/;
+
 /** `key`, its words separated by one space, without the dividers that stand around the whole. */
 function withoutOuterDividers(key: string): string {
   const words = key.split(" ");
@@ -71,6 +77,9 @@ function withoutOuterDividers(key: string): string {
  * - the `version` or `v` before a number: `Apache License, Version 2.0` is `Apache License 2.0`;
  * - the `.0` a version ends in: `GPL 3.0` is `GPL 3`.
  *
+ * A grant of later versions is written `or later`: `GPL 2 or any later version` is `GPL 2 or
+ * later`. A `+` ending the name joins the version number before it: `GPL 2 +` is `GPL 2+`.
+ *
  * `licence` anywhere else is respelled `license`, and a number glued to a family name is set apart
  * (`GPLv3` is `GPL v3`). Every other character is part of the key, so `GPL 2.0+`, `MIT*` and
  * `MIT (CMU)` equal no name written without the mark; only a parenthesis, `;` or `:` around the
@@ -88,6 +97,8 @@ export function foldLicenseName(name: string): string {
     .replace(/(?<![^ ])licence(?![^ ])/g, "license")
     .replace(/^the (?=.)/, "")
     .replace(/(?<=.) license$/, "")
+    .replace(LATER_GRANT, "or later")
+    .replace(DETACHED_PLUS, "+")
     .replace(VERSION_MARKER, "")
     .replace(VERSION_NUMBER, withoutTrailingZeros);
 }

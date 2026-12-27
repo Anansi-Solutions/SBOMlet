@@ -48,8 +48,10 @@ attached only when it names one registered exception.
 License". Only its results carry the `(corrected from "…")` note.
 
 Two spellings are one name when they differ in case, separators, "the", a final
-"license", the "version" before a number, or a final `.0`. Any other character
-counts, so "MIT (CMU)" is not `MIT-CMU`.
+"license", the "version" before a number, or a final `.0`. "or any later version"
+and "or later versions" read as "or later", and a `+` at the end of a name joins
+the version number before it. Any other character counts, so "MIT (CMU)" is not
+`MIT-CMU`.
 
 Tests keep the table honest. They fail when a name stands for two licenses,
 states a term its license does not carry, or leaves open which version it means.
