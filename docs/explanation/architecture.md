@@ -293,10 +293,10 @@ precise id. The normalizer intercepts those and records them as an
 a human to pin down, never a fabricated id. The `spdx-correct` step is guarded
 the same way: a correction is kept only when it keeps every family, version,
 or-later grant, and exception the label states, and a label carrying a rider, a
-proprietary marker, or a `-like` hedge becomes unknown or an imprecise family
-rather than a clean id. When several claims combine, a
-copyleft signal, precise or imprecise, is never discarded by a permissive
-sibling.
+proprietary marker, a comparison mark such as `>=`, or a `-like` hedge becomes
+unknown or an imprecise family rather than a clean id. When several claims
+combine, a copyleft signal, precise or imprecise, is never discarded by a
+permissive sibling.
 
 Annotation attaches a finding to every package and runs the staleness-guarded
 override chain: project [`[[clarify]]`](../glossary.md#policy-lanes) rules first,

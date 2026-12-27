@@ -256,7 +256,9 @@ when the corrected id keeps every family, version, and or-later grant the value
 states; one that would drop any of them, such as `"MIT/GPL"` to
 `GPL-3.0-or-later`, or a value carrying a rider such as `"MIT AND
 Commons-Clause"`, leaves the finding `none`, and a hedged family such as
-`"BSD-like"` is `imprecise`. An exception the value states is attached only
+`"BSD-like"` is `imprecise`. A value with a comparison mark (`<`, `>`, `=`, `≤`,
+`≥`, `≠`) is `none` too: `"GPL (>= 2.0)"` states a range of versions, not a
+license, and the tool does not interpret it. An exception the value states is attached only
 when it names exactly one registered SPDX exception id, so `"GPLv2 with
 Classpath Exception"` is `GPL-2.0-only WITH Classpath-exception-2.0`; one that
 names none or several, such as `"GPL-2.0 with GCC exception"`, leaves the

@@ -48,11 +48,18 @@ import { foldLicenseName, publishedNameOf, type PublishedName } from "./licenseN
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 
 /**
+ * A comparison mark: `GPL (>= 2.0)` and `GPL (!= 3.0)` state a range of versions, not a license,
+ * and `MIT -> see LICENSE` points elsewhere. The brackets around `<https://…>` compare nothing.
+ */
+const COMPARISON = /[=≤≥≠]|<(?!https?:\/\/[^\s<>]+>)|(?<!<https?:\/\/[^\s<>]+)>/i;
+
+/**
  * Raw values that must never reach correct(): npm's "UNLICENSED" (any spelling) means proprietary
  * (correct() maps it to public-domain "Unlicense"), "SEE LICENSE IN <file>" is a pointer, not a
  * license, and a proprietary, commercial, or Commons Clause marker restricts whatever license it
  * rides on, which correct() would drop. `*`, `?` and `~` hedge a label (`MIT*` is a guess from the
- * license text), which correct() would accept as the plain id.
+ * license text), which correct() would accept as the plain id. It would also read `GPL (< 3.0)` as
+ * GPL-3.0-or-later.
  */
 const NEVER_CORRECT = [
   /\bunlicen[cs]ed\b/i,
@@ -61,6 +68,7 @@ const NEVER_CORRECT = [
   /\b(?:non)?commercial\b/i,
   /\bcommons[\s-]*clause\b/i,
   /[*?~]/,
+  COMPARISON,
 ];
 
 /** Spelled-out GNU family words, keyed to the short family name they stand for. */
@@ -335,7 +343,7 @@ export interface NormalizeResult {
 const UNKNOWN_RESULT: NormalizeResult = { expression: null, source: "generator" };
 
 /**
- * The outcome for a label that is no SPDX name: unknown when it carries a use restriction, the
+ * The outcome for a label that is no SPDX name: unknown when {@link NEVER_CORRECT} lists it, the
  * imprecise family when hedged, the stated exception when it attaches one, else the license of the
  * ScanCode name it spells, else a spdx-correct guess that keeps every term the label states.
  */
@@ -377,10 +385,10 @@ function guardedResult(label: string, published: PublishedName | undefined): Nor
 /**
  * Normalize one raw license string: exact parse first, an imprecise-family intercept, the literal
  * fixups, an exact lookup of published license names, then a guarded spdx-correct guess, else
- * unknown. Comma lists, riders, proprietary markers, and corrections that drop a family, version,
- * or or-later grant the label states are never accepted; a stated exception is kept only as the one
- * registered exception id it names; a hedged family label (`BSD-like`) is that imprecise family.
- * `[[clarify]]` is the escape hatch.
+ * unknown. Comma lists, riders, proprietary markers, version ranges, and corrections that drop a
+ * family, version, or or-later grant the label states are never accepted; a stated exception is
+ * kept only as the one registered exception id it names; a hedged family label (`BSD-like`) is that
+ * imprecise family. `[[clarify]]` is the escape hatch.
  *
  * Every non-null result is CANONICAL: the resolved text flows through {@link
  * canonicalizeExpression} before it leaves, so there is no intermediate verbatim-normalized state

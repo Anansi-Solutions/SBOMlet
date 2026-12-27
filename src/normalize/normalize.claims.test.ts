@@ -299,6 +299,57 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   });
 
   test.each([
+    "GPL (>= 2.0)",
+    "GPL >= 2.0",
+    "GPL ≥ 2.0",
+    "LGPL (>= 2.1)",
+    "EUPL (>= 1.1)",
+    "GPL (>= 3.0)",
+    "AGPL (>= 3.0)",
+    "LGPL (>= 3.0)",
+    "GPL (< 3.0)",
+    "GPL (> 3.0)",
+    "GPL (<= 3.0)",
+    "GPL (≤ 3.0)",
+    "GPL (= 3.0)",
+    "GPL (== 3.0)",
+    "GPL (!= 3.0)",
+    "GPL (≠ 3.0)",
+    "GPL (>=v3)",
+    "GPL (>= version 3)",
+    "3.0 <= GPL",
+    "GPL 3.0 >",
+  ])("the version range %p is unknown, never the license a guess reads from it", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each(["MIT -> see LICENSE", "MIT => BUSL", "License = MIT", "MIT <2015>"])(
+    "%p holds a comparison mark, so it is unknown even without a version",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+    },
+  );
+
+  test.each([
+    ["MIT <https://opensource.org/licenses/MIT>", "MIT"],
+    ["Apache License 2.0 <http://www.apache.org/licenses/LICENSE-2.0>", "Apache-2.0"],
+  ])("the angle brackets around the address in %p are no comparison", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "corrected",
+    });
+  });
+
+  test.each([
+    ["GPL-2.0+", "GPL-2.0-or-later"],
+    ["GPLv2+", "GPL-2.0-or-later"],
+    ["GPL-3.0-or-later", "GPL-3.0-or-later"],
+    ["GPL 3.0 or later", "GPL-3.0-or-later"],
+  ])("the or-later grant %p is no version range", (raw, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
+  });
+
+  test.each([
     ["GPLv2 with Classpath Exception", "GPL-2.0-only WITH Classpath-exception-2.0"],
     ["GPLv2 with the Classpath Exception", "GPL-2.0-only WITH Classpath-exception-2.0"],
     ["GPL-2.0-with-classpath", "GPL-2.0-only WITH Classpath-exception-2.0"],
@@ -544,17 +595,12 @@ describe("normalizeRaw — a published license name", () => {
   });
 
   test.each([
-    ["GPL (>= 2.0)", null, "generator"],
-    ["LGPL (>= 2.1)", null, "generator"],
-    ["EUPL (>= 1.1)", null, "generator"],
-    ["AGPL (>= 3.0)", "AGPL-3.0-or-later", "corrected"],
-    ["GPL (< 3.0)", "GPL-3.0-or-later", "corrected"],
-    ["MIT!", "MIT", "corrected"],
-    ["≈MIT", "MIT", "corrected"],
-  ] as const)("%p carries a mark no published name has, so no lookup", (raw, expected, source) => {
+    ["MIT!", "MIT"],
+    ["≈MIT", "MIT"],
+  ])("%p carries a mark no published name has, so no lookup", (raw, expected) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
-      expression: expected === null ? null : canon(expected),
-      source,
+      expression: canon(expected),
+      source: "corrected",
     });
   });
 

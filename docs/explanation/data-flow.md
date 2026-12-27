@@ -304,8 +304,9 @@ claim string through `normalizeRaw`, which tries, in order:
 5. an exact lookup in SPDX's license ids and names, which ignores case, separators,
    and words such as "the" and "version"; an id spelled with an exception
    (`GPL-2.0 with GCC exception`) is left to step 6;
-6. the guards: a use restriction is unknown, a hedged family label is imprecise,
-   and a stated exception must name one registered SPDX exception;
+6. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, a
+   hedged family label is imprecise, and a stated exception must name one
+   registered SPDX exception;
 7. the same lookup in the names ScanCode LicenseDB publishes, unless the label
    states an exception;
 8. a guarded `spdx-correct` guess;
