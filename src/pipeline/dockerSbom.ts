@@ -29,8 +29,8 @@ import { readFileSync, statSync } from "node:fs";
 import { buildImage, imageTag, type ExecFn } from "../collectors/dockerBuild";
 import {
   collectDockerOsSbom,
+  osLicenseValue,
   type OsClaimDivergence,
-  type OsLicense,
   type ScanImage,
 } from "../collectors/dockerOs";
 import { discoverDockerfiles } from "../collectors/dockerfile";
@@ -345,19 +345,7 @@ export async function buildImages(
   return tags;
 }
 
-/** The value a claim carries, whatever its CycloneDX shape. */
-function osLicenseValue(license: OsLicense): string {
-  if ("expression" in license) {
-    return license.expression;
-  }
-
-  return "id" in license.license ? license.license.id : license.license.name;
-}
-
-/**
- * The stderr line for a purl whose claims differ across images. The committed row carries the union
- * of their claims, so this line is the only record of which image carried which.
- */
+/** The stderr line for a purl whose claims differ across images, naming each image's claims. */
 function claimDivergenceLine({ purl, claimsByImage }: OsClaimDivergence): string {
   const perImage = claimsByImage.map(({ image, licenses }) => {
     const values = licenses.length > 0 ? licenses.map(osLicenseValue).join(", ") : "none";
