@@ -1,8 +1,7 @@
 /**
  * Maintainer-only: write src/policy/compat/license-name-table.json, the expression every folded
  * license name resolves to. Run via `task license-names:table` after a change to the published
- * names, the exclusions, or the folding; the diff is what the change does to labels. A name listed
- * under `scancode` resolves only a label that no guard in normalize.ts stops first.
+ * names, the exclusions, the guards, or the folding; the diff is what the change does to labels.
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

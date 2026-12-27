@@ -11,6 +11,7 @@ import { SCANCODE_LICENSE_NAMES } from "../policy/compat/data";
 import { EXCLUDED_NAMES, type ExcludedName } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
+import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
@@ -123,6 +124,11 @@ function joinsException(id: string): boolean {
   return DEPRECATED_ID_SUCCESSOR.get(id)?.exception !== undefined;
 }
 
+/** False for a name the guards or the stated-exception step take before the ScanCode lookup. */
+function isReachable(name: string): boolean {
+  return !namesNoLicense(name) && !hedgesResemblance(name) && !statesException(name);
+}
+
 /** Read an id→name map from the parsed spdx.json, whose every entry must carry a name. */
 export function narrowSpdxLicenseNames(raw: unknown): ReadonlyMap<string, string> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
@@ -154,6 +160,7 @@ export const SPDX_LICENSE_NAMES: ReadonlyMap<string, string> = narrowSpdxLicense
  * An SPDX name is listed whatever words it holds (`Good Luck With That Public License`). A
  * deprecated id that joins an exception, or a ScanCode name that states one, is left out: spelled
  * with spaces, `GPL-2.0 with GCC exception` does not say which registered GCC exception is meant.
+ * So is a ScanCode name a guard stops before any lookup (`CMU Style`), which could never resolve.
  */
 export const PUBLISHED_NAMES: readonly PublishedName[] = [
   ...namesOf(
@@ -165,10 +172,7 @@ export const PUBLISHED_NAMES: readonly PublishedName[] = [
   ),
   ...namesOf(
     "scancode",
-    Array.from(
-      SCANCODE_LICENSE_NAMES,
-      ([id, names]) => [id, names.filter((name) => !statesException(name))] as const,
-    ),
+    Array.from(SCANCODE_LICENSE_NAMES, ([id, names]) => [id, names.filter(isReachable)] as const),
   ),
 ];
 

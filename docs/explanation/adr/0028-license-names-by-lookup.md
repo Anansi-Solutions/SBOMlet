@@ -11,9 +11,9 @@ a library that guesses the closest id, did all of that translation.
 
 Its last step looks for a family word anywhere in the text. It reads "MIT No
 Attribution" as `MIT` and "Eclipse Public License 2.0" as `EPL-1.0`. The tool
-already rejects a guess that loses something the text states, which turns a
-wrong answer into "unknown" but never into the right one. The library has had no
-functional change since March 2023.
+already rejects a guess that loses something the text states, which makes a wrong
+answer "unknown" but never right. The library has had no functional change since
+March 2023.
 
 ## Decision drivers
 
@@ -37,25 +37,24 @@ We look the name up, in two lists whose authority decides their place:
 
 - **SPDX's ids and names** come first. SPDX assigns the ids, so its name for a
   license settles the matter, even one that says "NonCommercial" or "variant".
-- **ScanCode LicenseDB's names** describe a license text ("CMU Style"). They are
-  looked up only after the use-restriction and hedge guards.
+- **ScanCode LicenseDB's names** describe a license text. They come after the
+  use-restriction and hedge guards; a name those stop ("CMU Style") is not listed.
 
 A list of licenses is never looked up. A registry key such as `License ::` is
-dropped first, and "X (Y)" is a license when X and Y both name it. In "GPL 2.0 with Classpath exception" the
-license is looked up alone, and the exception is attached when it names one
-registered exception: "GPL-2.0 with GCC exception" leaves open which is meant.
+dropped first, and "X (Y)" is a license when X and Y both name it. In "GPL 2.0
+with Classpath exception" the license is looked up alone, and the exception is
+attached only when it names one registered exception.
 `spdx-correct` stays last, still guarded, for spellings such as "New BSD
 License". Only its results carry the `(corrected from "…")` note.
 
 Two spellings are one name when they differ in case, separators, "the", a final
 "license", the "version" before a number, or a final `.0`. Any other character
-counts, parentheses, `;` and `:` included, so "MIT (CMU)" is not `MIT-CMU`.
+counts, so "MIT (CMU)" is not `MIT-CMU`.
 
-Tests keep the table honest. They fail when a name stands for two licenses, when
-it states a family, version or later-versions grant its license does not carry,
-or when it leaves open which of several versions it means. Such a name is left
-out, with a reason, and never guessed. The resolved table is committed, so new data shows as a diff
-of the names it changes.
+Tests keep the table honest. They fail when a name stands for two licenses,
+states a term its license does not carry, or leaves open which version it means.
+Such a name is left out, with a reason, and never guessed. The resolved table is
+committed, so new data shows as a diff of the names it changes.
 
 ## Consequences
 
@@ -63,11 +62,12 @@ of the names it changes.
   outside both lists depend on a guess.
 - **Bad / cost:** upgrading changes outcomes. Labels that were unknown now
   resolve, so a `[[clarify]]` entry justified by `license-not-found` can become
-  stale, and the policy is rejected until the entry is removed.
+  stale, which rejects the policy. "GPLv3", guessed as `-or-later` before, is now
+  `-only`. "Apache License", guessed as `Apache-2.0`, is now an imprecise family.
 - **Bad / cost:** a vendored file, refreshed monthly with about 700 requests, and
   exclusions to review. Some leave out a correct name, such as "WTFPL 2.0".
-- **Neutral:** a GNU name with a version but no "or later" is the `-only` id, as
-  both lists have it, however the version is written ("GPLv3", "GPL 3.0").
+- **Neutral:** a listed GNU name with a version but no "or later" is the `-only`
+  id. An unlisted one, such as "GNU GPLv3", is still guessed as `-or-later`.
 
 ## See also
 

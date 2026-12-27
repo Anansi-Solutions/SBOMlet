@@ -173,27 +173,12 @@ const EXCLUSIONS: readonly Exclusion[] = [
         "European Space Agency Public License – v2.4 – Weak Copyleft (Type 2)",
         "ESA-PL-weak-copyleft-2.4",
       ],
-      ["X11-Style (DEC 2)", "HPND-DEC"],
-    ],
-  },
-  {
-    source: "scancode",
-    reason: "states the MIT family, which SPDX does not give the license",
-    names: [
-      ["MIT Old Style", "Advanced-Cryptics-Dictionary"],
-      ["MIT Old Style no advertising", "NTP"],
-      ["MIT Taylor Variant", "pkgconf"],
-      ["MIT Veillard Variant", "ISC-Veillard"],
-      ["MIT Xfig Variant", "Xfig"],
     ],
   },
   {
     source: "scancode",
     reason: "states the BSD family, which SPDX does not give the license",
-    names: [
-      ["Intel BSD - Export Control", "Intel"],
-      ["Purdue BSD-Style License", "lsof"],
-    ],
+    names: [["Intel BSD - Export Control", "Intel"]],
   },
   {
     source: "scancode",

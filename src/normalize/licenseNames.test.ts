@@ -24,6 +24,7 @@ import {
   AMBIGUOUS_FAMILY,
   DEBIAN_SHORTHAND,
   keepsStatedTerms,
+  normalizeRaw,
   PRECISE_LABEL_FIXUP,
   statedTerms,
 } from "./normalize";
@@ -102,6 +103,14 @@ describe("the license name table", () => {
     expect(renderLicenseNameTable(LICENSE_NAME_TABLE)).toBe(
       readFileSync(LICENSE_NAME_TABLE_PATH, "utf8"),
     );
+  });
+
+  test("every name in it resolves to its license when a package states it", () => {
+    const unresolved = [...LICENSE_NAME_TABLE.published.values()].filter(
+      ({ name, expression }) => normalizeRaw(asRawLicense(name)).expression !== expression,
+    );
+
+    expect(unresolved).toEqual([]);
   });
 
   test("no name stands for two licenses unless an exclusion settles it", () => {
