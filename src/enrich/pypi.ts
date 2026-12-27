@@ -10,8 +10,8 @@
  *      the whole BSD-3 text here), never an id, so it is rejected and falls through to the next
  *      layer.
  *   3. `info.classifiers` "License :: OSI Approved :: X" - a precise trove mapping is HIGH; an
- *      ambiguous classifier (BSD/Apache) yields the label text as raw, tagged LOW for optional
- *      `[[clarify]]` pinning.
+ *      ambiguous classifier (BSD, Apache, LGPL) yields the label text as raw, tagged LOW for
+ *      optional `[[clarify]]` pinning.
  *
  * The resolver returns ONLY the raw string - it never calls parse/correct. normalizeRaw downstream
  * is the single SPDX resolution authority (locked decision). Returns null when no layer yields a

@@ -10,8 +10,8 @@
  * `info.license` fail. Resolvers return the RAW SPDX string from this map; they never parse it
  * - normalizeRaw owns resolution downstream (the single SPDX resolution path).
  *
- * AMBIGUITY: the broad "BSD License" / "Apache Software License" classifiers do NOT carry a precise
- * SPDX id ("BSD License" could be 2- or 3-Clause). They are
+ * AMBIGUITY: the broad "BSD License", "Apache Software License" and versionless LGPL classifiers do
+ * NOT carry a precise SPDX id ("BSD License" could be 2- or 3-Clause). They are
  * deliberately absent from the map and reported by {@link isAmbiguousTroveClassifier}
  * so a resolver tags them LOW confidence for optional `[[clarify]]` pinning, never a silent HIGH
  * verdict.
@@ -22,7 +22,11 @@
 
 /** Literal classifier → SPDX id pairs; the single reviewable source. */
 export const TROVE_TO_SPDX: ReadonlyArray<readonly [classifier: string, spdx: string]> = [
-  ["License :: OSI Approved :: Python Software Foundation License", "Python-2.0"],
+  ["License :: OSI Approved :: Python Software Foundation License", "PSF-2.0"],
+  [
+    "License :: OSI Approved :: CeCILL-2.1 Free Software License Agreement (CECILL-2.1)",
+    "CECILL-2.1",
+  ],
   ["License :: OSI Approved :: ISC License (ISCL)", "ISC"],
   ["License :: OSI Approved :: MIT License", "MIT"],
   ["License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"],
@@ -34,12 +38,13 @@ const TROVE_MAP: ReadonlyMap<string, string> = new Map(TROVE_TO_SPDX);
 /**
  * Broad classifiers whose SPDX id is genuinely ambiguous - the SPDX id cannot
  * be determined from the classifier alone ("BSD License" is 2- or 3-Clause;
- * "Apache Software License" omits the version). A resolver that falls back to one of these must tag
- * the result LOW confidence.
+ * "Apache Software License" and the LGPL one omit the version). A resolver that falls back to one
+ * of these must tag the result LOW confidence.
  */
 const AMBIGUOUS_TROVE = new Set<string>([
   "License :: OSI Approved :: BSD License",
   "License :: OSI Approved :: Apache Software License",
+  "License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)",
 ]);
 
 /** SPDX id for a precise trove classifier, or undefined when unmapped. */

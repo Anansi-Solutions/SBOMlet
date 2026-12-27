@@ -324,6 +324,14 @@ const EXCLUSIONS: readonly Exclusion[] = [
   },
   {
     source: "ort",
+    reason: "names the license after its project; this project's own list states it instead",
+    names: [
+      ["Bouncy Castle Licence", "MIT"],
+      ["Bouncy Castle License", "MIT"],
+    ],
+  },
+  {
+    source: "ort",
     reason: "spells out the GPL after an abbreviation of the LGPL",
     names: [["GNU LGP (GNU General Public License), V2 or later", "LGPL-2.0-or-later"]],
   },
@@ -452,8 +460,6 @@ const EXCLUSIONS: readonly Exclusion[] = [
     reason: "names a product or project, not its license",
     names: [
       ["Bouncy", "MIT"],
-      ["Bouncy Castle Licence", "MIT"],
-      ["Bouncy Castle License", "MIT"],
       ["bouncy-license", "MIT"],
       ["CUP Parser Generator Copyright Notice, License, and Disclaimer", "HPND"],
       [

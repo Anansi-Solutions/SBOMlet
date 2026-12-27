@@ -43,6 +43,36 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     reason: "Expat is the MIT text, and the parenthetical only explains the name",
   },
   {
+    name: "Bouncy Castle License",
+    id: "MIT",
+    reason: "the Bouncy Castle licence is the MIT text",
+  },
+  {
+    name: "Go License",
+    id: "BSD-3-Clause",
+    reason: "the license of the Go project is the 3-clause BSD text",
+  },
+  {
+    name: "ASL 1.1",
+    id: "Apache-1.1",
+    reason: "Fedora's short name for the Apache Software License 1.1",
+  },
+  {
+    name: "GFDL-NIV-1.3+",
+    id: "GFDL-1.3-no-invariants-or-later",
+    reason: "Debian's short name: GFDL 1.3 or later with no invariant sections",
+  },
+  {
+    name: "Perl Artistic v2",
+    id: "Artistic-2.0",
+    reason: "version 2 of Perl's Artistic License is the Artistic License 2.0",
+  },
+  {
+    name: "CeCILL-2.1 Free Software License Agreement (CECILL-2.1)",
+    id: "CECILL-2.1",
+    reason: "the text of PyPI's classifier for CeCILL 2.1",
+  },
+  {
     name: "Original BSD License",
     id: "BSD-4-Clause",
     reason: 'SPDX names BSD-4-Clause the BSD 4-Clause "Original" or "Old" License',

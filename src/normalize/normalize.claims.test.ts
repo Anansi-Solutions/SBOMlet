@@ -167,6 +167,19 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     });
   });
 
+  test.each([
+    "License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)",
+    "GNU Library or Lesser General Public License (LGPL)",
+    "GNU Lesser Public License",
+  ])("%p states no version, so it is the imprecise LGPL family", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: null,
+      source: "generator",
+      imprecise: true,
+      impreciseFamily: "LGPL",
+    });
+  });
+
   test("the spelled-out GPL and AGPL family names (both spellings) are imprecise families too", () => {
     for (const [raw, family] of [
       ["GNU General Public License", "GPL"],

@@ -126,6 +126,8 @@ export const AMBIGUOUS_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
   // POMs carry exactly these labels.
   ["gnu general public", "GPL"],
   ["gnu lesser general public", "LGPL"],
+  ["gnu lesser public", "LGPL"],
+  ["gnu library or lesser general public", "LGPL"],
   ["gnu affero general public", "AGPL"],
   ["eupl", "EUPL"],
 ]);
