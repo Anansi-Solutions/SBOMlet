@@ -38,12 +38,11 @@ We look the name up, in two lists whose authority decides their place:
 - **SPDX's ids and names** come first. SPDX assigns the ids, so its name for a
   license settles the matter, even one that says "NonCommercial" or "variant".
 - **ScanCode LicenseDB's names** describe a license text ("CMU Style"). They are
-  looked up only after the use-restriction, hedge and stated-exception guards.
+  looked up only after the use-restriction and hedge guards.
 
-A comma list is never looked up. SPDX's names are listed whatever words they
-contain, such as "Good Luck With That Public License". An SPDX id or ScanCode
-name that states an exception is not: written with spaces, "GPL-2.0 with GCC
-exception" leaves open which GCC exception is meant.
+A comma list is never looked up. In "GPL 2.0 with Classpath exception" the
+license is looked up alone, and the exception is attached when it names one
+registered exception: "GPL-2.0 with GCC exception" leaves open which is meant.
 `spdx-correct` stays last, still guarded, for spellings such as "New BSD
 License". Only its results carry the `(corrected from "…")` note.
 

@@ -360,6 +360,52 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   ])("the exception %p states is the one registered exception id it names: %p", (raw, expected) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    ["GPL 2.0 with Classpath exception", "GPL-2.0-with-classpath-exception"],
+    ["GPL v2 with Classpath Exception", "GPL-2.0-with-classpath-exception"],
+    [
+      "GNU General Public License v2.0 with Classpath exception",
+      "GPL-2.0-with-classpath-exception",
+    ],
+    ["GPL 2.0 with font exception", "GPL-2.0-with-font-exception"],
+    ["GPL 3.0 with GCC exception 3.1", "GPL-3.0-with-GCC-exception"],
+    ["GPL 3.0 with autoconf exception 3.0", "GPL-3.0-with-autoconf-exception"],
+    ["GPL 2.0 with bison exception 2.2", "GPL-2.0-with-bison-exception"],
+    ["Apache 2.0 with LLVM exception", "Apache-2.0 WITH LLVM-exception"],
+    ["MPL 2.0 with no copyleft exception", "MPL-2.0-no-copyleft-exception"],
+    ["MPL 2.0, no copyleft exception", "MPL-2.0-no-copyleft-exception"],
+  ])("%p is the license its registered spelling %p is", (raw, registered) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canonicalizeExpression(asRawLicense(registered)),
+      source: "named",
+    });
+  });
+
+  test.each([
+    ["GPL 2.0 with GCC exception", "GPL-2.0 with GCC exception"],
+    ["GPL 3.0 with GCC exception", "GPL-3.0 with GCC exception"],
+    ["GPL 2.0 with autoconf exception", "GPL-2.0 with autoconf exception"],
+    ["GPL 3.0 with autoconf exception", "GPL-3.0 with autoconf exception"],
+    ["GPL 2.0 with bison exception", "GPL-2.0 with bison exception"],
+    ["GPL 2.0 with classpath exception", "GPL-2.0 with classpath exception"],
+    ["GPL 3.0 with classpath exception", "GPL-3.0 with classpath exception"],
+    ["GPL 2.0 with font exception", "GPL-2.0 with font exception"],
+    ["Apache 2.0 with LLVM exception", "Apache-2.0-with-LLVM-exception"],
+    ["MPL 2.0 with no copyleft exception", "MPL-2.0-with-no-copyleft-exception"],
+  ])("%p and %p are read alike", (spaced, hyphenated) => {
+    const result = normalizeRaw(asRawLicense(spaced));
+
+    expect(result).toEqual(normalizeRaw(asRawLicense(hyphenated)));
+    expect(result.expression ?? result.impreciseFamily).toBeTruthy();
+  });
+
+  test("an exception stated for a license no table lists is attached to the guessed one", () => {
+    expect(normalizeRaw(asRawLicense("GNU GPL v2 with Classpath exception"))).toEqual({
+      expression: canon("GPL-2.0-only WITH Classpath-exception-2.0"),
       source: "corrected",
     });
   });
@@ -372,6 +418,10 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     ["GPL-2.0 with bison exception", "GPL"],
     ["BSD with advertising", "BSD"],
     ["GPL-2.0 with linking exception", "GPL"],
+    ["LGPL-2.1-with-linking-exception", "LGPL"],
+    ["GPL2 w/ CPE", "GPL"],
+    ["GNU General Public License v3.0 w/Runtime Library exception", "GPL"],
+    ["GPL with Classpath exception", "GPL"],
     ["Apache 2.0 with linking exception", "Apache"],
   ] as const)(
     "%p states an exception that names no single registered id, so it is the imprecise %p family",
@@ -398,16 +448,12 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   });
 
   test.each([
-    "GPL2 w/ CPE",
     "CDDL + GPLv2 with classpath exception",
-    "LGPL-2.1-with-linking-exception",
-    "GNU General Public License v3.0 w/Runtime Library exception",
-  ])(
-    "%p states an exception the correction cannot attach to the license it names, so it is unknown",
-    (raw) => {
-      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
-    },
-  );
+    "MIT-0 with linking exception",
+    "LicenseRef-Example with classpath exception",
+  ])("%p states an exception that cannot be attached to one license, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
 
   test("every registered SPDX exception id names at least one word to match a label against", () => {
     const ids = JSON.parse(

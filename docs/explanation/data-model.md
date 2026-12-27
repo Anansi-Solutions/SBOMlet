@@ -245,9 +245,8 @@ the honest-residual principle.
 lookup: a name SPDX publishes, such as `"Apache License, Version 2.0"` for
 `Apache-2.0`; a name ScanCode LicenseDB publishes, when the value carries no use
 restriction or hedge; or a built-in entry such as Debian's `"Expat"` for `MIT`.
-A value that states an exception is `named` only when it is SPDX's own name for
-a license, such as `"GNU General Public License v2.0 w/Classpath exception"`, or
-the built-in MySQL label. `corrected` means no table lists the value and
+A value that states an exception is `named` when the license it names before the
+`with` is. `corrected` means no table lists the value and
 `spdx-correct` guessed the id it means, turning `"New BSD License"` into
 `BSD-3-Clause`. When several
 claims combine, one corrected claim makes the finding `corrected`, and otherwise
@@ -262,7 +261,7 @@ license, and the tool does not interpret it. An exception the value states is at
 when it names exactly one registered SPDX exception id, so `"GPLv2 with
 Classpath Exception"` is `GPL-2.0-only WITH Classpath-exception-2.0`; one that
 names none or several, such as `"GPL-2.0 with GCC exception"`, leaves the
-`imprecise` family the value names, or `none`. `none` means genuinely
+`imprecise` family of the license, or `none`. `none` means genuinely
 unknown: no license could be determined, `expression` is `null`, and
 `impreciseFamily` is absent. `imprecise` means an ambiguous family label was
 observed, such as `"BSD"`, `"Apache Software License"`, or a bare `"GPL"`, that

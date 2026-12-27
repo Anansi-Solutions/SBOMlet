@@ -304,17 +304,19 @@ up to 5,000. Otherwise `normalizeRaw` tries, in order:
 3. precise-label and Debian shorthand fixups that no published name covers;
 4. unknown for a comma-separated list of licenses;
 5. an exact lookup in SPDX's license ids and names, which ignores case, separators,
-   and words such as "the" and "version"; an id spelled with an exception
-   (`GPL-2.0 with GCC exception`) is left to step 6;
-6. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, a
-   hedged family label is imprecise, and a stated exception must name one
-   registered SPDX exception;
-7. the same lookup in the names ScanCode LicenseDB publishes, unless the label
-   states an exception; a name the table leaves out on purpose
+   and words such as "the" and "version";
+6. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
+   a hedged family label is imprecise;
+7. the same lookup in the names ScanCode LicenseDB publishes; a name the table leaves out on purpose
    (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
 8. a guarded `spdx-correct` guess;
 9. otherwise unknown.
+
+A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
+SPDX name skips steps 7 and 8. The license before the `with` goes through the same
+steps, and the exception is attached when it names one registered SPDX exception;
+otherwise the label is the imprecise family of that license, or unknown.
 
 Step 2 applies the [honest-residual](../glossary.md#honest-residual) rule: the
 tool surfaces "this is some BSD" as a visible gap rather than inventing a clause

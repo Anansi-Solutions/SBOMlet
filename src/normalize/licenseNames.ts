@@ -11,7 +11,7 @@ import { SCANCODE_LICENSE_NAMES } from "../policy/compat/data";
 import { EXCLUDED_NAMES, type ExcludedName } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
-import { DEPRECATED_IDS_KEPT } from "./spdxCasing";
+import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
 
@@ -91,9 +91,9 @@ function namesOf(
   );
 }
 
-/** `names` without those that state an exception. */
-function withoutStatedExceptions(names: readonly string[]): readonly string[] {
-  return names.filter((name) => !statesException(name));
+/** True for a deprecated id that joins a license and an exception: `GPL-2.0-with-GCC-exception`. */
+function joinsException(id: string): boolean {
+  return DEPRECATED_ID_SUCCESSOR.get(id)?.exception !== undefined;
 }
 
 /** Read an id→name map from the parsed spdx.json, whose every entry must carry a name. */
@@ -124,23 +124,23 @@ export const SPDX_LICENSE_NAMES: ReadonlyMap<string, string> = narrowSpdxLicense
 /**
  * Every published name before exclusions: SPDX ids and names, then ScanCode's names.
  *
- * An SPDX name is listed whatever words it holds (`Good Luck With That Public License`). An id or a
- * ScanCode name that states an exception is left out: spelled with spaces, `GPL-2.0 with GCC
- * exception` does not say which of the registered GCC exceptions is meant.
+ * An SPDX name is listed whatever words it holds (`Good Luck With That Public License`). A
+ * deprecated id that joins an exception, or a ScanCode name that states one, is left out: spelled
+ * with spaces, `GPL-2.0 with GCC exception` does not say which registered GCC exception is meant.
  */
 export const PUBLISHED_NAMES: readonly PublishedName[] = [
   ...namesOf(
     "spdx",
     Array.from(
       SPDX_LICENSE_NAMES,
-      ([id, name]) => [id, [...withoutStatedExceptions([id]), name]] as const,
+      ([id, name]) => [id, joinsException(id) ? [name] : [id, name]] as const,
     ),
   ),
   ...namesOf(
     "scancode",
     Array.from(
       SCANCODE_LICENSE_NAMES,
-      ([id, names]) => [id, withoutStatedExceptions(names)] as const,
+      ([id, names]) => [id, names.filter((name) => !statesException(name))] as const,
     ),
   ),
 ];

@@ -278,8 +278,8 @@ The normalizer turns a raw [license claim](../glossary.md#license-claim) into a
 provenance. Each claim runs through a fixed sequence: an exact SPDX parse, then
 an imprecise-family intercept, a precise-label fixup, a Debian/DEP-5 shorthand
 map, a check for a comma-separated list, an exact lookup in SPDX's license names,
-the use-restriction, hedge and stated-exception guards, an exact lookup in
-ScanCode LicenseDB's names, a guarded `spdx-correct` guess, and finally unknown. It relies on
+the use-restriction and hedge guards, an exact lookup in ScanCode LicenseDB's
+names, a guarded `spdx-correct` guess, and finally unknown. It relies on
 `spdx-expression-parse`, `spdx-license-list`, `spdx-correct`, and
 `spdx-satisfies`. Hostile or malformed input degrades to an unknown finding
 rather than crashing. [ADR-0028](adr/0028-license-names-by-lookup.md) records why

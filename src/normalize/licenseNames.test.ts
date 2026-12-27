@@ -130,13 +130,16 @@ describe("the license name table", () => {
     }
   });
 
-  test("only an official SPDX name may state an exception", () => {
-    const officialNames = new Set(SPDX_LICENSE_NAMES.values());
+  test("only an official SPDX name or a current SPDX id may state an exception", () => {
+    const official = new Set([
+      ...SPDX_LICENSE_NAMES.values(),
+      ...[...SPDX_LICENSE_NAMES.keys()].filter((id) => !DEPRECATED_ID_SUCCESSOR.has(id)),
+    ]);
     const stating = [...LICENSE_NAME_TABLE.published].filter(([key]) => statesException(key));
 
     expect(stating.length).toBeGreaterThan(0);
     expect(
-      stating.filter(([, { source, name }]) => source !== "spdx" || !officialNames.has(name)),
+      stating.filter(([, { source, name }]) => source !== "spdx" || !official.has(name)),
     ).toEqual([]);
   });
 

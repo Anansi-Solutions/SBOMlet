@@ -2,10 +2,10 @@
  * Raw license claim → LicenseFinding with mandatory provenance.
  *
  * Pipeline per claim: raw → exact SPDX parse → imprecise-family intercept → literal fixups → comma
- * lists → SPDX's license names → use-restriction, hedge and stated-exception guards → ScanCode's
- * license names → spdx-correct guess → unknown. SPDX assigns the ids, so its names outrank the
- * guards; ScanCode's names describe a text and do not. correct() never sees input an earlier step
- * resolves, so only its own guesses carry source "corrected".
+ * lists → SPDX's license names → use-restriction and hedge guards → ScanCode's license names →
+ * spdx-correct guess → unknown. A label that states an exception has the license before its `with`
+ * read by the same steps. correct() never sees input an earlier step resolves, so only its own
+ * guesses carry source "corrected".
  *
  * License strings are third-party-controlled data. Hostile or malformed input degrades to an
  * unknown finding - the run never crashes (skip-don't-throw). The UNLICENSED/SEE-LICENSE-IN guard
@@ -45,12 +45,7 @@ import {
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
-import {
-  excludedNameOf,
-  foldLicenseName,
-  publishedNameOf,
-  type PublishedName,
-} from "./licenseNames";
+import { excludedNameOf, foldLicenseName, publishedNameOf } from "./licenseNames";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
 
@@ -254,38 +249,41 @@ function hedgedResult(label: string): NormalizeResult {
 }
 
 /**
- * The correction of a label that states an exception: the license spdx-correct reads from it, which
- * must keep the family, version and or-later grant stated before the `with`, `WITH` the one
- * registered exception id the words after it name. `GPLv2 with Classpath Exception` is
- * `GPL-2.0-only WITH Classpath-exception-2.0`: the `-only` or `-or-later` is spdx-correct's
- * reading, never added here. An exception naming no single registered id is the hedged family.
+ * The result for a label that attaches an exception to a license: the license named before the
+ * `with`, `WITH` the one registered exception id the words after it name. `GPL 2.0 with Classpath
+ * Exception` is `GPL-2.0-only WITH Classpath-exception-2.0`. Some licenses carry their exception in
+ * their own id: `MPL 2.0 with no copyleft exception` is `MPL-2.0-no-copyleft-exception`. An
+ * exception that names no single registered id leaves only the family of the license.
  */
-function correctedWithStatedException(raw: string, corrected: string): NormalizeResult {
-  const connector = EXCEPTION_CONNECTOR.exec(raw);
-  const licensePart = connector === null ? raw : raw.slice(0, connector.index);
-  const exceptionPart = connector === null ? "" : raw.slice(connector.index + connector[0].length);
-  const license = singleLicense(corrected);
+function withStatedException(label: string): NormalizeResult {
+  const connector = EXCEPTION_CONNECTOR.exec(label);
+  const licensePart = connector === null ? label : label.slice(0, connector.index);
+  const exceptionPart =
+    connector === null ? "" : label.slice(connector.index + connector[0].length);
+  const read = byName(licensePart) ?? guessed(licensePart);
+  const license = read.expression === null ? undefined : singleLicense(read.expression);
 
-  if (license === undefined || !keepsStatedTerms(licensePart, renderNode(license))) {
-    return UNKNOWN_RESULT;
+  if (license === undefined) {
+    return read.imprecise ? read : UNKNOWN_RESULT;
   }
 
   const exception = registeredExceptionNamedBy(exceptionPart);
 
   if (exception === undefined) {
-    return hedgedResult(licensePart);
+    const combined = statesException(exceptionPart)
+      ? publishedNameOf(`${license.license} ${exceptionPart}`)
+      : undefined;
+
+    return combined === undefined
+      ? hedgedResult(license.license)
+      : { expression: combined.expression, source: "named" };
   }
 
-  const expression = renderNode({ ...license, exception });
+  const text = renderNode({ ...license, exception });
+  const joined = exactExpression(text); // a LicenseRef takes no exception
 
-  try {
-    parse(expression);
-  } catch {
-    return UNKNOWN_RESULT;
-  }
-
-  return keepsStatedTerms(raw, expression)
-    ? { expression: canonicalizeExpression(asRawLicense(expression)), source: "corrected" }
+  return joined !== undefined && keepsStatedTerms(label, text)
+    ? { ...joined, source: read.source === "corrected" ? "corrected" : "named" }
     : UNKNOWN_RESULT;
 }
 
@@ -331,94 +329,56 @@ function familyResult(family: LicenseFamily | undefined): NormalizeResult {
     : { expression: null, source: "generator", imprecise: true, impreciseFamily: family };
 }
 
-/**
- * The outcome for a label that is no SPDX name: unknown when {@link namesNoLicense}, the imprecise
- * family when hedged, the stated exception when it attaches one, else the license of the ScanCode
- * name it spells, else a spdx-correct guess that keeps every term the label states. A name the
- * table leaves out on purpose is never guessed.
- */
-function guardedResult(label: string, published: PublishedName | undefined): NormalizeResult {
-  if (namesNoLicense(label)) {
-    return UNKNOWN_RESULT;
-  }
-
-  if (hedgesResemblance(label)) {
-    return hedgedResult(label);
-  }
-
-  if (published !== undefined && !statesException(label)) {
-    return { expression: published.expression, source: "named" };
-  }
-
-  const excluded = excludedNameOf(label);
-
-  if (excluded !== undefined) {
-    return familyResult(excluded.family);
-  }
-
+/** The license spdx-correct guesses for `label`, kept only when it holds every term stated. */
+function guessed(label: string): NormalizeResult {
   const guess = spdxCorrectGuess(label);
 
-  if (guess === null) {
-    return UNKNOWN_RESULT;
-  }
-
-  if (statesException(label)) {
-    return correctedWithStatedException(label, guess);
-  }
-
-  if (keepsStatedTerms(label, guess)) {
-    try {
-      parse(guess); // belt-and-braces: corrected output must parse
-      return { expression: canonicalizeExpression(asRawLicense(guess)), source: "corrected" };
-    } catch {
-      /* corrected output unparseable - treat as unknown */
-    }
-  }
-
-  return UNKNOWN_RESULT;
-}
-
-/**
- * Normalize one raw license string: exact parse first, an imprecise-family intercept, the literal
- * fixups, an exact lookup of published license names, then a guarded spdx-correct guess, else
- * unknown. Comma lists, riders, proprietary markers, version ranges, and corrections that drop a
- * family, version, or or-later grant the label states are never accepted; a stated exception is
- * kept only as the one registered exception id it names; a hedged family label (`BSD-like`) is that
- * imprecise family. `[[clarify]]` is the escape hatch.
- *
- * Every non-null result is CANONICAL: the resolved text flows through {@link
- * canonicalizeExpression} before it leaves, so there is no intermediate verbatim-normalized state
- * - a compound claim exits flattened/deduped/absorbed/sorted, a single id verbatim. Callers
- * therefore receive the single resolved-and-canonical license state directly.
- */
-export function normalizeRaw(raw: RawLicense): NormalizeResult {
-  const trimmed = raw.trim();
-
-  if (trimmed === "" || trimmed.length > MAX_EXPRESSION_LENGTH) {
+  if (guess === null || !keepsStatedTerms(label, guess)) {
     return UNKNOWN_RESULT;
   }
 
   try {
-    parse(trimmed);
-    return { expression: canonicalizeExpression(asRawLicense(trimmed)), source: "generator" }; // exact
+    parse(guess);
   } catch {
-    /* fall through */
-  }
-
-  if (trimmed.length > MAX_LABEL_LENGTH) {
     return UNKNOWN_RESULT;
   }
 
-  // Intercept an ambiguous family label BEFORE correct() can fabricate a clause count.
-  // Present-but-imprecise - never the guess, never unknown.
+  return { expression: canonicalizeExpression(asRawLicense(guess)), source: "corrected" };
+}
+
+/** `text` read as an SPDX expression, or undefined when it is none. */
+function exactExpression(text: string): NormalizeResult | undefined {
+  try {
+    parse(text);
+  } catch {
+    return undefined;
+  }
+
+  return { expression: canonicalizeExpression(asRawLicense(text)), source: "generator" };
+}
+
+/**
+ * What the published data and the guards say about `label`, or undefined when neither knows it.
+ * Never a guess. SPDX assigns the ids, so its names outrank the guards; ScanCode's names describe a
+ * text and do not.
+ */
+function byName(label: string): NormalizeResult | undefined {
+  const trimmed = label.trim();
+  const exact = exactExpression(trimmed);
+
+  if (exact !== undefined) {
+    return exact;
+  }
+
+  // A bare family is present but imprecise: never a guessed clause count, never unknown.
   const family = AMBIGUOUS_FAMILY.get(foldLicenseName(trimmed));
 
   if (family !== undefined) {
     return familyResult(family);
   }
 
-  const folded = trimmed.toLowerCase();
-  const fixup = PRECISE_LABEL_FIXUP.get(folded) ?? DEBIAN_SHORTHAND.get(folded);
+  const lowerCased = trimmed.toLowerCase();
+  const fixup = PRECISE_LABEL_FIXUP.get(lowerCased) ?? DEBIAN_SHORTHAND.get(lowerCased);
 
   if (fixup !== undefined) {
     return { expression: canonicalizeExpression(asRawLicense(fixup)), source: "named" };
@@ -430,9 +390,52 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
 
   const published = publishedNameOf(trimmed);
 
-  return published?.source === "spdx"
-    ? { expression: published.expression, source: "named" }
-    : guardedResult(trimmed, published);
+  if (published?.source === "spdx") {
+    return { expression: published.expression, source: "named" };
+  }
+
+  if (namesNoLicense(trimmed)) {
+    return UNKNOWN_RESULT;
+  }
+
+  if (hedgesResemblance(trimmed)) {
+    return hedgedResult(trimmed);
+  }
+
+  if (statesException(trimmed)) {
+    return undefined;
+  }
+
+  if (published !== undefined) {
+    return { expression: published.expression, source: "named" };
+  }
+
+  const excluded = excludedNameOf(trimmed);
+
+  return excluded === undefined ? undefined : familyResult(excluded.family);
+}
+
+/**
+ * Normalize one raw license string: what its name says, else the license and exception it states,
+ * else a guarded spdx-correct guess, else unknown. `[[clarify]]` is the escape hatch.
+ *
+ * Every non-null result is CANONICAL: the resolved text flows through {@link
+ * canonicalizeExpression} before it leaves, so there is no intermediate verbatim-normalized state
+ * - a compound claim exits flattened/deduped/absorbed/sorted, a single id verbatim. Callers
+ * therefore receive the single resolved-and-canonical license state directly.
+ */
+export function normalizeRaw(raw: RawLicense): NormalizeResult {
+  const label = raw.trim();
+
+  if (label === "" || label.length > MAX_EXPRESSION_LENGTH) {
+    return UNKNOWN_RESULT;
+  }
+
+  if (label.length > MAX_LABEL_LENGTH) {
+    return exactExpression(label) ?? UNKNOWN_RESULT;
+  }
+
+  return byName(label) ?? (statesException(label) ? withStatedException(label) : guessed(label));
 }
 
 const UNKNOWN_FINDING: LicenseFinding = {
