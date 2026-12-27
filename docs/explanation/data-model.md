@@ -187,7 +187,7 @@ or the [enrichment](../glossary.md#enrichment-and-the-enrichment-cache) stage em
 interface LicenseClaim {
   raw: string; // verbatim asserted value
   kind: LicenseClaimKind; // "spdx-id" | "name" | "expression"
-  source: LicenseClaimSource; // "generator" | "corrected" | "curated" | "override" | "registry" | "scancode"
+  source: LicenseClaimSource; // "generator" | "curated" | "override" | "registry" | "scancode"
 }
 ```
 
@@ -204,8 +204,7 @@ entry whose only value is blank carries no claim.
 The enrichment stage appends `"registry"` when a registry response supplies a
 license for an otherwise-unknown package, and the ScanCode assessment stage
 appends `"scancode"` when its source scan reads one, so either can be traced
-back. `"corrected"`, `"curated"`, and `"override"` are reserved values on the
-type.
+back. `"curated"` and `"override"` are reserved values on the type.
 
 A package keeps every distinct claim. Claims are deduped structurally by their
 `(kind, source, raw)` triple, NUL-joined so distinct fields can never collide.
@@ -224,8 +223,8 @@ run; without `--policy` the field is absent.
 | ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `expression`           | `string \| null`     | Full normalized SPDX expression. `null` means unknown or imprecise — an [imprecise family](../glossary.md#imprecise-family) is not a valid SPDX expression and is never emitted as one. |
 | `elected`              | `string \| null`     | The elected branch as a rendered canonical string, such as the permissive branch of an `OR`. `null` when unknown or imprecise.                                                       |
-| `source`               | `LicenseClaimSource` | `"generator"` for an exact parse, a name lookup, or unknown, `"scancode"` when a ScanCode assessment became the finding, or `"corrected"`, `"registry"`, or `"override"` for a clarify or builtin. |
-| `confidence`           | `FindingConfidence`  | `"exact" \| "named" \| "corrected" \| "none" \| "imprecise"` — see below.                                                                                                                      |
+| `source`               | `LicenseClaimSource` | `"generator"` for an exact parse, a name lookup, or unknown, `"scancode"` when a ScanCode assessment became the finding, or `"registry"` or `"override"` for a clarify or builtin. |
+| `confidence`           | `FindingConfidence`  | `"exact" \| "named" \| "none" \| "imprecise"` — see below.                                                                                                                      |
 | `impreciseFamily?`     | `string`             | The faithful ambiguous family label (`"BSD"`, `"Apache"`, `"GPL"`). Present only when `confidence` is `"imprecise"`.                                                                |
 | `overrideRule?`        | `string`             | The citation for a tool-level builtin override that decided this finding, such as `"override:builtin[3]"`. A project `[[clarify]]` keeps its own citation instead, so this is absent for those. |
 | `staleOverride?`       | `StaleOverride`      | Set when a source no longer reports what an override recorded for it. The override is not applied, and the engine fails the gate loudly.                                             |
@@ -233,30 +232,27 @@ run; without `--policy` the field is absent.
 | `observedExpressions?` | `readonly string[]`  | The set of every observed per-claim precise expression, deduped and sorted. The deny terminal also reads this so a denied member is seen even when combination elected an imprecise family or collapsed to unknown. |
 | `conflict?`            | `AssessmentConflict` | Set when the in-depth ScanCode assessment disagrees with a quick-check claim. Carries the assessed expression and the disagreeing members, and drives a `conflict:scancode` fail. Absent when no ScanCode claim exists or the assessment agrees. |
 | `unrecognizedTokens?`  | `readonly string[]`  | Non-normalizable tokens surfaced for a non-gating `os`-scope partial finding only. Advisory: never enters `expression`, never gates.                                                |
-| `correctedFrom?`       | `readonly string[]`  | The raw labels a correction rewrote into `expression`, sorted. Present only when `confidence` is `"corrected"`; the License column shows them. |
 
 ### Why `imprecise` is not `none`
 
-`FindingConfidence` has five values, and the line between the last two carries
+`FindingConfidence` has four values, and the line between the last two carries
 the honest-residual principle.
 
 `exact` means the raw value parsed as a valid SPDX expression verbatim.
 `named` means the raw value is a known name of the license, found by exact
 lookup: a name SPDX publishes, such as `"Apache License, Version 2.0"` for
-`Apache-2.0`; a name ScanCode LicenseDB publishes, when the value carries no use
-restriction or hedge; or a built-in entry such as Debian's `"Expat"` for `MIT`.
+`Apache-2.0`; a name ScanCode LicenseDB or the OSS Review Toolkit publishes, when
+the value carries no use restriction or hedge; a name without its version, such as
+`"CC0"`, when 1.0 is the only version SPDX registers; a web address listed for one
+license; or a built-in entry such as Debian's `"MIT/X11"` for `MIT`.
 A value that states an exception is `named` when the license it names before the
-`with` is. `corrected` means no table lists the value and
-`spdx-correct` guessed the id it means, turning `"New BSD License"` into
-`BSD-3-Clause`. When several
-claims combine, one corrected claim makes the finding `corrected`, and otherwise
-one named claim makes it `named`. A correction is kept only
-when the corrected id keeps every family, version, and or-later grant the value
-states; one that would drop any of them, such as `"MIT/GPL"` to
-`GPL-3.0-or-later`, or a value carrying a rider such as `"MIT AND
-Commons-Clause"`, leaves the finding `none`, and a hedged family such as
-`"BSD-like"` is `imprecise`. A value with a comparison mark (`<`, `>`, `=`, `≤`,
-`≥`, `≠`) is `none` too: `"GPL (>= 2.0)"` states a range of versions, not a
+`with` is. When several claims combine, one named claim makes the finding `named`.
+
+A value no list or rule covers is `none`, however close it is to a listed name. So
+is one that names two families (`"MIT/GPL"`) or carries a rider (`"MIT AND
+Commons-Clause"`). A hedged family such as `"BSD-like"` is `imprecise`. A value
+with a comparison mark (`<`, `>`, `=`, `≤`, `≥`, `≠`) is `none` too: `"GPL (>=
+2.0)"` states a range of versions, not a
 license, and the tool does not interpret it. An exception the value states is attached only
 when it names exactly one registered SPDX exception id, so `"GPLv2 with
 Classpath Exception"` is `GPL-2.0-only WITH Classpath-exception-2.0`; one that
@@ -275,9 +271,9 @@ is a license, an under-specified one that a `[[clarify]]`
 absence of any license signal at all. The policy engine routes them differently.
 An imprecise family is checked against the `COULD_BE_COPYLEFT_FAMILIES` token set
 and surfaced as a warn, so a [copyleft](../glossary.md#copyleft)-looking family is
-not silently passed; a `none` finding goes to the unknown-handling lane. Guessing
-is forbidden for a concrete reason: `spdx-correct("GPL")` would return
-`GPL-3.0-or-later`, a wrong copyleft id. See
+not silently passed; a `none` finding goes to the unknown-handling lane. The tool
+never guesses an id, because reading a bare `"GPL"` as `GPL-3.0-or-later` would
+state a version the package never named. See
 [design-principles](design-principles.md).
 
 ### Why two `observed*` fields feed deny

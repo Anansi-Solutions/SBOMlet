@@ -71,10 +71,11 @@ describe("a long hostile label takes linear time", () => {
 
 describe("the length bounds", () => {
   test("a label of 500 characters is read, a longer one is unknown", () => {
-    const marked = (length: number): RawLicense => asRawLicense("MIT".padEnd(length, "!"));
+    const spaced = (length: number): RawLicense =>
+      asRawLicense(`MIT${"License".padStart(length - "MIT".length)}`);
 
-    expect(widen(normalizeRaw(marked(500)).expression)).toBe("MIT");
-    expect(normalizeRaw(marked(501))).toEqual({ expression: null, source: "generator" });
+    expect(widen(normalizeRaw(spaced(500)).expression)).toBe("MIT");
+    expect(normalizeRaw(spaced(501))).toEqual({ expression: null, source: "generator" });
   });
 
   test("an SPDX expression may be longer than a name, up to 5,000 characters", () => {

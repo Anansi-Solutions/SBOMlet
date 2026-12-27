@@ -30,8 +30,8 @@ const NO_LICENSE_NAMED = [
 ];
 
 /**
- * True when `label` must stay unknown although it may mention a license. spdx-correct would drop
- * the restriction or the hedge, and read `UNLICENSED` as the public-domain Unlicense.
+ * True when `label` must stay unknown although it may mention a license. The published names record
+ * neither restrictions nor hedges, and ORT's read `UNLICENSED` as the Unlicense.
  */
 export function namesNoLicense(label: string): boolean {
   return NO_LICENSE_NAMED.some((re) => re.test(label)) || comparesVersions(label);

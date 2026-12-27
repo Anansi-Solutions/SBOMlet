@@ -277,24 +277,23 @@ The normalizer turns a raw [license claim](../glossary.md#license-claim) into a
 [license finding](../glossary.md#license-finding) that carries its own
 provenance. A registry key in front of the claim, such as `License ::`, is dropped,
 and a name repeated in parentheses, as in `MIT License (MIT)`, is read once. Each
-claim then runs through a fixed sequence: an exact SPDX parse, then
-an imprecise-family intercept, a precise-label fixup, a Debian/DEP-5 shorthand
-map, a check for a list of licenses, an exact lookup in SPDX's license names,
-the use-restriction and hedge guards, an exact lookup in ScanCode LicenseDB's
-names, a guarded `spdx-correct` guess, and finally unknown. It relies on
-`spdx-expression-parse`, `spdx-license-list`, `spdx-correct`, and
-`spdx-satisfies`. Hostile or malformed input degrades to an unknown finding
-rather than crashing. [ADR-0028](adr/0028-license-names-by-lookup.md) records why
-the lookup comes before the guess, and why SPDX's names outrank the guards.
+claim then runs through a fixed sequence: an exact SPDX parse, then a lookup of
+the license's web address, an imprecise-family intercept, a precise-label fixup, a
+Debian/DEP-5 shorthand map, a check for a list of licenses, an exact lookup in
+SPDX's license names, the use-restriction and hedge guards, an exact lookup in the
+other published names (ScanCode LicenseDB's, SPDX's names without their version,
+and the OSS Review Toolkit's), and finally unknown. It relies on
+`spdx-expression-parse`, `spdx-license-list`, and `spdx-satisfies`. Hostile or
+malformed input degrades to an unknown finding rather than crashing.
+[ADR-0028](adr/0028-license-names-by-lookup.md) records why names are looked up
+and never guessed, and why SPDX's names outrank the guards.
 
 The [honest residual](../glossary.md#honest-residual) rule governs the
 imprecise-family step. An ambiguous family label — `BSD`, `Apache`, a bare
-`GPL`/`AGPL`/`LGPL`, `EUPL` — is one that `spdx-correct` would guess into a
-precise id. The normalizer intercepts those and records them as an
+`GPL`/`AGPL`/`LGPL`, `EUPL` — could mean several licenses. The normalizer
+intercepts those and records them as an
 [imprecise family](../glossary.md#imprecise-family) instead: present, flagged for
-a human to pin down, never a fabricated id. The `spdx-correct` step is guarded
-the same way: a correction is kept only when it keeps every family, version,
-or-later grant, and exception the label states, and a label carrying a rider, a
+a human to pin down, never a fabricated id. A label carrying a rider, a
 proprietary marker, a comparison mark such as `>=`, or a `-like` hedge becomes
 unknown or an imprecise family rather than a clean id. When several claims
 combine, a copyleft signal, precise or imprecise, is never discarded by a
@@ -637,8 +636,8 @@ treats each one in full.
    these guards — the deny-over-overrides terminal, the union license-deny
    election, the Terraform filesystem gate, the provenance scoping — were hardened
    across multiple rounds of multi-lens review.
-5. **Standards.** SPDX identifiers throughout, via `spdx-expression-parse`,
-   `spdx-correct`, and `spdx-satisfies`, and CycloneDX 1.6 as the SBOM
+5. **Standards.** SPDX identifiers throughout, via `spdx-expression-parse`
+   and `spdx-satisfies`, and CycloneDX 1.6 as the SBOM
    interchange format for both collector inputs and the rendered export.
 
 Source: `src/model/dependencies.ts`, `src/normalize/normalize.ts`,

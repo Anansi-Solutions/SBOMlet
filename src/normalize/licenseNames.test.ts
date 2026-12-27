@@ -389,7 +389,7 @@ describe("the versions SPDX registers of one license", () => {
     expect(result.source).toBe("named");
   });
 
-  test.each(["BSL", "Elastic License", "Business Source License"])(
+  test.each(["BSL", "Elastic License", "Business Source License", "NASA Open Source Agreement"])(
     "%p does not say which license or version it means",
     (label) => {
       expect(normalizeRaw(asRawLicense(label)).expression).toBeNull();

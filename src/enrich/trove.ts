@@ -3,14 +3,12 @@
  *
  * The data is a literal, reviewable table - never fetched at runtime. The `trove-classifiers`
  * package is PyPI-only (404 on npm) and a runtime fetch would be non-deterministic, so under the
- * supply-chain gate this stays a small vendored static map. It only covers the cases `spdx-correct`
- * MISSES: the "Python Software Foundation License" and "ISC License (ISCL)" labels (correct()
- * returns null for both). A handful of precise classifiers (MIT/ISC/MPL) are included for exact
- * resolution where the `license` field is empty.
+ * supply-chain gate this stays a small vendored static map. It holds the precise classifiers a
+ * package may carry while its `license` field is empty.
  *
  * This map is the PyPI resolver's Layer 3, consulted only after `info.license_expression` and
- * `info.license` fail. Resolvers return the RAW SPDX string from this map; they never call
- * parse/correct - normalizeRaw owns resolution downstream (the single SPDX resolution path).
+ * `info.license` fail. Resolvers return the RAW SPDX string from this map; they never parse it
+ * - normalizeRaw owns resolution downstream (the single SPDX resolution path).
  *
  * AMBIGUITY: the broad "BSD License" / "Apache Software License" classifiers do NOT carry a precise
  * SPDX id ("BSD License" could be 2- or 3-Clause). They are
@@ -24,10 +22,8 @@
 
 /** Literal classifier → SPDX id pairs; the single reviewable source. */
 export const TROVE_TO_SPDX: ReadonlyArray<readonly [classifier: string, spdx: string]> = [
-  // Gaps spdx-correct misses (correct() returns null for these labels):
   ["License :: OSI Approved :: Python Software Foundation License", "Python-2.0"],
   ["License :: OSI Approved :: ISC License (ISCL)", "ISC"],
-  // Precise classifiers (used when the license field is empty):
   ["License :: OSI Approved :: MIT License", "MIT"],
   ["License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"],
   ["License :: OSI Approved :: Mozilla Public License 1.1 (MPL 1.1)", "MPL-1.1"],

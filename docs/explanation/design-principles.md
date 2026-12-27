@@ -151,12 +151,10 @@ clearly surface the ambiguities a human needs to resolve. It shows up in five
 places, each shaped by what it is refusing to guess.
 
 [Imprecise license families](../glossary.md#imprecise-family) are surfaced, not
-invented. `spdx-correct` will turn the bare label `"BSD"` into `BSD-2-Clause`,
-`"Apache"` into `Apache-2.0`, `"GPL"` into `GPL-3.0-or-later`, and `"EUPL"`, which
-is strong [copyleft](../glossary.md#copyleft), into the permissive `UPL-1.0`. Each
-is a clause or version the source never stated.
+invented. Reading the bare label `"BSD"` as `BSD-2-Clause`, or `"GPL"` as
+`GPL-3.0-or-later`, would add a clause or version the source never stated.
 [Normalization](../glossary.md#normalization) intercepts these family labels
-before `correct()` sees them and records the package as an imprecise
+and records the package as an imprecise
 [finding](../glossary.md#license-finding): the SPDX expression stays empty, and
 the faithful family token rides alongside it. The renderer shows
 `"<family> (imprecise)"` and gathers every such package into its own review

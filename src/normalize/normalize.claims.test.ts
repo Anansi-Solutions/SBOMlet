@@ -24,11 +24,11 @@ import type { LicenseClaim, LicenseClaimKind } from "../model/dependencies";
 // normalizeRaw + annotateFindings (Task 3)
 // ---------------------------------------------------------------------------
 
-type CorpusClass = "exact" | "named" | "corrected" | "none" | "imprecise";
+type CorpusClass = "exact" | "named" | "none" | "imprecise";
 
 /** The source normalizeRaw reports for a value of this class. */
 const sourceOf = (klass: CorpusClass): NormalizeResult["source"] =>
-  klass === "named" || klass === "corrected" ? klass : "generator";
+  klass === "named" ? klass : "generator";
 
 // The full 33-row live corpus (3616 packages, captured 2026-06-11):
 // every distinct (kind, raw) value the real repo produces, with the expected
@@ -48,11 +48,7 @@ const CORPUS: ReadonlyArray<
   ["AGPL-3.0-only", "spdx-id", "AGPL-3.0-only", "exact"],
   ["(MIT OR CC0-1.0)", "expression", "(MIT OR CC0-1.0)", "exact"],
   ["CC-BY-4.0", "spdx-id", "CC-BY-4.0", "exact"],
-  // The bare family label "BSD" is no longer guessed to
-  // BSD-2-Clause (the conscious change documented in the plan). It is
-  // present-but-imprecise: expression null, confidence "imprecise". The 23
-  // Jupyter BSD rows ride this change; the tool-level override will later
-  // disambiguate them to BSD-3-Clause.
+  // A bare family label is present but imprecise: it states no clause count.
   ["BSD", "name", null, "imprecise"],
   ["CC0-1.0", "spdx-id", "CC0-1.0", "exact"],
   ["Apache-2.0 AND LGPL-3.0-or-later", "expression", "Apache-2.0 AND LGPL-3.0-or-later", "exact"],
@@ -130,23 +126,18 @@ describe("normalizeRaw — live 33-value corpus", () => {
 // real public repo1.maven.org POMs (mysql-connector-j 9.5.0,
 // jasperreports/-fonts 6.21.0, jcommon/jfreechart 1.0.23/1.0.19,
 // juniversalchardet 2.5.0 — real public GAVs, sanctioned for this one use).
-// Three of these labels originally surfaced guess-shaped correct() outcomes
-// (a version-specific id from an unversioned label, a family flip, a
-// version-contradicting id); the review fixed them via the ambiguous-family
-// intercept and the precise-label fixup, and these tests lock the honest
-// outcomes.
+// A label that names a family without a version stays that family, and one that
+// states a version and an exception keeps both.
 // ---------------------------------------------------------------------------
 describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
-  test("mysql-connector-j's FOSS-exception GPLv2 label resolves to the PRECISE GPL-2.0-only WITH Universal-FOSS-exception-1.0 — never the GPL-3.0-or-later fuzzy guess that contradicted the stated v2", () => {
+  test("mysql-connector-j's FOSS-exception GPLv2 label resolves to the PRECISE GPL-2.0-only WITH Universal-FOSS-exception-1.0", () => {
     const result = normalizeRaw(
       asRawLicense("The GNU General Public License, v2 with Universal FOSS Exception, v1.0"),
     );
 
     // The label states BOTH a version (v2) and an exception (Universal FOSS
     // Exception v1.0), and each has an exact SPDX spelling — the fixup maps
-    // the whole label to it. correct() used to resolve this to
-    // GPL-3.0-or-later, contradicting the stated version and dropping the
-    // exception clause entirely.
+    // the whole label to it.
     expect(result).toEqual({
       expression: canon("GPL-2.0-only WITH Universal-FOSS-exception-1.0"),
       source: "named",
@@ -156,9 +147,7 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
   test('bare "GNU Lesser General Public License" (jasperreports, jasperreports-fonts) is an IMPRECISE LGPL family — never a guessed version id', () => {
     const result = normalizeRaw(asRawLicense("GNU Lesser General Public License"));
 
-    // The spelled-out family name carries no version; correct() used to
-    // guess LGPL-2.1-only from it. It now routes to the same imprecise
-    // could-be-copyleft lane as the short "lgpl" label.
+    // The spelled-out family name carries no version, like the short "lgpl".
     expect(result).toEqual({
       expression: null,
       source: "generator",
@@ -170,8 +159,6 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
   test('the British-spelling "GNU Lesser General Public Licence" (jcommon, jfreechart) is the SAME imprecise LGPL family — never the GPL-3.0-or-later family flip', () => {
     const result = normalizeRaw(asRawLicense("GNU Lesser General Public Licence"));
 
-    // correct() used to send the spelling variant to the GPL family,
-    // resolving a weak-copyleft label to a strong-copyleft id.
     expect(result).toEqual({
       expression: null,
       source: "generator",
@@ -180,7 +167,7 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     });
   });
 
-  test("the spelled-out GPL and AGPL family names (both spellings) are imprecise families too — correct() guessed a precise or-later id from every one of them", () => {
+  test("the spelled-out GPL and AGPL family names (both spellings) are imprecise families too", () => {
     for (const [raw, family] of [
       ["GNU General Public License", "GPL"],
       ["GNU General Public Licence", "GPL"],
@@ -202,12 +189,10 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     expect(result).toEqual({ expression: canon("MPL-1.1"), source: "named" });
   });
 
-  test('juniversalchardet\'s "GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)" resolves to GPL-3.0-or-later (the bare-GPL correct() convention)', () => {
-    const result = normalizeRaw(asRawLicense("GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)"));
-
-    expect(result).toEqual({
-      expression: canon("GPL-3.0-or-later"),
-      source: "corrected",
+  test('juniversalchardet\'s "GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)" is unknown: no list has the name without "GNU"', () => {
+    expect(normalizeRaw(asRawLicense("GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)"))).toEqual({
+      expression: null,
+      source: "generator",
     });
   });
 
@@ -219,7 +204,7 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     expect(result).toEqual({ expression: canon("LGPL-3.0-only"), source: "named" });
   });
 
-  test("juniversalchardet's three claims all resolve and combine into one expression", () => {
+  test("one unknown claim of juniversalchardet's three makes the finding unknown", () => {
     const claims: LicenseClaim[] = [
       claim("Mozilla Public License Version 1.1", "name"),
       claim("GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)", "name"),
@@ -228,10 +213,9 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     const { model } = annotateFindings(modelOf(pkg("juniversalchardet", "2.5.0", claims)), []);
     const finding = model.packages[0]!.finding!;
 
-    expect(widen(finding.expression)).toBe("GPL-3.0-or-later AND LGPL-3.0-only AND MPL-1.1");
-    expect(finding.correctedFrom).toEqual([
-      asRawLicense("GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)"),
-    ]);
+    expect(finding.confidence).toBe("none");
+    expect(finding.expression).toBeNull();
+    expect(widen(finding.observedExpressions)).toEqual(["LGPL-3.0-only", "MPL-1.1"]);
   });
 });
 
@@ -243,7 +227,7 @@ describe("normalizeRaw — guards", () => {
     expect(result.expression).not.toBe("Unlicense");
   });
 
-  test("SEE LICENSE IN … is unknown (never corrected)", () => {
+  test("SEE LICENSE IN … is unknown", () => {
     expect(normalizeRaw(asRawLicense("SEE LICENSE IN LICENSE.md")).expression).toBeNull();
   });
 
@@ -272,7 +256,7 @@ describe("normalizeRaw — guards", () => {
   });
 });
 
-describe("normalizeRaw — a correction must keep what the label states", () => {
+describe("normalizeRaw — nothing the label states is lost", () => {
   const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
 
   test.each([
@@ -308,7 +292,7 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     "GPL (>= version 3)",
     "3.0 <= GPL",
     "GPL 3.0 >",
-  ])("the version range %p is unknown, never the license a guess reads from it", (raw) => {
+  ])("the version range %p is unknown, never one license of the range", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
@@ -320,14 +304,11 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   );
 
   test.each([
-    ["MIT <https://opensource.org/licenses/MIT>", "MIT"],
-    ["Apache License 2.0 <http://www.apache.org/licenses/LICENSE-2.0>", "Apache-2.0"],
-    ["MIT License: https://opensource.org/licenses/MIT", "MIT"],
-  ])("the address in %p is neither a comparison nor a second license", (raw, expected) => {
-    expect(normalizeRaw(asRawLicense(raw))).toEqual({
-      expression: canon(expected),
-      source: "corrected",
-    });
+    "MIT <https://opensource.org/licenses/MIT>",
+    "Apache License 2.0 <http://www.apache.org/licenses/LICENSE-2.0>",
+    "MIT License: https://opensource.org/licenses/MIT",
+  ])("%p, a name followed by an address, is neither a name nor an address", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
   test.each([
@@ -457,14 +438,14 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   });
 
   test.each(["Dual MIT/GPL", "MIT/GPL", "CDDL/GPLv2+CE", "Unlicense/MIT"])(
-    "%p names a family the correction drops, so it is unknown",
+    "%p names more than one family, so it is unknown",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
     },
   );
 
   test.each(["Eclipse Public License, EPL v2.0", "Lesser GPL, v2 or later"])(
-    "%p states a version or or-later grant the correction drops, so it is unknown",
+    "%p states a version or or-later grant no listed name has, so it is unknown",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
     },
@@ -491,31 +472,18 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     },
   );
 
-  test.each(["MIT*", "MIT?", "~MIT~"])(
-    "the punctuation hedge %p is unknown, not corrected",
-    (raw) => {
-      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
-    },
-  );
-
-  test.each([
-    ["Apache License Version 2.0, January 2004", "Apache-2.0"],
-    ["Affero General Public License v3", "AGPL-3.0-or-later"],
-  ])("spdx-correct resolves the alias or respelling %p to %p", (raw, expected) => {
-    expect(normalizeRaw(asRawLicense(raw))).toEqual({
-      expression: canon(expected),
-      source: "corrected",
-    });
+  test.each(["MIT*", "MIT?", "~MIT~"])("the punctuation hedge %p is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
-  test("a corrected finding records the raw labels the correction rewrote, never a resolved name", () => {
-    const claims = [claim("MIT License", "name"), claim("Original BSD License", "name")];
-    const { model } = annotateFindings(modelOf(pkg("two-claims", "1.0.0", claims)), []);
-
-    const finding = model.packages[0]!.finding!;
-
-    expect(finding.confidence).toBe("corrected");
-    expect(finding.correctedFrom).toEqual([asRawLicense("Original BSD License")]);
+  test.each([
+    "Apache License Version 2.0, January 2004",
+    "Affero General Public License v3",
+    "MIT X11 License",
+    "GNU GPLv3-ish",
+    "Redistributable, no modification permitted",
+  ])("%p is close to a listed name but not one, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
   test("a valid expression naming a commercial LicenseRef is kept exactly", () => {
@@ -754,11 +722,13 @@ describe("normalizeRaw — a published license name", () => {
     }
   });
 
-  test.each([
-    ["Apache License 2.0 (see the NOTICE file)", "Apache-2.0"],
-    ["Elastic License 2.0 (ELv2)", "Elastic-2.0"],
-  ])("a parenthetical that names no license leaves %p to the later steps", (raw, expected) => {
-    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
+  test("a parenthetical that names no license is read with the rest of the label", () => {
+    expect(widen(normalizeRaw(asRawLicense("Elastic License 2.0 (ELv2)")).expression)).toBe(
+      "Elastic-2.0",
+    );
+    expect(
+      normalizeRaw(asRawLicense("Apache License 2.0 (see the NOTICE file)")).expression,
+    ).toBeNull();
   });
 
   test.each([
@@ -825,7 +795,7 @@ describe("normalizeRaw — a published license name", () => {
     "intel bsd export control",
     "bzip2 1.0.5",
     "bzip2 v1.0.5",
-  ])("%p is a name the table leaves out, so it is unknown and never guessed", (raw) => {
+  ])("%p is a name the table leaves out, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
   });
 
@@ -841,14 +811,6 @@ describe("normalizeRaw — a published license name", () => {
     },
   );
 
-  test("no excluded name is guessed", () => {
-    const guessed = EXCLUDED_NAMES.filter(
-      ({ name }) => normalizeRaw(asRawLicense(name)).source === "corrected",
-    );
-
-    expect(guessed).toEqual([]);
-  });
-
   test("a name SPDX registers outranks the use-restriction and hedge guards", () => {
     expect(widen(normalizeRaw(asRawLicense("CC BY-NC-ND 4.0")).expression)).toBe("CC-BY-NC-ND-4.0");
     expect(widen(normalizeRaw(asRawLicense("HPND sell variant")).expression)).toBe(
@@ -856,27 +818,21 @@ describe("normalizeRaw — a published license name", () => {
     );
   });
 
-  test("a ScanCode name no guard stops resolves before spdx-correct guesses", () => {
+  test("a ScanCode name no guard stops resolves", () => {
     expect(normalizeRaw(asRawLicense("CMU Computing Services License"))).toEqual({
       expression: canon("BSD-Attribution-HPND-disclaimer"),
       source: "named",
     });
   });
 
-  test.each([
-    ["MIT!", "MIT"],
-    ["≈MIT", "MIT"],
-  ])("%p carries a mark no published name has, so no lookup", (raw, expected) => {
-    expect(normalizeRaw(asRawLicense(raw))).toEqual({
-      expression: canon(expected),
-      source: "corrected",
-    });
+  test.each(["MIT!", "≈MIT"])("%p carries a mark no published name has, so no lookup", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
   });
 
   test.each([
     [[claim("Apache License 2.0", "name")], "named"],
     [[claim("Apache License 2.0", "name"), claim("MIT")], "named"],
-    [[claim("Apache License 2.0", "name"), claim("Original BSD License", "name")], "corrected"],
+    [[claim("MIT"), claim("ISC")], "exact"],
   ] as const)("a finding is only as confident as its weakest claim", (claims, confidence) => {
     const { model } = annotateFindings(modelOf(pkg("by-name", "1.0.0", [...claims])), []);
 
@@ -970,10 +926,9 @@ describe("normalizeRaw — imprecise family labels", () => {
     }
   });
 
-  // W1 (corrections): a bare copyleft family that spdx-correct cross-maps to a
-  // PERMISSIVE id ("EUPL" → UPL-1.0) must be intercepted as the imprecise
-  // copyleft family, never silently rewritten to a permissive (non-copyleft) id.
-  test('"EUPL" is imprecise family "EUPL" — never the permissive UPL-1.0 guess', () => {
+  // The EUPL is copyleft, so its bare name must reach the review lane, never the
+  // similarly spelled permissive UPL.
+  test('"EUPL" is imprecise family "EUPL" — never the permissive UPL-1.0', () => {
     const result = normalizeRaw(asRawLicense("EUPL"));
 
     expect(result.expression).toBeNull();
@@ -997,12 +952,12 @@ describe("normalizeRaw — imprecise family labels", () => {
     expect(result.imprecise).toBeUndefined();
   });
 
-  test("weak-copyleft families correct() KEEPS copyleft stay on the precise path (MPL/CDDL)", () => {
-    expect(widen(normalizeRaw(asRawLicense("MPL")).expression)).toBe("MPL-2.0");
-    expect(normalizeRaw(asRawLicense("MPL")).imprecise).toBeUndefined();
-    expect(widen(normalizeRaw(asRawLicense("CDDL")).expression)).toBe("CDDL-1.1");
-    expect(normalizeRaw(asRawLicense("CDDL")).imprecise).toBeUndefined();
-  });
+  test.each(["MPL", "CDDL"])(
+    "%p, a weak-copyleft family with several versions, is unknown",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+    },
+  );
 });
 
 describe("normalizeRaw — ISC-license suffix fix", () => {
@@ -1106,11 +1061,11 @@ describe("annotateFindings — claim combination (Pitfalls 7-8)", () => {
 });
 
 // ===========================================================================
-// C2 + W2 (corrections): a copyleft signal — precise OR imprecise — must
+// A copyleft signal — precise OR imprecise — must
 // DOMINATE a permissive sibling in findingFromClaims. The old "first imprecise
 // wins" short-circuit let an imprecise-permissive label discard a precise
 // copyleft id (C2) and let claim order between two imprecise families decide the
-// lane (W2). One corrected combine rule closes both.
+// lane (W2). One combine rule closes both.
 // ===========================================================================
 
 describe("findingFromClaims — copyleft dominates a permissive sibling (C2/W2)", () => {
@@ -1210,10 +1165,9 @@ describe("annotateFindings — coverage, immutability, election", () => {
 // syft fills ~98% of OS-package licenses, but Debian's machine-readable copyright
 // (DEP-5) uses copyright shorthands ("Expat", "GPL-2+", "BSD-3-clause") that are
 // NOT valid SPDX ids, so they render `unknown` after normalization. The vendored
-// DEBIAN_SHORTHAND map (the copyleftFamily.ts literal-data idiom) maps the
-// well-known unambiguous shorthands to canonical SPDX ids, applied within
-// normalizeRaw BEFORE the spdx-correct path. Case-insensitive on the EXACT
-// shorthand token only — never substring, never broadened.
+// name lists hold most of these shorthands, and the DEBIAN_SHORTHAND map holds the
+// rest. Case-insensitive on the EXACT shorthand token only — never substring,
+// never broadened.
 // ---------------------------------------------------------------------------
 
 // [shorthand, expected SPDX id]. Every TARGET is validated against
@@ -1276,12 +1230,8 @@ describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
   });
 
   test("the DEBIAN_SHORTHAND map itself never broadens to substring — a custom name that merely CONTAINS a shorthand is not mapped BY THE MAP", () => {
-    // These tokens are NOT in DEBIAN_SHORTHAND. Whatever they resolve to must
-    // come from the pre-existing spdx-correct path, never from the new map: the
-    // map's source attribution is the proof. "Expat-ISC"/"Expat-UNM" are the
-    // sharpest probe — bare "Expat" maps via the new map, but the hyphenated
-    // custom names must NOT, and correct() returns null for them, so they stay
-    // genuinely unknown.
+    // Bare "Expat" is a listed name, but a custom name that only starts with it
+    // names another license text.
     expect(normalizeRaw(asRawLicense("Expat-ISC")).expression).toBeNull();
     expect(normalizeRaw(asRawLicense("Expat-UNM")).expression).toBeNull();
     expect(normalizeRaw(asRawLicense("Expat-ISC")).imprecise).toBeUndefined();
@@ -1300,9 +1250,9 @@ describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
   });
 
   test("genuinely-unknown / non-SPDX Debian tokens the plan names STAY unknown (never guessed)", () => {
-    // The plan's explicit stay-unknown set: custom, public-domain (no SPDX id),
-    // sha256-hash fallbacks, and the bare connector token. These are NOT added
-    // to DEBIAN_SHORTHAND and correct() already returns null for them.
+    // Tokens that name no license: custom, public-domain (no SPDX id),
+    // sha256-hash fallbacks, and the bare connector token. No list
+    // holds them.
     for (const token of [
       "custom",
       "public-domain",
@@ -1325,7 +1275,7 @@ describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
       expect(result.source).toBe(sourceOf(klass));
     }
 
-    // And the canonical TARGETs themselves still parse as exact (not re-corrected).
+    // And the canonical TARGETs themselves still parse as exact .
     expect(normalizeRaw(asRawLicense("GPL-2.0-only")).source).toBe("generator");
     expect(normalizeRaw(asRawLicense("MIT")).source).toBe("generator");
     expect(normalizeRaw(asRawLicense("BSD-3-Clause")).source).toBe("generator");

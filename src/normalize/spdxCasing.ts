@@ -3,10 +3,10 @@
  *
  * Every valid SPDX license id and exception has one registered spelling (`mit` -> `MIT`,
  * `apache-2.0` -> `Apache-2.0`). The lists come from spdx-license-ids and spdx-exceptions, which
- * ship as a bare `index.json` with no declarations AND are dual-consumed (spdx-correct requires
- * them as CJS); a static ESM import would flip their module interpretation and break that require,
- * so they are read here with readFileSync + JSON.parse - the same posture policy/compat/data.ts
- * holds over its vendored data, which never touches the module graph.
+ * ship as a bare `index.json` with no declarations AND are dual-consumed (spdx-expression-parse
+ * requires them as CJS); a static ESM import would flip their module interpretation and break that
+ * require, so they are read here with readFileSync + JSON.parse - the same posture
+ * policy/compat/data.ts holds over its vendored data, which never touches the module graph.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

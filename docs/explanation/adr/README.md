@@ -54,4 +54,4 @@ something we no longer do but haven't replaced.
 | [0025](0025-target-license-compatibility-lane.md) | Target-license compatibility lane: vetted-matrix compatibility replaces hand-authored accept-lists | Accepted |
 | [0026](0026-chain-scoped-policy-schema.md) | Chain-scoped acceptances and re-checkable overrides: an acceptance names whose use was judged, a stated reason is one the scan can disprove | Accepted |
 | [0027](0027-arktype-policy-validation.md) | Validate policy shape with arktype, hand-roll the domain rules: the split falls on data dependency, not shape versus contents | Accepted |
-| [0028](0028-license-names-by-lookup.md) | Resolve license names from published tables; guess only as a last resort | Accepted |
+| [0028](0028-license-names-by-lookup.md) | Resolve license names from published lists, never by guessing | Accepted |

@@ -614,10 +614,7 @@ describe("COULD_BE_COPYLEFT_FAMILIES — literal token set", () => {
     expect(couldBe.has("CDDL")).toBe(false);
   });
 
-  test("contains EUPL — the copyleft family correct() cross-maps to permissive (W1)", () => {
-    // "EUPL" → spdx-correct → UPL-1.0 (permissive). Intercepting it as the
-    // imprecise copyleft family routes it to the could-be-copyleft review lane
-    // instead of a silent default:ok.
+  test("contains EUPL, a copyleft family outside the GNU ones", () => {
     expect(couldBe.has("EUPL")).toBe(true);
   });
 

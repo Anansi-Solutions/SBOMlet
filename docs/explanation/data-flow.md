@@ -304,27 +304,30 @@ qualifies the name (`GPL 2.0 (or later)`, `BSD (3 clause)`) is read with it. Oth
 `normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
-2. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
+2. for a web address, the one license SPDX records it for, else the license the OSS
+   Review Toolkit (ORT) lists for it, else unknown;
+3. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
    family label like `BSD`, `Apache`, or `GPL` is recorded faithfully as
    imprecise and never guessed into a precise SPDX id;
-3. precise-label and Debian shorthand fixups that no published name covers;
-4. unknown for a list of licenses separated by commas, semicolons or colons;
-5. an exact lookup in SPDX's license ids and names, which ignores case, separators,
+4. precise-label and Debian shorthand fixups that no published name covers;
+5. unknown for a list of licenses separated by commas, semicolons or colons;
+6. an exact lookup in SPDX's license ids and names, which ignores case, separators,
    and words such as "the" and "version";
-6. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
+7. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
    a hedged family label is imprecise;
-7. the same lookup in the names ScanCode LicenseDB publishes; a name the table leaves out on purpose
+8. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
+   without their version (`CC0`) where 1.0 is the only one registered, then in the
+   names ORT lists; a name the table leaves out on purpose
    (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
-8. a guarded `spdx-correct` guess;
 9. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
-SPDX name skips steps 7 and 8. The license before the `with` goes through the same
+SPDX name skips step 8. The license before the `with` goes through the same
 steps, and the exception is attached when it names one registered SPDX exception;
 otherwise the label is the imprecise family of that license, or unknown.
 
-Step 2 applies the [honest-residual](../glossary.md#honest-residual) rule: the
+Step 3 applies the [honest-residual](../glossary.md#honest-residual) rule: the
 tool surfaces "this is some BSD" as a visible gap rather than inventing a clause
 it cannot see.
 
@@ -346,7 +349,7 @@ full set of per-claim expressions, which the deny lane consults so a denied
 license can never be licensed back in by an override or lost in a lossy combine.
 
 Each `PackageEntry` now carries a finding of confidence `exact`, `named`,
-`corrected`, `imprecise`, or `none`.
+`imprecise`, or `none`.
 
 Source: `normalize/normalize.ts` (`annotateFindings`, `findingFromClaims`,
 `normalizeRaw`), `normalize/licenseNames.ts`,

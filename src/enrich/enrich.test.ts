@@ -55,7 +55,7 @@ function knownSpdxIds(): Set<string> {
 }
 
 describe("trove classifier -> SPDX map", () => {
-  test("fills the spdx-correct gaps (PSF label, ISCL)", () => {
+  test("maps the PSF and ISCL labels", () => {
     expect(troveToSpdx("License :: OSI Approved :: Python Software Foundation License")).toBe(
       "Python-2.0",
     );

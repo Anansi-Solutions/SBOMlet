@@ -1,21 +1,18 @@
 /**
  * Raw license claim → LicenseFinding with mandatory provenance.
  *
- * Pipeline per claim: raw → exact SPDX parse → imprecise-family intercept → literal fixups → lists
- * → SPDX's license names → use-restriction and hedge guards → ScanCode's license names →
- * spdx-correct guess → unknown. A label that states an exception has the license before its `with`
- * read by the same steps. correct() never sees input an earlier step resolves, so only its own
- * guesses carry source "corrected".
+ * Pipeline per claim: raw → exact SPDX parse → web address → imprecise-family intercept → literal
+ * fixups → lists → SPDX's license names → use-restriction and hedge guards → the names of the other
+ * sources, in the order of NAME_SOURCES → unknown. A label that states an exception has the license
+ * before its `with` read by the same steps. Every step is an exact lookup; none picks a license
+ * that is only close to the label.
  *
  * License strings are third-party-controlled data. Hostile or malformed input degrades to an
- * unknown finding - the run never crashes (skip-don't-throw). The UNLICENSED/SEE-LICENSE-IN guard
- * runs before correct() so "proprietary, do not use" can never be rewritten to the public-domain
- * Unlicense.
+ * unknown finding - the run never crashes (skip-don't-throw).
  *
  * Pure functions: no I/O, no logging - the CLI owns stderr.
  */
 import parse from "spdx-expression-parse";
-import correct from "spdx-correct";
 import satisfies from "spdx-satisfies";
 
 import {
@@ -106,41 +103,27 @@ const HEDGEABLE_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
 ]);
 
 /**
- * Ambiguous license FAMILY labels: a bare family with no clause count or version that spdx-correct
- * would otherwise GUESS to a precise variant (correct("BSD")/correct("BSD License") → BSD-2-Clause;
- * correct("Apache Software License")/correct("Apache") → Apache-2.0). We intercept these BEFORE
- * correct() and represent them faithfully as the imprecise family, never the guess. The key is the
- * label folded by {@link foldLicenseName}, so `The BSD Licence` is `bsd`; the value is the family
- * token carried on the finding.
+ * License FAMILY labels with no clause count or version, which could mean several licenses: `BSD`,
+ * `Apache Software License`. They become the imprecise family, never one of its licenses. The key
+ * is the label folded by {@link foldLicenseName}, so `The BSD Licence` is `bsd`; the value is the
+ * family token carried on the finding.
  *
- * Small, reviewable, literal - the copyleft.ts / trove.ts idiom. Labels that carry a version
- * ("Apache License, Version 2.0") are deliberately ABSENT: they name one license.
+ * The GNU families and the EUPL are copyleft, so the policy engine sends them to the
+ * could-be-copyleft review lane (COULD_BE_COPYLEFT_FAMILIES). Labels that carry a version ("Apache
+ * License, Version 2.0") are deliberately ABSENT: they name one license.
  */
 export const AMBIGUOUS_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
   ["bsd", "BSD"],
   ["apache", "Apache"],
   ["apache software", "Apache"],
-  // Bare GNU-family labels: correct() GUESSES these to a precise variant (correct("GPL") →
-  // GPL-3.0-or-later) - a confident-but-wrong copyleft id. Represented faithfully as the imprecise
-  // family so the policy engine routes them to the could-be-copyleft review lane
-  // (COULD_BE_COPYLEFT_FAMILIES) rather than a fabricated copyleft fail.
   ["gpl", "GPL"],
   ["agpl", "AGPL"],
   ["lgpl", "LGPL"],
-  // Spelled-out GNU family names, in the folded form that drops "license" or "licence": all carry
-  // no version, and correct() guesses a precise id from every one - including a family FLIP for the
-  // British "GNU Lesser General Public Licence" (→ GPL-3.0-or-later, dropping "Lesser"). Real Maven
+  // Spelled-out GNU family names, in the folded form that drops "license" or "licence". Real Maven
   // POMs carry exactly these labels.
   ["gnu general public", "GPL"],
   ["gnu lesser general public", "LGPL"],
   ["gnu affero general public", "AGPL"],
-  // Bare EUPL: EUPL is STRONG copyleft, but spdx-correct cross-maps the bare label to the
-  // PERMISSIVE "UPL-1.0" (Universal Permissive License) - a copyleft→permissive mis-guess that
-  // would silently pass the gate (default:ok). Intercept it as the imprecise copyleft family so it
-  // routes to the could-be-copyleft review lane (COULD_BE_COPYLEFT_FAMILIES). Verified the ONLY
-  // copyleft family correct() crosses to a permissive id: MPL/CDDL/SSPL/Sleepycat/QPL/MS-RL/CPAL
-  // stay copyleft (precise path), OSL/CeCILL/EPL/CC-BY-SA/GFDL/RPL/APSL correct() to null (unknown,
-  // gated).
   ["eupl", "EUPL"],
 ]);
 
@@ -181,27 +164,13 @@ function isBareConnective(raw: string): boolean {
   return SPDX_CONNECTIVES.has(raw.trim().toLowerCase());
 }
 
-/** The id spdx-correct guesses for `label`, or null; it throws on some labels, such as `+`. */
-function spdxCorrectGuess(label: string): string | null {
-  try {
-    return correct(label);
-  } catch {
-    return null;
-  }
-}
-
 /**
  * True when a raw value is a list of licenses - it has separators and every part between them is
- * independently license-like (parses, is a published name, or is `alsoLicense`). Such lists must
- * never reach the name lookup, where "MIT, CMU" spells MIT-CMU, nor correct():
- * correct("MIT,Apache-2.0") returns "Apache-2.0", silently dropping MIT. A comma inside a single
- * license name ("Apache License, Version 2.0") is not a list - its parts ("Version 2.0") are not
- * license-like - and stays correctable.
+ * independently license-like (parses or is a published name). Such lists must never reach the name
+ * lookup, where "MIT, CMU" spells MIT-CMU. A comma inside a single license name ("Apache License,
+ * Version 2.0") is not a list: its parts ("Version 2.0") are not license-like.
  */
-function isLicenseList(
-  value: string,
-  alsoLicense: (part: string) => boolean = () => false,
-): boolean {
+function isLicenseList(value: string): boolean {
   if (!LIST_SEPARATOR.test(value)) {
     return false;
   }
@@ -220,7 +189,7 @@ function isLicenseList(
       /* not an exact id/expression */
     }
 
-    return publishedNameOf(candidate) !== undefined || alsoLicense(candidate);
+    return publishedNameOf(candidate) !== undefined;
   });
 }
 
@@ -251,14 +220,13 @@ export function statedTerms(text: string): ReadonlySet<string> {
 }
 
 /**
- * True when `corrected` keeps every term `raw` states, so the correction respelled the label
- * (`Modified BSD License` to BSD-3-Clause) without changing it. A dropped family (`MIT/GPL` to
- * GPL-3.0-or-later), version (`Eclipse Public License 2.0` to EPL-1.0), or or-later grant fails.
+ * True when `license` keeps every term `label` states. A dropped family (`MIT/GPL` read as
+ * GPL-3.0-or-later), version, or or-later grant fails.
  */
-export function keepsStatedTerms(raw: string, corrected: string): boolean {
-  const kept = statedTerms(corrected);
+export function keepsStatedTerms(label: string, license: string): boolean {
+  const kept = statedTerms(license);
 
-  return [...statedTerms(raw)].every((term) => kept.has(term));
+  return [...statedTerms(label)].every((term) => kept.has(term));
 }
 
 /** A hedged label is the one imprecise family it names (`BSD-like`), else unknown (`MIT-like`). */
@@ -282,7 +250,7 @@ function withStatedException(label: string): NormalizeResult {
   const licensePart = connector === null ? label : label.slice(0, connector.index);
   const exceptionPart =
     connector === null ? "" : label.slice(connector.index + connector[0].length);
-  const read = byName(licensePart) ?? guessed(licensePart);
+  const read = byName(licensePart) ?? UNKNOWN_RESULT;
   const license = read.expression === null ? undefined : singleLicense(read.expression);
 
   if (license === undefined) {
@@ -305,7 +273,7 @@ function withStatedException(label: string): NormalizeResult {
   const joined = exactExpression(text); // a LicenseRef takes no exception
 
   return joined !== undefined && keepsStatedTerms(label, text)
-    ? { ...joined, source: read.source === "corrected" ? "corrected" : "named" }
+    ? { ...joined, source: "named" }
     : UNKNOWN_RESULT;
 }
 
@@ -335,9 +303,9 @@ export interface NormalizeResult {
   expression: CanonicalLicense | null;
   /**
    * How the expression was reached: "generator" is the raw value itself (or unknown), "named" a
-   * lookup of the license name the raw value spells, "corrected" a guarded spdx-correct guess.
+   * lookup of the license name the raw value spells.
    */
-  source: "generator" | "named" | "corrected";
+  source: "generator" | "named";
   imprecise?: true;
   impreciseFamily?: LicenseFamily;
 }
@@ -349,27 +317,6 @@ function familyResult(family: LicenseFamily | undefined): NormalizeResult {
   return family === undefined
     ? UNKNOWN_RESULT
     : { expression: null, source: "generator", imprecise: true, impreciseFamily: family };
-}
-
-/** The license spdx-correct guesses for `label`, kept only when it holds every term stated. */
-function guessed(label: string): NormalizeResult {
-  const guess = spdxCorrectGuess(label);
-
-  if (isLicenseList(label, (part) => spdxCorrectGuess(part) !== null)) {
-    return UNKNOWN_RESULT;
-  }
-
-  if (guess === null || !keepsStatedTerms(label, guess)) {
-    return UNKNOWN_RESULT;
-  }
-
-  try {
-    parse(guess);
-  } catch {
-    return UNKNOWN_RESULT;
-  }
-
-  return { expression: canonicalizeExpression(asRawLicense(guess)), source: "corrected" };
 }
 
 /** `text` read as an SPDX expression, or undefined when it is none. */
@@ -394,8 +341,7 @@ function byAddress(address: string): NormalizeResult {
 
 /**
  * What the published data and the guards say about `label`, or undefined when neither knows it.
- * Never a guess. SPDX assigns the ids, so its names outrank the guards; ScanCode's names describe a
- * text and do not.
+ * SPDX assigns the ids, so its names outrank the guards; the names of the other sources do not.
  */
 function byName(label: string): NormalizeResult | undefined {
   const trimmed = label.trim();
@@ -409,7 +355,7 @@ function byName(label: string): NormalizeResult | undefined {
     return byAddress(trimmed);
   }
 
-  // A bare family is present but imprecise: never a guessed clause count, never unknown.
+  // A bare family is present but imprecise: never a clause count it lacks, never unknown.
   const family = AMBIGUOUS_FAMILY.get(foldLicenseName(trimmed));
 
   if (family !== undefined) {
@@ -499,7 +445,7 @@ function withParenthetical(label: string): NormalizeResult | undefined {
 
 /**
  * Normalize one raw license string: what its name says, else the license and exception it states,
- * else a guarded spdx-correct guess, else unknown. A registry key before the name is ignored.
+ * else unknown. A registry key before the name is ignored.
  * `[[clarify]]` is the escape hatch.
  *
  * Every non-null result is CANONICAL: the resolved text flows through {@link
@@ -522,7 +468,7 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
   const result =
     withParenthetical(name) ??
     byName(name) ??
-    (statesException(name) ? withStatedException(name) : guessed(name));
+    (statesException(name) ? withStatedException(name) : UNKNOWN_RESULT);
 
   // An id behind a registry key is not the raw value itself.
   return name !== label && result.expression !== null && result.source === "generator"
@@ -599,7 +545,7 @@ function findingFromClaims(
     if (scope === "os" && (hasNormalizable || hasImprecise)) {
       const surfaced = [...new Set(unknownTokens)].sort(compareCodeUnits);
 
-      return { ...combineKnown(results, distinct), unrecognizedTokens: surfaced };
+      return { ...combineKnown(results), unrecognizedTokens: surfaced };
     }
 
     // Every non-os scope (and os with zero known members): conservative all-or-nothing - a
@@ -608,7 +554,7 @@ function findingFromClaims(
     return UNKNOWN_FINDING;
   }
 
-  return combineKnown(results, distinct);
+  return combineKnown(results);
 }
 
 /**
@@ -628,21 +574,15 @@ function findingFromClaims(
  *      could-be-copyleft review lane is reached order-independently.
  *   3. Else AND-combine the (all-permissive) precise claims.
  */
-function combineKnown(
-  results: ReadonlyArray<NormalizeResult>,
-  claims: ReadonlyArray<LicenseClaim>,
-): LicenseFinding {
+function combineKnown(results: ReadonlyArray<NormalizeResult>): LicenseFinding {
   const preciseExpressions = results
     .map((r) => r.expression)
     .filter((expression): expression is CanonicalLicense => expression !== null);
-  const correctedFrom = claims
-    .filter((_, i) => results[i]!.expression !== null && results[i]!.source === "corrected")
-    .map((c) => asRawLicense(c.raw.trim()));
-  const uncorrected = results.some((r) => r.source === "named") ? "named" : "exact";
+  const confidence = results.some((r) => r.source === "named") ? "named" : "exact";
   const hasPreciseCopyleft = preciseExpressions.some(expressionIsCopyleft);
 
   if (hasPreciseCopyleft) {
-    return combinePrecise(preciseExpressions, correctedFrom, uncorrected);
+    return combinePrecise(preciseExpressions, confidence);
   }
 
   const impreciseFamily = electImpreciseFamily(results);
@@ -657,7 +597,7 @@ function combineKnown(
     };
   }
 
-  return combinePrecise(preciseExpressions, correctedFrom, uncorrected);
+  return combinePrecise(preciseExpressions, confidence);
 }
 
 /** True if a parseable SPDX expression elects a copyleft branch (defensive). */
@@ -702,14 +642,10 @@ function electedOf(node: ExpressionNode): CanonicalLicense {
   return canonicalizeExpression(asRawLicense(renderNode(elect(node))));
 }
 
-/**
- * AND-combine the precise (already-canonical) claim expressions into one finding. Its confidence is
- * "corrected" when any claim was, else `uncorrected`.
- */
+/** AND-combine the precise (already-canonical) claim expressions into one finding. */
 function combinePrecise(
   preciseExpressions: ReadonlyArray<CanonicalLicense>,
-  correctedFrom: ReadonlyArray<RawLicense>,
-  uncorrected: "exact" | "named",
+  confidence: "exact" | "named",
 ): LicenseFinding {
   // Dedupe expressions: an spdx-id claim and a name claim may normalize to the same expression.
   const expressions = [...new Set(preciseExpressions)];
@@ -739,11 +675,8 @@ function combinePrecise(
   return {
     expression,
     elected: electedOf(canonicalNode),
-    source: correctedFrom.length > 0 ? "corrected" : "generator",
-    confidence: correctedFrom.length > 0 ? "corrected" : uncorrected,
-    ...(correctedFrom.length > 0 && {
-      correctedFrom: [...new Set(correctedFrom)].sort(compareCodeUnits),
-    }),
+    source: "generator",
+    confidence,
   };
 }
 
