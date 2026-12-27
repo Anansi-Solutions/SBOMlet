@@ -40,7 +40,10 @@ We look the name up, in two lists whose authority decides their place:
 - **ScanCode LicenseDB's names** describe a license text ("CMU Style"). They are
   looked up only after the use-restriction, hedge and stated-exception guards.
 
-A comma list is never looked up, and no name stating an exception is listed.
+A comma list is never looked up. SPDX's names are listed whatever words they
+contain, such as "Good Luck With That Public License". An SPDX id or ScanCode
+name that states an exception is not: written with spaces, "GPL-2.0 with GCC
+exception" leaves open which GCC exception is meant.
 `spdx-correct` stays last, still guarded, for spellings such as "New BSD
 License". Only its results carry the `(corrected from "…")` note.
 
@@ -56,8 +59,8 @@ of the names it changes.
 
 ## Consequences
 
-- **Good:** a name SPDX publishes resolves to its license, unless it states an
-  exception, and only spellings outside both lists depend on a guess.
+- **Good:** a name SPDX publishes resolves to its license, and only spellings
+  outside both lists depend on a guess.
 - **Bad / cost:** upgrading changes outcomes. Labels that were unknown now
   resolve, so a `[[clarify]]` entry justified by `license-not-found` can become
   stale, and the policy is rejected until the entry is removed.

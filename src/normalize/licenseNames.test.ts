@@ -130,8 +130,14 @@ describe("the license name table", () => {
     }
   });
 
-  test("no key states an exception", () => {
-    expect([...LICENSE_NAME_TABLE.published.keys()].filter(statesException)).toEqual([]);
+  test("only an official SPDX name may state an exception", () => {
+    const officialNames = new Set(SPDX_LICENSE_NAMES.values());
+    const stating = [...LICENSE_NAME_TABLE.published].filter(([key]) => statesException(key));
+
+    expect(stating.length).toBeGreaterThan(0);
+    expect(
+      stating.filter(([, { source, name }]) => source !== "spdx" || !officialNames.has(name)),
+    ).toEqual([]);
   });
 
   test("every imprecise-family label is written as the folded key it is looked up by", () => {
@@ -151,10 +157,17 @@ describe("the license name table", () => {
   });
 
   test("no name states a term that neither its SPDX id nor that id's SPDX name carries", () => {
+    // The Library of "w/GCC Runtime Library exception" is the exception's word, not the LGPL.
+    const licensePart = ({ name, expression }: PublishedName): string =>
+      expression.includes(" WITH ") ? name.replace(/ w\/.*/, "") : name;
+
     expect(
       LISTED_NAMES.filter(
-        ({ name, expression }) =>
-          !keepsStatedTerms(name, `${expression} ${SPDX_LICENSE_NAMES.get(expression) ?? ""}`),
+        (published) =>
+          !keepsStatedTerms(
+            licensePart(published),
+            `${published.expression} ${SPDX_LICENSE_NAMES.get(published.expression) ?? ""}`,
+          ),
       ),
     ).toEqual([]);
   });

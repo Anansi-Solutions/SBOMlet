@@ -302,10 +302,12 @@ claim string through `normalizeRaw`, which tries, in order:
 3. precise-label and Debian shorthand fixups that no published name covers;
 4. unknown for a comma-separated list of licenses;
 5. an exact lookup in SPDX's license ids and names, which ignores case, separators,
-   and words such as "the" and "version";
+   and words such as "the" and "version"; an id spelled with an exception
+   (`GPL-2.0 with GCC exception`) is left to step 6;
 6. the guards: a use restriction is unknown, a hedged family label is imprecise,
    and a stated exception must name one registered SPDX exception;
-7. the same lookup in the names ScanCode LicenseDB publishes;
+7. the same lookup in the names ScanCode LicenseDB publishes, unless the label
+   states an exception;
 8. a guarded `spdx-correct` guess;
 9. otherwise unknown.
 

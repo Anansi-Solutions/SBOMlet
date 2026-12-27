@@ -6,12 +6,16 @@ import parse from "spdx-expression-parse";
 
 import { claim, pkg, osPkg, modelOf } from "../../test/normalizeTestSupport";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
+import { EXCLUDED_NAMES } from "./excludedLicenseNames";
+import { canonicalizeExpression } from "./expression";
+import { SPDX_LICENSE_NAMES } from "./licenseNames";
 import {
   annotateFindings,
   normalizeRaw,
   type ClarifyInput,
   type NormalizeResult,
 } from "./normalize";
+import { DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { registeredExceptionTerms } from "./statedException";
 import type { LicenseClaim, LicenseClaimKind } from "../model/dependencies";
 
@@ -298,6 +302,7 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     ["GPLv2 with Classpath Exception", "GPL-2.0-only WITH Classpath-exception-2.0"],
     ["GPLv2 with the Classpath Exception", "GPL-2.0-only WITH Classpath-exception-2.0"],
     ["GPL-2.0-with-classpath", "GPL-2.0-only WITH Classpath-exception-2.0"],
+    ["GPL-2.0 with classpath exception", "GPL-2.0-only WITH Classpath-exception-2.0"],
     ["Apache-2.0-with-LLVM-exception", "Apache-2.0 WITH LLVM-exception"],
     ["Apache 2.0 with LLVM exception", "Apache-2.0 WITH LLVM-exception"],
     ["GPL-2.0 with GCC exception 3.1", "GPL-2.0-only WITH GCC-exception-3.1"],
@@ -314,7 +319,7 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     ["GPL-2.0 with autoconf exception", "GPL"],
     ["GPL-3.0 with autoconf exception", "GPL"],
     ["GPL-2.0 with bison exception", "GPL"],
-    ["BSD with attribution", "BSD"],
+    ["BSD with advertising", "BSD"],
     ["GPL-2.0 with linking exception", "GPL"],
     ["Apache 2.0 with linking exception", "Apache"],
   ] as const)(
@@ -345,7 +350,7 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     "GPL2 w/ CPE",
     "CDDL + GPLv2 with classpath exception",
     "LGPL-2.1-with-linking-exception",
-    "GNU General Public License v3.0 w/GCC Runtime Library exception",
+    "GNU General Public License v3.0 w/Runtime Library exception",
   ])(
     "%p states an exception the correction cannot attach to the license it names, so it is unknown",
     (raw) => {
@@ -471,6 +476,45 @@ describe("normalizeRaw — a published license name", () => {
       expression: canon(expected),
       source: "named",
     });
+  });
+
+  test.each([
+    ["SIL Open Font License 1.1 with Reserved Font Name", "OFL-1.1-RFN"],
+    ["BSD 2-Clause with views sentence", "BSD-2-Clause-Views"],
+    ["BSD with attribution", "BSD-3-Clause-Attribution"],
+    ["Good Luck With That Public License", "GLWTPL"],
+    ["Mozilla Public License 2.0 (no copyleft exception)", "MPL-2.0-no-copyleft-exception"],
+    [
+      "GNU General Public License v2.0 w/Classpath exception",
+      "GPL-2.0-only WITH Classpath-exception-2.0",
+    ],
+    [
+      "GNU General Public License v2.0 w/GCC Runtime Library exception",
+      "GPL-2.0-only WITH GCC-exception-2.0",
+    ],
+    [
+      "GNU General Public License v3.0 w/GCC Runtime Library exception",
+      "GPL-3.0-only WITH GCC-exception-3.1",
+    ],
+  ])("the official SPDX name %p resolves though it reads as an exception: %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test("every official SPDX name in the table resolves, whatever guard its words would trip", () => {
+    const excluded = new Set(
+      EXCLUDED_NAMES.filter(({ source }) => source === "spdx").map(({ name }) => name),
+    );
+    const unresolved = [...SPDX_LICENSE_NAMES].filter(
+      ([id, name]) =>
+        !excluded.has(name) &&
+        !DEPRECATED_IDS_KEPT.has(id) &&
+        normalizeRaw(asRawLicense(name)).expression !== canonicalizeExpression(asRawLicense(id)),
+    );
+
+    expect(unresolved).toEqual([]);
   });
 
   test.each([

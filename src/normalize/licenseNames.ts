@@ -82,14 +82,17 @@ function namesOf(
     // A deprecated id without a successor has no current expression to resolve a name to.
     DEPRECATED_IDS_KEPT.has(id)
       ? []
-      : names
-          .filter((name) => !statesException(name))
-          .map((name) => ({
-            source,
-            name,
-            expression: canonicalizeExpression(asRawLicense(id)),
-          })),
+      : names.map((name) => ({
+          source,
+          name,
+          expression: canonicalizeExpression(asRawLicense(id)),
+        })),
   );
+}
+
+/** `names` without those that state an exception. */
+function withoutStatedExceptions(names: readonly string[]): readonly string[] {
+  return names.filter((name) => !statesException(name));
 }
 
 /** Read an id→name map from the parsed spdx.json, whose every entry must carry a name. */
@@ -118,16 +121,27 @@ export const SPDX_LICENSE_NAMES: ReadonlyMap<string, string> = narrowSpdxLicense
 );
 
 /**
- * Every published name before exclusions: SPDX ids and names, then ScanCode's names. Those that
- * state an exception are left out, since spelled in words they rarely say which registered
- * exception is meant.
+ * Every published name before exclusions: SPDX ids and names, then ScanCode's names.
+ *
+ * An SPDX name is listed whatever words it holds (`Good Luck With That Public License`). An id or a
+ * ScanCode name that states an exception is left out: spelled with spaces, `GPL-2.0 with GCC
+ * exception` does not say which of the registered GCC exceptions is meant.
  */
 export const PUBLISHED_NAMES: readonly PublishedName[] = [
   ...namesOf(
     "spdx",
-    Array.from(SPDX_LICENSE_NAMES, ([id, name]) => [id, [id, name]] as const),
+    Array.from(
+      SPDX_LICENSE_NAMES,
+      ([id, name]) => [id, [...withoutStatedExceptions([id]), name]] as const,
+    ),
   ),
-  ...namesOf("scancode", SCANCODE_LICENSE_NAMES),
+  ...namesOf(
+    "scancode",
+    Array.from(
+      SCANCODE_LICENSE_NAMES,
+      ([id, names]) => [id, withoutStatedExceptions(names)] as const,
+    ),
+  ),
 ];
 
 /** The lookup table, and the keys left out of it because their names disagree. */
