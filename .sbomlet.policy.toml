@@ -47,9 +47,10 @@ ignore = ["src/collectors/dockerfile.ts", "src/collectors/dockerfile.test.ts"]
 source = "examples/docker-scan/Dockerfile"
 reason = "Demo image for the docker-scan example; built only to exercise the scanner, never deployed or distributed."
 
-# The dogfood image (examples/docker-scan) is Alpine-based; its OS layer ships
-# unmodified distro packages whose copyleft obligations are met by the distro
-# itself (source via Alpine aports; the image aggregates, never derives).
+# The dogfood image (examples/docker-scan) is Alpine-based. Its OS layer holds
+# distro packages exactly as Alpine built them, and Alpine publishes their source
+# (the aports repository). The acceptances rest on those two facts. They do not
+# say the source duty is met: that duty falls on whoever distributes the image.
 # Reviewed and accepted per package -- version-independent judgments, so the
 # rules are unpinned and survive base-image bumps. Each acceptance is scoped
 # via `where` to the occurrence it was judged in: this image's OS layer. The

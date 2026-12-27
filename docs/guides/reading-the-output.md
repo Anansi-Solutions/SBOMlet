@@ -105,9 +105,15 @@ row as for a `fail` one, at a lower urgency:
 
 A `warn` row whose **Reason** ends in `downgraded to warn` would have failed,
 and `[dev_dependencies]` or `[os_dependencies]` softened it: a
-development-only occurrence, or a base-image package. The routine copyleft of
-a Debian or Alpine base image lands here this way, one row per package; if a
-whole image never ships, see
+development-only occurrence, or a base-image package.
+
+The routine copyleft of a Debian or Alpine base image is not listed row by row.
+The **System copyleft summary** counts it, one row per container. If you
+distribute the image, check that you can provide the source of its GPL and LGPL
+packages; the Source column says where the distribution publishes it. See
+[System copyleft summary](../reference/output-format.md#system-copyleft-summary)
+for what the licences ask and what the tool does not check. If a whole image
+never ships, see
 [Mark a container development-only](./writing-policy.md#mark-a-container-development-only).
 
 ### 2. Assessment conflicts: the in-depth scan disagrees
@@ -131,12 +137,17 @@ conflicts:
 ### 4. Copyleft and special notices: decisions already made
 
 This section exists only when it has something to list, and what it lists is
-records, not findings; a copyleft warning or failure is a row in Policy
+records, not findings; a copyleft warning or failure is in Policy
 verdicts above. It names the workspaces your policy
 suppresses copyleft in, and each **accepted-AGPL container notice**: someone
 already accepted that obligation with `[[compatible]]`, or declared
 `network = false`. There's nothing to do with either while the decision
 holds.
+
+**System copyleft accepted by policy** counts the other copyleft system packages
+your `[[compatible]]` entries accept, with the rationale each entry gives. Read
+it to audit those entries. Accepting a package silences its warning, not the duty
+to provide its source when you distribute the image.
 
 ### 5. Target compatibility: what the declared profile holds out of scope
 

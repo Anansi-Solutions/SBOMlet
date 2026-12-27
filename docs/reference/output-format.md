@@ -252,10 +252,12 @@ It has two sub-sections:
   It has a row exactly when the [gate](../glossary.md#the-gate-check) fails.
   With no `fail`, the line `✅ No blocking policy violations.` stands in for
   the table.
-- `### Warnings` is a table of every `warn` verdict, none of which fails the
-  gate. With no `warn`, the sub-heading is omitted too.
+- `### Warnings` covers every `warn` verdict, none of which fails the gate. A
+  table has one row per warning, except for the copyleft of system packages,
+  which the [system copyleft summary](#system-copyleft-summary) below it counts
+  per container. With no `warn`, the sub-heading is omitted too.
 
-In both tables one row is one (purl, rule, reason) group with its targets
+In the Blocking and Warnings tables one row is one (purl, rule, reason) group with its targets
 deduplicated and joined, and rows sort by rule, then package, then targets. A
 package with a fail at one [occurrence](../glossary.md#occurrence) and a
 warning at another gets one row in each table, and each row's Used-in cell
@@ -269,16 +271,16 @@ names only the occurrences its own verdicts decided. The columns:
 | Why | per-row [provenance](../glossary.md#dependency-provenance), see below |
 | Reason | the verdict's reason string |
 
-After the Warnings table, the
-[non-blocking summary](../glossary.md#non-blocking-summary) rolls it up by
-coarse category (copyleft, target, unknown, source-available, other) with a
-count each. A parenthetical counts the warnings that `[dev_dependencies]` or
+At the end of Warnings, the
+[non-blocking summary](../glossary.md#non-blocking-summary) rolls the warnings up
+by coarse category (copyleft, target, unknown, source-available, other) with a
+count each. It counts verdicts, not rows. A parenthetical counts the warnings that `[dev_dependencies]` or
 `[os_dependencies]` downgraded from a fail, and is omitted when none were.
-Every counted warning is behind a row of the Warnings table, so the line always
-points there. For example:
+The line ends by saying how many of them the system copyleft summary holds, when
+it holds any. For example:
 
 ```text
-_Non-blocking: 12 copyleft warning(s), 3 unknown warning(s) (4 dev-downgraded). Detailed under Warnings._
+_Non-blocking: 12 copyleft warning(s), 3 unknown warning(s) (4 dev-downgraded, 8 os-downgraded). Detailed under Warnings, 8 of them in the system copyleft summary._
 ```
 
 The line is omitted when there are no warnings. `generate` and `check` also
@@ -296,11 +298,63 @@ verdict-level rule that keeps an AGPL obligation from being softened by
 [dependency-classification.md](./dependency-classification.md)'s, not this
 document's.
 
+#### System copyleft summary
+
+A base image brings dozens of GPL and LGPL packages, and under
+`[os_dependencies] handling = "warn"` each gets the same warning. This table has
+one row per container instead:
+
+| Column | Contents |
+| --- | --- |
+| Container | the image's `docker:<source>` identity |
+| Classification | `production` or `development`, as in the Containers index |
+| System packages | how many of its system packages are counted here |
+| Licenses | how many of them carry each copyleft SPDX id, an exception included; a package under two ids counts under each |
+| Source | where the distribution publishes the source of its packages, see below |
+
+The names are in the container's System packages table, and every package still
+has its own `policy warn:` line on stderr. Which warnings are counted here and
+which keep a row is placement, normatively defined in
+[report-placement.md](./report-placement.md#narrative-sections-verdict--or-finding-driven-deduped).
+
+**Source** depends on the distribution and release the image scan recorded:
+
+| Distribution | Address |
+| --- | --- |
+| Debian | `https://snapshot.debian.org/` |
+| Ubuntu | `https://launchpad.net/ubuntu` |
+| Alpine | the release's branch of `https://gitlab.alpinelinux.org/alpine/aports`; the repository itself for an edge release |
+| any other, or none recorded | `—` |
+
+The Alpine repository holds build recipes and patches. Each recipe names the
+upstream archive it builds from.
+
+The scan records the distribution of the image, not the repository each package
+came from. The official nginx image, for example, is based on Debian and installs
+nginx from the nginx project's own repository. The scan marks those packages as
+Debian packages, but Debian does not publish the source of those builds. The line
+under the table lists this among the things that are not checked.
+
+When a GPL or LGPL package is counted, a paragraph states that distributing the
+image requires making the corresponding source available. The report states this
+duty and does not judge whether you meet it. The licence versions differ in how
+the source may be provided:
+
+- **GPL-3.0** (section 6) allows the source to be on a server that someone else
+  runs, if you give clear directions to it. You stay responsible for the source
+  being available for as long as the licence requires.
+- **GPL-2.0** (section 3) asks for the source together with the binary, or from
+  the same place when the binary is offered for download, or for a written offer
+  valid for at least three years. Its text does not mention a third party's
+  server.
+
+This is a description of the licence texts, not legal advice.
+
 ### Copyleft and special notices
 
-Rendered on a policy run only, and only when one of its two lists has an entry;
+Rendered on a policy run only, and only when one of its three parts has an entry;
 otherwise no heading renders at all. It holds notices, not verdict rows: a
-copyleft `fail` or `warn` rows in [Policy verdicts](#policy-verdicts) above.
+copyleft `fail` or `warn` is in [Policy verdicts](#policy-verdicts) above.
 
 When the policy suppresses any workspaces, the list of them comes first. These
 are workspaces themselves distributed under a [copyleft](../glossary.md#copyleft)
@@ -314,7 +368,16 @@ Then, when a container system package's AGPL obligation was accepted via
 its reason. A package that fails at another occurrence is left out of it; its
 fail is in the Blocking table.
 
-Which packages land in either list is placement, normatively defined in
+Last, **System copyleft accepted by policy** counts the other copyleft system
+packages that `[[compatible]]` entries accept, one row per container, so that the
+policy's acceptances can be audited. It has the columns of the
+[system copyleft summary](#system-copyleft-summary) plus Rationale, which counts
+the packages per [`rationale`](policy.md#compatible) of the entry that accepts
+them. An acceptance is not a warning, so nothing here is in the non-blocking
+summary. It does not remove the source duty either, so the same paragraph follows
+the table.
+
+Which packages land in each part is placement, normatively defined in
 [report-placement.md](./report-placement.md#narrative-sections-verdict--or-finding-driven-deduped).
 
 ### Target compatibility

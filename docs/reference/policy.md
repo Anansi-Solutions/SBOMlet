@@ -42,7 +42,7 @@ Deny sits above everything because a
 redistributed in a shipped artifact, so no accept lever may override it. The
 category defaults are floors rather than lanes that match a specific package.
 They set what happens to a verdict that no override touched. A `warn` does not
-fail the gate: the report lists it in the Warnings table of Policy verdicts
+fail the gate: the report shows it under Warnings in Policy verdicts
 and counts it in the [non-blocking summary](../glossary.md#non-blocking-summary).
 
 The order matters whenever a package could match more than one lane. A
@@ -540,7 +540,9 @@ fixed list. `comment` carries anything the list cannot.
 | `unused-transitive` | Pulled in by a dependency but never reached at runtime. |
 
 Wherever a verdict cites the entry, its reason is the rationale value, and the
-comment after an em-dash when one is present.
+comment after an em-dash when one is present. The report also counts the copyleft
+system packages these entries accept, per container and rationale, under
+[Copyleft and special notices](./output-format.md#copyleft-and-special-notices).
 
 Two of them state something the scan can contradict, and a contradiction is
 rejected before any verdict: `os-package-unmodified` on a package outside a
@@ -739,11 +741,14 @@ application layer installed. Absent table: defaults to `warn`.
 
 The expected copyleft in a Debian or Alpine base image, such as glibc under LGPL
 or bash and coreutils under GPL, is the operating system the container ships on,
-not code your project authored. Those obligations are satisfied by shipping the
-image, so by default each one is a warning rather than a failure of your build
-on every standard base image: a row under Warnings in Policy verdicts, with the
-package listed in its container's own System-packages table (see
-`[docker.development]` below). This knob has no effect on an
+not code your project authored. By default it is a warning, so that your build
+does not fail on every standard base image. The report counts these packages per
+container in the
+[system copyleft summary](./output-format.md#system-copyleft-summary) and lists
+each one in its container's own System-packages table (see `[docker.development]`
+below). A warning does not mean the obligation is met: whoever distributes the
+image owes its recipients the source of the GPL and LGPL packages in it. The
+distribution only publishes that source. This knob has no effect on an
 application-ecosystem package the image scan found — npm, pypi, go, and the
 rest — because installing something via an application package manager makes
 it an application dependency wherever it lives; it gates on

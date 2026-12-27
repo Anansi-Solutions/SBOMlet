@@ -86,6 +86,9 @@ identity, not by scope.
 
 - [ADR-0009](0009-dev-prod-os-scopes.md) — the dev/prod and OS scope split
   this extends to containers
+- [ADR-0029](0029-system-copyleft-summary.md) — amends this record: routine
+  system copyleft is counted per container, and the part of it a policy accepts
+  is shown in the Copyleft section
 - [ADR-0021](0021-per-image-occurrence-identity.md) — the `docker:<source>`
   identity this groups packages by
 - Code: `src/render/markdown.ts`, `src/policy/engine/evaluate.ts`,

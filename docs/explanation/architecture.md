@@ -454,15 +454,17 @@ H1 title (the `[document].title` from the policy, or the default), the dateless
 auto-generated header comment, the optional `[document].preamble` paragraph, the
 `Copyleft notice rules are configured in <policy>.` pointer line, the
 package-counts block (with a per-ecosystem column), the *Policy verdicts*
-section (a Blocking table of the fail verdicts, then a Warnings table of the
-warn verdicts with their non-blocking summary), the *Copyleft and special
-notices* section when it has an entry (the suppressed-workspaces list and the
-accepted container AGPL notices), the *Imprecise licenses*
-review section when any package is imprecise, and finally the summary tables
-split into Production, Development-only, and Docker image packages. The verdict
-tables carry a `Why` provenance column; the three summary tables
-carry Name, Ecosystem, Version, License, and Used in. Every value interpolated
-from SBOM data or the policy file routes through one cell-escaping function, a
+section (a Blocking table of the fail verdicts, then the warn verdicts: a
+Warnings table, the [system copyleft
+summary](../glossary.md#system-copyleft-summary) and the non-blocking summary),
+the *Copyleft and special notices* section when it has an entry (the
+suppressed-workspaces list, the accepted container AGPL notices, and the other
+accepted copyleft system packages counted per container), the *Imprecise
+licenses* review section when any package is imprecise, and finally the summary
+tables split into Production, Development-only, and Docker image packages. The
+verdict tables carry a `Why` provenance column; the three summary tables carry
+Name, Ecosystem, Version, License, and Used in. Every value interpolated from
+SBOM data or the policy file routes through one cell-escaping function, a
 Markdown-injection mitigation that escapes pipes, backticks, and brackets,
 neutralizes inline HTML, and collapses line breaks. The `Why` cell is computed
 from the same occurrence subset the `Used in` cell names, so a row never borrows

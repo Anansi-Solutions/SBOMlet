@@ -469,12 +469,14 @@ handling = "warn"
 # WHY a separate, non-failing scope by default: the EXPECTED copyleft in a
 # Debian/Alpine base image -- glibc (LGPL), bash/coreutils (GPL), and the rest
 # of the distro -- is the operating system the container ships ON, not code your
-# project authored or redistributes as a library. Those obligations are
-# satisfied by shipping the image (the base distro handles its own compliance),
-# so the gate LISTS the OS packages under their container's own subsection
-# (below "## Containers") rather than FAILING your build on every standard
-# base image. Mirrors [dev_dependencies]: a scope whose would-be fails are a
-# list, not a gate, by default.
+# project authored or redistributes as a library. So the gate LISTS the OS
+# packages under their container's own subsection (below "## Containers") and
+# counts the copyleft ones per container under "### Warnings", rather than
+# FAILING your build on every standard base image. Mirrors [dev_dependencies]:
+# a scope whose would-be fails are a list, not a gate, by default. A warning
+# does not mean the obligation is met: whoever distributes the image owes its
+# recipients the source of its GPL and LGPL packages; the distro only publishes
+# that source.
 #
 #   handling = "warn"    -- an OS would-be-fail downgrades to WARN (the default).
 #   handling = "fail"    -- NO downgrade; gate OS packages EXACTLY like prod app

@@ -430,12 +430,12 @@ it stops being flagged; a path alone is never enough.
 A would-be default `fail` — copyleft, or unknown when the policy fails on
 unknown — passes through two scope downgrades before it is final. The `os`
 downgrade is keyed on the package being `os` scope: under `[os_dependencies]`,
-base-image copyleft like glibc's GPL, satisfied by shipping the base image, lists
-rather than fails. The dev downgrade is keyed strictly on the occurrence being
-development-only: under `[dev_dependencies]`, a dev-only would-be-fail downgrades.
-A production occurrence is returned unchanged, so a shipped copyleft or unknown
-can never be downgraded by the dev lane. Because deny is terminal and returns
-before these downgrades run, a denied package fails regardless of scope.
+expected base-image copyleft like glibc's LGPL warns rather than fails. The dev
+downgrade is keyed strictly on the occurrence being development-only: under
+`[dev_dependencies]`, a dev-only would-be-fail downgrades. A production
+occurrence is returned unchanged, so a shipped copyleft or unknown can never be
+downgraded by the dev lane. Because deny is terminal and returns before these
+downgrades run, a denied package fails regardless of scope.
 
 Verdicts are sorted by `(purl, occurrence target)`, another determinism
 contributor.
@@ -476,10 +476,12 @@ and schema-valid by construction.
 A `Verdict` reaches the Markdown in three ways. A `fail` or `warn` verdict is
 grouped by `(purl, rule, reason)` into one row of the Blocking or the Warnings
 table respectively, where the "Used in" and "Why" cells name only that row's
-occurrences. A `warn` verdict is also counted in the non-blocking summary under
-the Warnings table. An `ok` verdict renders only when it
-records a decision a reader must keep seeing: an accepted container AGPL
-obligation in the copyleft section, or a `target:internal-use` hold in the
+occurrences. The exception is the routine copyleft of a system package, which the
+[system copyleft summary](../glossary.md#system-copyleft-summary) counts in its
+container's row instead. Every `warn` verdict is also counted in the non-blocking
+summary. An `ok` verdict renders only when it
+records a decision a reader must keep seeing: an accepted copyleft system
+package in the copyleft section, or a `target:internal-use` hold in the
 target-compatibility section. Every other `ok` verdict, and every `suppressed`
 one, gates nothing and appears only in the CycloneDX per-occurrence properties.
 
