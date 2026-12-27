@@ -4087,20 +4087,25 @@ describe("License column: a corrected finding names the label it was corrected f
       name: asDependencyName("corrected-pkg"),
       version: asDependencyVersion("1.0.0"),
       licenseClaims: [
-        { raw: asRawLicense("Apache License, Version 2.0"), kind: "name", source: "generator" },
+        { raw: asRawLicense("Apache Software License 2.0"), kind: "name", source: "generator" },
       ],
     });
     const output = renderMarkdown(annotateFindings({ packages: [corrected] }, []).model);
 
     expect(
       output.includes(
-        '| corrected-pkg | pypi | 1.0.0 | Apache-2.0 (corrected from "Apache License, Version 2.0") | apps/a |',
+        '| corrected-pkg | pypi | 1.0.0 | Apache-2.0 (corrected from "Apache Software License 2.0") | apps/a |',
       ),
     ).toBe(true);
   });
 
   test("the marker truncates each label to 80 characters and names at most 3", () => {
-    const labels = ["Apache License 2.0", "The MIT License", "BSD 3-Clause License", "ISC license"];
+    const labels = [
+      "Apache Software License 2.0",
+      "The MIT License (MIT)",
+      "New BSD License",
+      "Zlib/libpng",
+    ];
     const pkg = entry({
       purl: asPurl("pkg:pypi/long-label@1.0.0"),
       name: asDependencyName("long-label"),
@@ -4120,6 +4125,20 @@ describe("License column: a corrected finding names the label it was corrected f
     expect(long).toContain(`(corrected from "${longLabel.slice(0, 80)}…")`);
     expect(long).not.toContain("x".repeat(100));
     expect(many).toMatch(/\(corrected from "[^"]+", "[^"]+", "[^"]+", \+1 more\)/);
+  });
+
+  test("a finding resolved by license name carries no marker", () => {
+    const named = entry({
+      purl: asPurl("pkg:pypi/named-pkg@1.0.0"),
+      name: asDependencyName("named-pkg"),
+      version: asDependencyVersion("1.0.0"),
+      licenseClaims: [
+        { raw: asRawLicense("Apache License, Version 2.0"), kind: "name", source: "generator" },
+      ],
+    });
+    const output = renderMarkdown(annotateFindings({ packages: [named] }, []).model);
+
+    expect(output).toContain("| named-pkg | pypi | 1.0.0 | Apache-2.0 | apps/a |");
   });
 
   test("an exact finding carries no marker", () => {

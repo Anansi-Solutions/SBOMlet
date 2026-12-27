@@ -19,7 +19,7 @@ import type { LicenseClaim, LicenseClaimKind } from "../model/dependencies";
 // normalizeRaw + annotateFindings (Task 3)
 // ---------------------------------------------------------------------------
 
-type CorpusClass = "exact" | "corrected" | "none" | "imprecise";
+type CorpusClass = "exact" | "named" | "corrected" | "none" | "imprecise";
 
 // The full 33-row live corpus (3616 packages, captured 2026-06-11):
 // every distinct (kind, raw) value the real repo produces, with the expected
@@ -61,7 +61,7 @@ const CORPUS: ReadonlyArray<
   ],
   ["BSD-3-Clause OR MIT", "expression", "BSD-3-Clause OR MIT", "exact"],
   ["Python-2.0", "spdx-id", "Python-2.0", "exact"],
-  ["Apache License, Version 2.0", "name", "Apache-2.0", "corrected"],
+  ["Apache License, Version 2.0", "name", "Apache-2.0", "named"],
   ["(AFL-2.1 OR BSD-3-Clause)", "expression", "(AFL-2.1 OR BSD-3-Clause)", "exact"],
   ["Public Domain", "name", null, "none"],
   ["(MIT OR GPL-3.0-or-later)", "expression", "(MIT OR GPL-3.0-or-later)", "exact"],
@@ -88,7 +88,7 @@ describe("normalizeRaw — live 33-value corpus", () => {
       const result = normalizeRaw(asRawLicense(raw));
 
       expect(result.expression).toBe(expected === null ? null : canon(expected));
-      expect(result.source).toBe(klass === "corrected" ? "corrected" : "generator");
+      expect(result.source).toBe(klass === "named" ? "named" : "generator");
     });
   }
 
@@ -140,7 +140,7 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
     // exception clause entirely.
     expect(result).toEqual({
       expression: canon("GPL-2.0-only WITH Universal-FOSS-exception-1.0"),
-      source: "corrected",
+      source: "named",
     });
   });
 
@@ -190,7 +190,7 @@ describe("normalizeRaw — real-world Maven free-text raws (locked)", () => {
   test('juniversalchardet\'s "Mozilla Public License Version 1.1" resolves PRECISELY to MPL-1.1', () => {
     const result = normalizeRaw(asRawLicense("Mozilla Public License Version 1.1"));
 
-    expect(result).toEqual({ expression: canon("MPL-1.1"), source: "corrected" });
+    expect(result).toEqual({ expression: canon("MPL-1.1"), source: "named" });
   });
 
   test('juniversalchardet\'s "GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)" resolves to GPL-3.0-or-later (the bare-GPL correct() convention)', () => {
@@ -340,9 +340,7 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   );
 
   test.each([
-    "Eclipse Public License 2.0",
-    "Eclipse Public License - v 2.0",
-    "GNU General Public License v2.0 or later",
+    "Eclipse Public License (EPL) v2.0",
     "GNU Lesser General Public License v2 or later (LGPLv2+)",
   ])("%p states a version or or-later grant the correction drops, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
@@ -377,18 +375,15 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
   );
 
   test.each([
-    ["Apache License 2.0", "Apache-2.0"],
     ["Apache Software License 2.0", "Apache-2.0"],
     ["Apache Public License 2.0", "Apache-2.0"],
     ["Apache License Version 2.0, January 2004", "Apache-2.0"],
-    ["The MIT License", "MIT"],
+    ["The MIT License (MIT)", "MIT"],
     ["MIT (X11)", "MIT"],
-    ["BSD 3-Clause License", "BSD-3-Clause"],
     ["New BSD License", "BSD-3-Clause"],
     ["Modified BSD License", "BSD-3-Clause"],
     ["GPLv2+", "GPL-2.0-or-later"],
     ["Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"],
-    ["CC BY-SA 4.0", "CC-BY-SA-4.0"],
     ["Zlib/libpng", "Zlib"],
     ["zlib/libpng License", "Zlib"],
   ])("spdx-correct resolves the alias or respelling %p to %p", (raw, expected) => {
@@ -398,20 +393,53 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     });
   });
 
-  test("a corrected finding records the raw labels the correction rewrote", () => {
-    const claims = [claim("MIT", "spdx-id"), claim("Apache License, Version 2.0", "name")];
+  test("a corrected finding records the raw labels the correction rewrote, never a resolved name", () => {
+    const claims = [claim("MIT License", "name"), claim("Apache Software License 2.0", "name")];
     const { model } = annotateFindings(modelOf(pkg("two-claims", "1.0.0", claims)), []);
 
     const finding = model.packages[0]!.finding!;
 
     expect(finding.confidence).toBe("corrected");
-    expect(finding.correctedFrom).toEqual([asRawLicense("Apache License, Version 2.0")]);
+    expect(finding.correctedFrom).toEqual([asRawLicense("Apache Software License 2.0")]);
   });
 
   test("a valid expression naming a commercial LicenseRef is kept exactly", () => {
     expect(
       widen(normalizeRaw(asRawLicense("GPL-3.0-only OR LicenseRef-Commercial")).expression),
     ).toBe("GPL-3.0-only OR LicenseRef-Commercial");
+  });
+});
+
+describe("normalizeRaw — a published license name", () => {
+  test.each([
+    ["MIT No Attribution", "MIT-0"],
+    ["BSD Zero Clause License", "0BSD"],
+    ["Eclipse Public License 2.0", "EPL-2.0"],
+    ["Eclipse Public License - v 2.0", "EPL-2.0"],
+    ["GNU General Public License v2.0 or later", "GPL-2.0-or-later"],
+    ["GNU General Public License v3.0", "GPL-3.0-only"],
+    ["GNU Lesser General Public License v2.1 only", "LGPL-2.1-only"],
+    ["Apache License 2.0", "Apache-2.0"],
+    ["Apache Licence, Version 2.0", "Apache-2.0"],
+    ["The MIT License", "MIT"],
+    ["BSD 3-Clause License", "BSD-3-Clause"],
+    ["CC BY-SA 4.0", "CC-BY-SA-4.0"],
+    ["Creative Commons Attribution Non Commercial 4.0 International", "CC-BY-NC-4.0"],
+  ])("%p is a name of %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    [[claim("Apache License 2.0", "name")], "named"],
+    [[claim("Apache License 2.0", "name"), claim("MIT")], "named"],
+    [[claim("Apache License 2.0", "name"), claim("New BSD License", "name")], "corrected"],
+  ] as const)("a finding is only as confident as its weakest claim", (claims, confidence) => {
+    const { model } = annotateFindings(modelOf(pkg("by-name", "1.0.0", [...claims])), []);
+
+    expect(model.packages[0]!.finding!.confidence).toBe(confidence);
   });
 });
 
@@ -455,11 +483,11 @@ describe("normalizeRaw — imprecise family labels", () => {
     expect(result.impreciseFamily).toBe("Apache");
   });
 
-  test('a precise corrected value is NOT imprecise — "Apache License, Version 2.0" still corrects to Apache-2.0', () => {
+  test('a name with a version is NOT imprecise — "Apache License, Version 2.0" is Apache-2.0', () => {
     const result = normalizeRaw(asRawLicense("Apache License, Version 2.0"));
 
     expect(widen(result.expression)).toBe("Apache-2.0");
-    expect(result.source).toBe("corrected");
+    expect(result.source).toBe("named");
     expect(result.imprecise).toBeUndefined();
     expect(result.impreciseFamily).toBeUndefined();
   });
@@ -737,23 +765,23 @@ describe("annotateFindings — coverage, immutability, election", () => {
 // path keeps them (source "generator") and canonicalization respells them to the
 // current -only / -or-later id. Every form renders a real license in the OS section.
 const DEBIAN_SHORTHAND_CASES: ReadonlyArray<
-  [shorthand: string, expected: string, source: "corrected" | "generator"]
+  [shorthand: string, expected: string, source: "named" | "generator"]
 > = [
-  ["Expat", "MIT", "corrected"],
-  ["GPL-2", "GPL-2.0-only", "corrected"],
-  ["GPL-2+", "GPL-2.0-or-later", "corrected"],
-  ["GPL-3", "GPL-3.0-only", "corrected"],
-  ["GPL-3+", "GPL-3.0-or-later", "corrected"],
-  ["LGPL-2", "LGPL-2.0-only", "corrected"],
-  ["LGPL-2+", "LGPL-2.0-or-later", "corrected"],
+  ["Expat", "MIT", "named"],
+  ["GPL-2", "GPL-2.0-only", "named"],
+  ["GPL-2+", "GPL-2.0-or-later", "named"],
+  ["GPL-3", "GPL-3.0-only", "named"],
+  ["GPL-3+", "GPL-3.0-or-later", "named"],
+  ["LGPL-2", "LGPL-2.0-only", "named"],
+  ["LGPL-2+", "LGPL-2.0-or-later", "named"],
   ["LGPL-2.1", "LGPL-2.1-only", "generator"],
   ["LGPL-2.1+", "LGPL-2.1-or-later", "generator"],
-  ["LGPL-3", "LGPL-3.0-only", "corrected"],
-  ["LGPL-3+", "LGPL-3.0-or-later", "corrected"],
-  ["BSD-2-clause", "BSD-2-Clause", "corrected"],
-  ["BSD-3-clause", "BSD-3-Clause", "corrected"],
+  ["LGPL-3", "LGPL-3.0-only", "named"],
+  ["LGPL-3+", "LGPL-3.0-or-later", "named"],
+  ["BSD-2-clause", "BSD-2-Clause", "named"],
+  ["BSD-3-clause", "BSD-3-Clause", "named"],
   // Observed in the committed docker.sbom.json: ncurses' "MIT/X11" Debian-ism.
-  ["MIT/X11", "MIT", "corrected"],
+  ["MIT/X11", "MIT", "named"],
 ];
 
 describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
@@ -835,7 +863,7 @@ describe("normalizeRaw — Debian/DEP-5 shorthand map", () => {
       const result = normalizeRaw(asRawLicense(raw));
 
       expect(result.expression).toBe(expected === null ? null : canon(expected));
-      expect(result.source).toBe(klass === "corrected" ? "corrected" : "generator");
+      expect(result.source).toBe(klass === "named" ? "named" : "generator");
     }
 
     // And the canonical TARGETs themselves still parse as exact (not re-corrected).
@@ -854,7 +882,7 @@ describe("annotateFindings — OS packages render real licenses for mapped short
 
     expect(widen(finding.expression)).toBe("MIT");
     expect(widen(finding.elected)).toBe("MIT");
-    expect(finding.confidence).toBe("corrected");
+    expect(finding.confidence).toBe("named");
   });
 
   test("a MIT/X11 OS package (ncurses) lifts from unknown to MIT", () => {

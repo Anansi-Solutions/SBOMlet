@@ -218,10 +218,11 @@ counts is behind a row of that table. A warning never fails
 
 ### normalization
 
-Turning raw [licence claims](#license-claim) into standard SPDX. It corrects
-sloppy-but-clear values ("Apache License 2.0" to `Apache-2.0`) and parses licence
-expressions, but never guesses an [imprecise family](#imprecise-family) into a
-precise id.
+Turning raw [licence claims](#license-claim) into standard SPDX. It parses licence
+expressions, looks up published licence names ("Apache License 2.0" is
+`Apache-2.0`), and corrects a clear label no table lists ("New BSD License" to
+`BSD-3-Clause`), but never guesses an [imprecise family](#imprecise-family) into
+a precise id.
 
 ### occurrence
 

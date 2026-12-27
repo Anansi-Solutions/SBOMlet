@@ -161,10 +161,11 @@ comparisons. The variations:
   `(MIT OR Apache-2.0) AND (Apache-2.0 AND MIT)` renders as `Apache-2.0 AND MIT`,
   and a deprecated SPDX id renders in its current spelling (`LGPL-3.0` as
   `LGPL-3.0-only`, `GPL-2.0+` as `GPL-2.0-or-later`).
-- A finding that `spdx-correct` or a built-in fixup rewrote from a non-SPDX
-  label appends that label, for example
-  `Apache-2.0 (corrected from "Apache License, Version 2.0")`, so the rewrite
-  can be audited against what the package declared. Each label is cut to 80
+- A finding resolved from a known license name, such as `Apache License, Version
+  2.0` or Debian's `Expat`, renders only its SPDX expression.
+- A finding that `spdx-correct` guessed from a label no name table lists appends
+  that label, for example `BSD-3-Clause (corrected from "New BSD License")`, so
+  the guess can be audited against what the package declared. Each label is cut to 80
   characters with `…`, and at most three are named, followed by `+N more`.
 - An [imprecise](../glossary.md#imprecise-family) finding renders its family
   token plus a marker, for example `BSD (imprecise)` — a family token is not an

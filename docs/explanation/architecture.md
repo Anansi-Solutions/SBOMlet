@@ -276,11 +276,13 @@ Source: `src/collectors/registry.ts`, `src/collectors/dispatch.ts`,
 The normalizer turns a raw [license claim](../glossary.md#license-claim) into a
 [license finding](../glossary.md#license-finding) that carries its own
 provenance. Each claim runs through a fixed sequence: an exact SPDX parse, then
-an imprecise-family intercept, a precise-label fixup, a Debian/DEP-5 shorthand
-map, a guarded `spdx-correct` fixup, and finally unknown. It relies on
-`spdx-expression-parse`, `spdx-correct`, and `spdx-satisfies`. There is no
-substring matching anywhere, and hostile or malformed input degrades to an
-unknown finding rather than crashing.
+an imprecise-family intercept, an exact lookup in the license names SPDX and
+ScanCode LicenseDB publish, a precise-label fixup, a Debian/DEP-5 shorthand map,
+a guarded `spdx-correct` guess, and finally unknown. It relies on
+`spdx-expression-parse`, `spdx-license-list`, `spdx-correct`, and
+`spdx-satisfies`. Hostile or malformed input degrades to an unknown finding
+rather than crashing. [ADR-0028](adr/0028-license-names-by-lookup.md) records why
+the lookup comes before the guess.
 
 The [honest residual](../glossary.md#honest-residual) rule governs the
 imprecise-family step. An ambiguous family label — `BSD`, `Apache`, a bare

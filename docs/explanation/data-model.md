@@ -224,8 +224,8 @@ run; without `--policy` the field is absent.
 | ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `expression`           | `string \| null`     | Full normalized SPDX expression. `null` means unknown or imprecise — an [imprecise family](../glossary.md#imprecise-family) is not a valid SPDX expression and is never emitted as one. |
 | `elected`              | `string \| null`     | The elected branch as a rendered canonical string, such as the permissive branch of an `OR`. `null` when unknown or imprecise.                                                       |
-| `source`               | `LicenseClaimSource` | `"generator"` for an exact parse or unknown, `"scancode"` when a ScanCode assessment became the finding, or `"corrected"`, `"registry"`, or `"override"` for a clarify or builtin. |
-| `confidence`           | `FindingConfidence`  | `"exact" \| "corrected" \| "none" \| "imprecise"` — see below.                                                                                                                      |
+| `source`               | `LicenseClaimSource` | `"generator"` for an exact parse, a name lookup, or unknown, `"scancode"` when a ScanCode assessment became the finding, or `"corrected"`, `"registry"`, or `"override"` for a clarify or builtin. |
+| `confidence`           | `FindingConfidence`  | `"exact" \| "named" \| "corrected" \| "none" \| "imprecise"` — see below.                                                                                                                      |
 | `impreciseFamily?`     | `string`             | The faithful ambiguous family label (`"BSD"`, `"Apache"`, `"GPL"`). Present only when `confidence` is `"imprecise"`.                                                                |
 | `overrideRule?`        | `string`             | The citation for a tool-level builtin override that decided this finding, such as `"override:builtin[3]"`. A project `[[clarify]]` keeps its own citation instead, so this is absent for those. |
 | `staleOverride?`       | `StaleOverride`      | Set when a source no longer reports what an override recorded for it. The override is not applied, and the engine fails the gate loudly.                                             |
@@ -237,12 +237,17 @@ run; without `--policy` the field is absent.
 
 ### Why `imprecise` is not `none`
 
-`FindingConfidence` has four values, and the line between the last two carries
+`FindingConfidence` has five values, and the line between the last two carries
 the honest-residual principle.
 
 `exact` means the raw value parsed as a valid SPDX expression verbatim.
-`corrected` means `spdx-correct` fixed a sloppy-but-precise value, turning
-`"Apache License, Version 2.0"` into `Apache-2.0`. A correction is kept only
+`named` means the raw value is a known name of the license, found by exact
+lookup: a name SPDX or ScanCode LicenseDB publishes, such as `"Apache License,
+Version 2.0"` for `Apache-2.0`, or a built-in entry such as Debian's `"Expat"`
+for `MIT`. `corrected` means no table lists the value and `spdx-correct` guessed
+the id it means, turning `"New BSD License"` into `BSD-3-Clause`. When several
+claims combine, one corrected claim makes the finding `corrected`, and otherwise
+one named claim makes it `named`. A correction is kept only
 when the corrected id keeps every family, version, and or-later grant the value
 states; one that would drop any of them, such as `"MIT/GPL"` to
 `GPL-3.0-or-later`, or a value carrying a rider such as `"MIT AND

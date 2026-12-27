@@ -1,9 +1,9 @@
 /**
  * Raw license claim → LicenseFinding with mandatory provenance.
  *
- * Pipeline per claim: raw → exact SPDX parse → spdx-correct fixup → unknown. No substring matching
- * anywhere; correct() never sees already-valid input, so exact generator values are preserved
- * verbatim and only genuinely fixed values carry source "corrected".
+ * Pipeline per claim: raw → exact SPDX parse → imprecise-family intercept → published license names
+ * → literal fixups → guarded spdx-correct guess → unknown. correct() never sees input an earlier
+ * step resolves, so only its own guesses carry source "corrected".
  *
  * License strings are third-party-controlled data. Hostile or malformed input degrades to an
  * unknown finding - the run never crashes (skip-don't-throw). The UNLICENSED/SEE-LICENSE-IN guard
@@ -41,6 +41,7 @@ import {
   renderNode,
   type ExpressionNode,
 } from "./expression";
+import { licenseNamed } from "./licenseNames";
 import { registeredExceptionNamedBy } from "./statedException";
 
 /**
@@ -112,10 +113,9 @@ const HEDGEABLE_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
  * case-folded trimmed raw; the value is the family token carried on the finding.
  *
  * Small, reviewable, literal - the copyleft.ts / trove.ts idiom. Labels that carry a version
- * ("Apache License, Version 2.0") are deliberately ABSENT: their spdx-correct result (Apache-2.0)
- * is precise and correct, not a guess.
+ * ("Apache License, Version 2.0") are deliberately ABSENT: they name one license.
  */
-const AMBIGUOUS_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
+export const AMBIGUOUS_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
   ["bsd", "BSD"],
   ["bsd license", "BSD"],
   ["apache", "Apache"],
@@ -151,13 +151,11 @@ const AMBIGUOUS_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
 ]);
 
 /**
- * Labels that name one SPDX expression exactly but that spdx-correct cannot resolve, keyed by the
- * case-folded trimmed label: `ISC license` (correct() returns null) and MySQL's Universal FOSS
- * exception label (correct() drops its version and exception). Alias resolution belongs upstream in
- * spdx-correct: a label it already resolves never belongs here, nor does a family-ambiguous one.
+ * Labels that name one SPDX expression exactly but that no published name table lists, keyed by the
+ * case-folded trimmed label: MySQL's Universal FOSS exception label. A label {@link licenseNamed}
+ * resolves never belongs here, nor does a family-ambiguous one.
  */
-const PRECISE_LABEL_FIXUP: ReadonlyMap<string, string> = new Map([
-  ["isc license", "ISC"],
+export const PRECISE_LABEL_FIXUP: ReadonlyMap<string, string> = new Map([
   [
     "the gnu general public license, v2 with universal foss exception, v1.0",
     "GPL-2.0-only WITH Universal-FOSS-exception-1.0",
@@ -168,10 +166,10 @@ const PRECISE_LABEL_FIXUP: ReadonlyMap<string, string> = new Map([
  * Debian/DEP-5 copyright SHORT-NAME → canonical SPDX id.
  *
  * syft fills ~98% of OS-package licenses, but Debian's machine-readable copyright (DEP-5) declares
- * licenses with copyright SHORTHANDS - "Expat" for MIT, "GPL-2+" for GPL-2.0-or-later,
- * "BSD-3-clause" for BSD-3-Clause - that are NOT valid SPDX ids. Those tokens fail the exact
- * `parse()` and reach spdx-correct, whose FUZZY matcher then either drops them to unknown OR
- * produces a CONFIDENTLY-WRONG guess (verified 2026-06-16 against spdx-correct:
+ * licenses with copyright SHORTHANDS - "Expat" for MIT, "GPL-2+" for GPL-2.0-or-later - that are
+ * NOT valid SPDX ids. Those tokens fail the exact `parse()` and reach spdx-correct, whose FUZZY
+ * matcher then either drops them to unknown OR produces a CONFIDENTLY-WRONG guess (verified
+ * 2026-06-16 against spdx-correct:
  * correct("GPL-2+") → "GPL-2.0-only", silently dropping the `+`/or-later;
  * correct("GPL-3") → "GPL-3.0-or-later", the wrong clause). This authoritative map intercepts the
  * WELL-KNOWN UNAMBIGUOUS DEP-5 shorthands BEFORE correct() can see them, mapping each to the
@@ -182,20 +180,18 @@ const PRECISE_LABEL_FIXUP: ReadonlyMap<string, string> = new Map([
  * spdx-license-ids in the tests, so a typo'd target cannot silently re-create the unknown it is
  * meant to resolve.
  *
- * Keys are CASE-FOLDED exact shorthand tokens (Debian is inconsistent - "BSD-3-clause" vs
- * "BSD-3-Clause"); matching is EXACT-token only, NEVER substring (a custom name like
- * "BSD-3-clause-Berkeley" or "LGPL-2.1+-with-link-exception" must NOT match - it stays on the
- * correct() path / unknown). The keys are deliberately VERSIONED ("gpl-2", "gpl-3"): bare
- * "GPL"/"LGPL"/"AGPL" are ABSENT so they still route to the could-be-copyleft imprecise family lane
- * (AMBIGUOUS_FAMILY) - a bare "GPL" could be any GPL variant and must never be guessed to a precise
- * id here.
+ * Keys are CASE-FOLDED exact shorthand tokens; matching is EXACT-token only, NEVER substring (a
+ * custom name like "LGPL-2.1+-with-link-exception" must NOT match - it stays on the correct() path
+ * / unknown). The keys are deliberately VERSIONED ("gpl-2", "gpl-3"): bare "GPL"/"LGPL"/"AGPL" are
+ * ABSENT so they still route to the could-be-copyleft imprecise family lane (AMBIGUOUS_FAMILY) - a
+ * bare "GPL" could be any GPL variant and must never be guessed to a precise id here.
  *
  * Genuinely-unknown Debian tokens (custom / public-domain with no SPDX id / sha256-hash fallbacks /
  * "BSD-like" / per-package custom short names) are DELIBERATELY ABSENT - they stay unknown. The
  * conservative all-or-nothing unknown invariant is preserved: only cleanly-mappable shorthands lift
  * a row.
  */
-const DEBIAN_SHORTHAND: ReadonlyMap<string, string> = new Map([
+export const DEBIAN_SHORTHAND: ReadonlyMap<string, string> = new Map([
   ["expat", "MIT"], // Debian's name for the MIT/Expat license
   ["mit/x11", "MIT"], // ncurses' DEP-5 "MIT/X11" Debian-ism
   ["gpl-2", "GPL-2.0-only"],
@@ -204,12 +200,8 @@ const DEBIAN_SHORTHAND: ReadonlyMap<string, string> = new Map([
   ["gpl-3+", "GPL-3.0-or-later"],
   ["lgpl-2", "LGPL-2.0-only"],
   ["lgpl-2+", "LGPL-2.0-or-later"],
-  ["lgpl-2.1", "LGPL-2.1-only"],
-  ["lgpl-2.1+", "LGPL-2.1-or-later"],
   ["lgpl-3", "LGPL-3.0-only"],
   ["lgpl-3+", "LGPL-3.0-or-later"],
-  ["bsd-2-clause", "BSD-2-Clause"],
-  ["bsd-3-clause", "BSD-3-Clause"],
 ]);
 
 /**
@@ -366,18 +358,22 @@ function singleLicense(expression: string): { license: string; plus?: true } | u
  */
 export interface NormalizeResult {
   expression: CanonicalLicense | null;
-  source: "generator" | "corrected";
+  /**
+   * How the expression was reached: "generator" is the raw value itself (or unknown), "named" a
+   * lookup of the license name the raw value spells, "corrected" a guarded spdx-correct guess.
+   */
+  source: "generator" | "named" | "corrected";
   imprecise?: true;
   impreciseFamily?: LicenseFamily;
 }
 
 /**
- * Normalize one raw license string: exact parse first, an imprecise-family intercept, a
- * precise-label fixup for the cases correct() misses, then a guarded spdx-correct fixup, else
- * unknown. Comma lists, riders, proprietary markers, and corrections that drop a family, version,
- * or or-later grant the label states are never accepted; a stated exception is kept only as the one
- * registered exception id it names; a hedged family label (`BSD-like`) is that imprecise family.
- * `[[clarify]]` is the escape hatch.
+ * Normalize one raw license string: exact parse first, an imprecise-family intercept, an exact
+ * lookup of published license names and the literal fixups they lack, then a guarded spdx-correct
+ * guess, else unknown. Comma lists, riders, proprietary markers, and corrections that drop a
+ * family, version, or or-later grant the label states are never accepted; a stated exception is
+ * kept only as the one registered exception id it names; a hedged family label (`BSD-like`) is that
+ * imprecise family. `[[clarify]]` is the escape hatch.
  *
  * Every non-null result is CANONICAL: the resolved text flows through {@link
  * canonicalizeExpression} before it leaves, so there is no intermediate verbatim-normalized state
@@ -412,11 +408,16 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
     };
   }
 
-  // Unambiguous label correct() misses (e.g. "ISC license" → ISC).
+  const named = licenseNamed(trimmed);
+
+  if (named !== undefined) {
+    return { expression: named, source: "named" };
+  }
+
   const fixup = PRECISE_LABEL_FIXUP.get(folded);
 
   if (fixup !== undefined) {
-    return { expression: canonicalizeExpression(asRawLicense(fixup)), source: "corrected" };
+    return { expression: canonicalizeExpression(asRawLicense(fixup)), source: "named" };
   }
 
   // Debian/DEP-5 copyright shorthands → canonical SPDX. MUST run BEFORE correct(): correct() either
@@ -425,7 +426,7 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
   const debian = DEBIAN_SHORTHAND.get(folded);
 
   if (debian !== undefined) {
-    return { expression: canonicalizeExpression(asRawLicense(debian)), source: "corrected" };
+    return { expression: canonicalizeExpression(asRawLicense(debian)), source: "named" };
   }
 
   if (NEVER_CORRECT.some((re) => re.test(trimmed)) || isCommaLicenseList(trimmed)) {
@@ -562,10 +563,11 @@ function combineKnown(
   const correctedFrom = claims
     .filter((_, i) => results[i]!.expression !== null && results[i]!.source === "corrected")
     .map((c) => asRawLicense(c.raw.trim()));
+  const uncorrected = results.some((r) => r.source === "named") ? "named" : "exact";
   const hasPreciseCopyleft = preciseExpressions.some(expressionIsCopyleft);
 
   if (hasPreciseCopyleft) {
-    return combinePrecise(preciseExpressions, correctedFrom);
+    return combinePrecise(preciseExpressions, correctedFrom, uncorrected);
   }
 
   const impreciseFamily = electImpreciseFamily(results);
@@ -580,7 +582,7 @@ function combineKnown(
     };
   }
 
-  return combinePrecise(preciseExpressions, correctedFrom);
+  return combinePrecise(preciseExpressions, correctedFrom, uncorrected);
 }
 
 /** True if a parseable SPDX expression elects a copyleft branch (defensive). */
@@ -625,10 +627,14 @@ function electedOf(node: ExpressionNode): CanonicalLicense {
   return canonicalizeExpression(asRawLicense(renderNode(elect(node))));
 }
 
-/** AND-combine the precise (already-canonical) claim expressions into one finding. */
+/**
+ * AND-combine the precise (already-canonical) claim expressions into one finding. Its confidence is
+ * "corrected" when any claim was, else `uncorrected`.
+ */
 function combinePrecise(
   preciseExpressions: ReadonlyArray<CanonicalLicense>,
   correctedFrom: ReadonlyArray<RawLicense>,
+  uncorrected: "exact" | "named",
 ): LicenseFinding {
   // Dedupe expressions: an spdx-id claim and a name claim may normalize to the same expression.
   const expressions = [...new Set(preciseExpressions)];
@@ -659,7 +665,7 @@ function combinePrecise(
     expression,
     elected: electedOf(canonicalNode),
     source: correctedFrom.length > 0 ? "corrected" : "generator",
-    confidence: correctedFrom.length > 0 ? "corrected" : "exact",
+    confidence: correctedFrom.length > 0 ? "corrected" : uncorrected,
     ...(correctedFrom.length > 0 && {
       correctedFrom: [...new Set(correctedFrom)].sort(compareCodeUnits),
     }),

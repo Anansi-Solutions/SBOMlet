@@ -268,8 +268,10 @@ export interface LicenseClaim {
  * Confidence of a normalized license finding.
  *
  * - "exact": the raw value parsed as a valid SPDX expression verbatim.
- * - "corrected": spdx-correct fixed a sloppy-but-precise value (e.g. "Apache License, Version 2.0"
- *   → Apache-2.0).
+ * - "named": the raw value is a known name of the license, looked up in a table ("Apache License,
+ *   Version 2.0" → Apache-2.0, Debian's "Expat" → MIT).
+ * - "corrected": no table lists the raw value and spdx-correct guessed the id it means ("New BSD
+ *   License" → BSD-3-Clause).
  * - "none": genuinely unknown - no license could be determined (expression null, impreciseFamily
  *   absent).
  * - "imprecise": an ambiguous license FAMILY label was observed ("BSD", "BSD License", "Apache
@@ -279,7 +281,7 @@ export interface LicenseClaim {
  *   LicenseFinding.impreciseFamily}. Distinct from "none" - an imprecise finding IS a license, just
  *   an under-specified one a `[[clarify]]` override can disambiguate.
  */
-export type FindingConfidence = "exact" | "corrected" | "none" | "imprecise";
+export type FindingConfidence = "exact" | "named" | "corrected" | "none" | "imprecise";
 
 /**
  * The closed vocabulary of imprecise license-FAMILY tokens: the bare family labels a {@link
@@ -305,8 +307,8 @@ export interface LicenseFinding {
   /** Elected branch as canonical expression; null = unknown or imprecise. */
   elected: CanonicalLicense | null;
   /**
-   * "generator" (exact parse or unknown), "corrected", "registry" (enrichment-appended), "override"
-   * (clarify); "curated" reserved.
+   * "generator" (exact parse, name lookup, or unknown), "corrected", "registry"
+   * (enrichment-appended), "override" (clarify); "curated" reserved.
    */
   source: LicenseClaimSource;
   confidence: FindingConfidence;

@@ -299,9 +299,11 @@ claim string through `normalizeRaw`, which tries, in order:
 2. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
    family label like `BSD`, `Apache`, or `GPL` is recorded faithfully as
    imprecise and never guessed into a precise SPDX id;
-3. precise-label and Debian shorthand fixups that the underlying corrector misses;
-4. a guarded `spdx-correct` fixup;
-5. otherwise unknown.
+3. an exact lookup in the license names SPDX and ScanCode LicenseDB publish, which
+   ignores case, punctuation, and words such as "the" and "version";
+4. precise-label and Debian shorthand fixups those names do not cover;
+5. a guarded `spdx-correct` guess;
+6. otherwise unknown.
 
 Step 2 applies the [honest-residual](../glossary.md#honest-residual) rule: the
 tool surfaces "this is some BSD" as a visible gap rather than inventing a clause
@@ -324,11 +326,12 @@ masking a relicense. The finding also records the pre-override expression and th
 full set of per-claim expressions, which the deny lane consults so a denied
 license can never be licensed back in by an override or lost in a lossy combine.
 
-Each `PackageEntry` now carries a finding of confidence `exact`, `corrected`,
-`imprecise`, or `none`.
+Each `PackageEntry` now carries a finding of confidence `exact`, `named`,
+`corrected`, `imprecise`, or `none`.
 
 Source: `normalize/normalize.ts` (`annotateFindings`, `findingFromClaims`,
-`normalizeRaw`), `policy/engine/builtinOverrides.ts`.
+`normalizeRaw`), `normalize/licenseNames.ts`,
+`policy/engine/builtinOverrides.ts`.
 
 ### Evaluate
 
