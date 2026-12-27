@@ -296,6 +296,11 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
 
   test.each([
     ["GPL-2.0 with GCC exception", "GPL"],
+    ["GPL-3.0 with GCC exception", "GPL"],
+    ["GPL-2.0 with autoconf exception", "GPL"],
+    ["GPL-3.0 with autoconf exception", "GPL"],
+    ["GPL-2.0 with bison exception", "GPL"],
+    ["BSD with attribution", "BSD"],
     ["GPL-2.0 with linking exception", "GPL"],
     ["Apache 2.0 with linking exception", "Apache"],
   ] as const)(
@@ -309,6 +314,18 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
       });
     },
   );
+
+  test.each([
+    ["GPL-2.0-with-GCC-exception", "GPL-2.0-only WITH GCC-exception-2.0"],
+    ["GPL-3.0-with-GCC-exception", "GPL-3.0-only WITH GCC-exception-3.1"],
+    ["GPL-2.0-with-autoconf-exception", "GPL-2.0-only WITH Autoconf-exception-2.0"],
+    ["GPL-2.0-with-bison-exception", "GPL-2.0-only WITH Bison-exception-2.2"],
+  ])("the deprecated id %p parses and is respelled %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "generator",
+    });
+  });
 
   test.each([
     "GPL2 w/ CPE",
@@ -382,7 +399,6 @@ describe("normalizeRaw — a correction must keep what the label states", () => 
     ["MIT (X11)", "MIT"],
     ["New BSD License", "BSD-3-Clause"],
     ["Modified BSD License", "BSD-3-Clause"],
-    ["GPLv2+", "GPL-2.0-or-later"],
     ["Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"],
     ["Zlib/libpng", "Zlib"],
     ["zlib/libpng License", "Zlib"],
@@ -418,6 +434,16 @@ describe("normalizeRaw — a published license name", () => {
     ["Eclipse Public License - v 2.0", "EPL-2.0"],
     ["GNU General Public License v2.0 or later", "GPL-2.0-or-later"],
     ["GNU General Public License v3.0", "GPL-3.0-only"],
+    ["GNU General Public License, Version 3", "GPL-3.0-only"],
+    ["GPL 3.0", "GPL-3.0-only"],
+    ["GPL 3", "GPL-3.0-only"],
+    ["GPL-3", "GPL-3.0-only"],
+    ["GPLv3", "GPL-3.0-only"],
+    ["GPL3", "GPL-3.0-only"],
+    ["GPLv2+", "GPL-2.0-or-later"],
+    ["LGPLv2.1", "LGPL-2.1-only"],
+    ["Python Software Foundation License v2", "PSF-2.0"],
+    ["Python Software Foundation License 2.0", "PSF-2.0"],
     ["GNU Lesser General Public License v2.1 only", "LGPL-2.1-only"],
     ["Apache License 2.0", "Apache-2.0"],
     ["Apache Licence, Version 2.0", "Apache-2.0"],
@@ -429,6 +455,21 @@ describe("normalizeRaw — a published license name", () => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canon(expected),
       source: "named",
+    });
+  });
+
+  test.each([
+    ["GPL (>= 2.0)", null, "generator"],
+    ["LGPL (>= 2.1)", null, "generator"],
+    ["EUPL (>= 1.1)", null, "generator"],
+    ["AGPL (>= 3.0)", "AGPL-3.0-or-later", "corrected"],
+    ["GPL (< 3.0)", "GPL-3.0-or-later", "corrected"],
+    ["MIT!", "MIT", "corrected"],
+    ["≈MIT", "MIT", "corrected"],
+  ] as const)("%p carries a mark no published name has, so no lookup", (raw, expected, source) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: expected === null ? null : canon(expected),
+      source,
     });
   });
 

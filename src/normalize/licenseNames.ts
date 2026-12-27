@@ -9,7 +9,9 @@ import { join } from "node:path";
 import { asRawLicense, type CanonicalLicense } from "../model/dependencies";
 import { SCANCODE_LICENSE_NAMES } from "../policy/compat/data";
 import { canonicalizeExpression } from "./expression";
+import { FAMILY_NAME } from "./familyName";
 import { DEPRECATED_IDS_KEPT } from "./spdxCasing";
+import { statesException } from "./statedException";
 
 /** Read from disk, never imported, for the reason spdxCasing.ts gives for its own lists. */
 const SPDX_LICENSE_LIST_FILE = join(
@@ -21,38 +23,43 @@ const SPDX_LICENSE_LIST_FILE = join(
   "spdx.json",
 );
 
-/** A word, number or dotted version with any `+`; or a hedge mark, which is never dropped. */
-const NAME_TOKEN = /[\p{L}\p{N}]+(?:\.\p{N}+)*\+*|[+*?~]/gu;
+/** Characters that only separate words; a dot between two digits belongs to a version. */
+const SEPARATORS = /(?:[\s\-_,()"'“”‘’:;]|(?<!\d)\.|\.(?!\d))+/g;
 
 /**
  * `version` or `v` standing before a number, or `v` glued to one: `version 2.0`, `v 2.0`, `v2.0`.
  */
 const VERSION_MARKER = /\b(?:version |v ?)(?=\d)/g;
 
+/** The `.0` a version may be written without: `3.0` is `3`, but `1.0.5` stays as it is. */
+const TRAILING_ZEROS = /(?<=\d)(?:\.0)+(?![\d.])/g;
+
 /**
  * The key two spellings of one license name share.
  *
- * Case is ignored, and a run of spaces and punctuation is one separator: `BSD-3-Clause` and
- * `BSD 3 Clause` are one key. A `+`, a version's dots, and the hedge marks `*`, `?` and `~` are
- * kept, so `GPL 2.0+` is not `GPL 2.0`, and `MIT*` is not `MIT`. Dropped as carrying no meaning:
+ * Case is ignored, and a run of separators is one space: `BSD-3-Clause` and `BSD 3 Clause` are one
+ * key. Also dropped, as carrying no meaning:
  *
  * - a leading `the`: `The Unlicense` is `Unlicense`;
  * - a trailing `license` or `licence`: `ISC License` is `ISC`;
- * - the `version` or `v` before a number: `Apache License, Version 2.0` is `Apache License 2.0`.
+ * - the `version` or `v` before a number: `Apache License, Version 2.0` is `Apache License 2.0`;
+ * - the `.0` a version ends in: `GPL 3.0` is `GPL 3`.
  *
- * `licence` anywhere else is respelled `license`. Numbers are never padded or shortened: `GPL 2` is
- * not `GPL 2.0`.
+ * `licence` anywhere else is respelled `license`, and a number glued to a family name is set apart
+ * (`GPLv3` is `GPL v3`). Every other character is part of the key, so `GPL 2.0+`, `GPL (>= 2.0)`
+ * and `MIT*` equal no name written without the mark.
  */
 export function foldLicenseName(name: string): string {
-  const words = Array.from(name.toLowerCase().matchAll(NAME_TOKEN), ([token]) =>
-    token === "licence" ? "license" : token,
-  );
-
-  return words
-    .join(" ")
+  return name
+    .toLowerCase()
+    .replace(FAMILY_NAME, "$1 ")
+    .replace(SEPARATORS, " ")
+    .trim()
+    .replace(/(?<![^ ])licence(?![^ ])/g, "license")
     .replace(/^the (?=.)/, "")
     .replace(/(?<=.) license$/, "")
-    .replace(VERSION_MARKER, "");
+    .replace(VERSION_MARKER, "")
+    .replace(TRAILING_ZEROS, "");
 }
 
 /** One published name of a license, with the expression it stands for. */
@@ -92,19 +99,13 @@ export const EXCLUDED_NAMES: readonly ExcludedName[] = [
     expression: "OpenSSL-standalone",
     reason: "SPDX registers this name for OpenSSL",
   },
+  {
+    source: "scancode",
+    name: "Python Software Foundation License v2",
+    expression: "Python-2.0",
+    reason: "SPDX registers this name for PSF-2.0",
+  },
   // The name states a term the expression drops.
-  {
-    source: "scancode",
-    name: "GPL 2.0 or later with GCC LInking exception",
-    expression: "GPL-2.0-only WITH GCC-exception-2.0",
-    reason: "drops the or-later grant",
-  },
-  {
-    source: "scancode",
-    name: "GPL 2.0 or later with GCC Runtime Library exception",
-    expression: "GPL-2.0-only WITH GCC-exception-2.0",
-    reason: "drops the or-later grant",
-  },
   {
     source: "scancode",
     name: "Brian Gladman Dual BSD-GPL",
@@ -112,12 +113,6 @@ export const EXCLUDED_NAMES: readonly ExcludedName[] = [
     reason: "drops the GPL alternative",
   },
   // The name fits several licenses.
-  {
-    source: "spdx",
-    name: "GPL-2.0-with-GCC-exception",
-    expression: "GPL-2.0-only WITH GCC-exception-2.0",
-    reason: "spelled with spaces, it does not say which GCC exception version is meant",
-  },
   {
     source: "scancode",
     name: "Berkeley Software License Agreement",
@@ -158,11 +153,13 @@ function namesOf(
     // A deprecated id without a successor has no current expression to resolve a name to.
     DEPRECATED_IDS_KEPT.has(id)
       ? []
-      : names.map((name) => ({
-          source,
-          name,
-          expression: canonicalizeExpression(asRawLicense(id)),
-        })),
+      : names
+          .filter((name) => !statesException(name))
+          .map((name) => ({
+            source,
+            name,
+            expression: canonicalizeExpression(asRawLicense(id)),
+          })),
   );
 }
 
@@ -171,7 +168,11 @@ const SPDX_LICENSES = JSON.parse(readFileSync(SPDX_LICENSE_LIST_FILE, "utf8")) a
   { name: string }
 >;
 
-/** Every published name before exclusions: SPDX ids and names, then ScanCode's names. */
+/**
+ * Every published name before exclusions: SPDX ids and names, then ScanCode's names. Those that
+ * state an exception are left out, since spelled in words they rarely say which registered
+ * exception is meant.
+ */
 export const PUBLISHED_NAMES: readonly PublishedName[] = [
   ...namesOf(
     "spdx",

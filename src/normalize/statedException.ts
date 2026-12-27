@@ -4,6 +4,14 @@
  */
 import { CANONICAL_EXCEPTION_ID } from "./spdxCasing";
 
+/** An exception a label attaches: `with Classpath Exception`, `-with-LLVM-exception`, `w/ CPE`. */
+const STATED_EXCEPTION = /\bexceptions?\b|\bwith\b|\bw\//i;
+
+/** True when `label` attaches an exception to the license it names. */
+export function statesException(label: string): boolean {
+  return STATED_EXCEPTION.test(label);
+}
+
 /** What a registered exception id names: `GCC-exception-3.1` is the word gcc at version 3.1. */
 export interface RegisteredExceptionTerms {
   /** The id's lowercased words other than `exception` and its version: `u-boot` is u and boot. */

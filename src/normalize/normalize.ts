@@ -41,8 +41,9 @@ import {
   renderNode,
   type ExpressionNode,
 } from "./expression";
+import { FAMILY_NAME } from "./familyName";
 import { licenseNamed } from "./licenseNames";
-import { registeredExceptionNamedBy } from "./statedException";
+import { registeredExceptionNamedBy, statesException } from "./statedException";
 
 /**
  * Raw values that must never reach correct(): npm's "UNLICENSED" (any spelling) means proprietary
@@ -60,13 +61,6 @@ const NEVER_CORRECT = [
   /[*?~]/,
 ];
 
-/**
- * A license family a label or SPDX id names, as written in either: `GPLv2`, `GPL-2.0-only`,
- * `Apache2`, `(MPL 2.0)`. `Lesser`, `Library` and `Affero` spell out the LGPL and AGPL.
- */
-const FAMILY_NAME =
-  /(?<![a-z])(mit|bsd|apache|mpl|epl|cddl|isc|zlib|eupl|[al]?gpl|lesser|library|affero)(?=v?\d|[^a-z]|$)/gi;
-
 /** Spelled-out GNU family words, keyed to the short family name they stand for. */
 const SPELLED_GNU_FAMILY: ReadonlyMap<string, string> = new Map([
   ["affero", "agpl"],
@@ -79,9 +73,6 @@ const STATED_VERSION = /\bv?(\d{1,2}(?:\.\d+)*)\b/gi;
 
 /** A grant of later versions: `GPLv2+`, `2.0-or-later`, `v2 or any later version`. */
 const OR_LATER_GRANT = /\w\+|\bor[\s-]+(?:any[\s-]+)?later\b/i;
-
-/** An exception a label attaches: `with Classpath Exception`, `-with-LLVM-exception`, `w/ CPE`. */
-const STATED_EXCEPTION = /\bexceptions?\b|\bwith\b|\bw\//i;
 
 /** The connector that sets a label's exception apart from its license: `with`, `w/`. */
 const EXCEPTION_CONNECTOR = /\bwith\b|\bw\//i;
@@ -163,45 +154,13 @@ export const PRECISE_LABEL_FIXUP: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Debian/DEP-5 copyright SHORT-NAME → canonical SPDX id.
- *
- * syft fills ~98% of OS-package licenses, but Debian's machine-readable copyright (DEP-5) declares
- * licenses with copyright SHORTHANDS - "Expat" for MIT, "GPL-2+" for GPL-2.0-or-later - that are
- * NOT valid SPDX ids. Those tokens fail the exact `parse()` and reach spdx-correct, whose FUZZY
- * matcher then either drops them to unknown OR produces a CONFIDENTLY-WRONG guess (verified
- * 2026-06-16 against spdx-correct:
- * correct("GPL-2+") → "GPL-2.0-only", silently dropping the `+`/or-later;
- * correct("GPL-3") → "GPL-3.0-or-later", the wrong clause). This authoritative map intercepts the
- * WELL-KNOWN UNAMBIGUOUS DEP-5 shorthands BEFORE correct() can see them, mapping each to the
- * precise SPDX id Debian actually means.
- *
- * The copyleftFamily.ts / copyleft.ts literal-reviewable-data idiom: a small, enumerated,
- * test-asserted map - never a runtime prefix/fuzzy inference. Every VALUE is validated against
- * spdx-license-ids in the tests, so a typo'd target cannot silently re-create the unknown it is
- * meant to resolve.
- *
- * Keys are CASE-FOLDED exact shorthand tokens; matching is EXACT-token only, NEVER substring (a
- * custom name like "LGPL-2.1+-with-link-exception" must NOT match - it stays on the correct() path
- * / unknown). The keys are deliberately VERSIONED ("gpl-2", "gpl-3"): bare "GPL"/"LGPL"/"AGPL" are
- * ABSENT so they still route to the could-be-copyleft imprecise family lane (AMBIGUOUS_FAMILY) - a
- * bare "GPL" could be any GPL variant and must never be guessed to a precise id here.
- *
- * Genuinely-unknown Debian tokens (custom / public-domain with no SPDX id / sha256-hash fallbacks /
- * "BSD-like" / per-package custom short names) are DELIBERATELY ABSENT - they stay unknown. The
- * conservative all-or-nothing unknown invariant is preserved: only cleanly-mappable shorthands lift
- * a row.
+ * Debian/DEP-5 copyright short names that no published name table lists, keyed by the case-folded
+ * exact token. Matching is never by substring: a custom name such as `Expat-ISC` is not `Expat`.
+ * The versioned GNU short names (`GPL-2+`) are spellings {@link licenseNamed} resolves.
  */
 export const DEBIAN_SHORTHAND: ReadonlyMap<string, string> = new Map([
   ["expat", "MIT"], // Debian's name for the MIT/Expat license
   ["mit/x11", "MIT"], // ncurses' DEP-5 "MIT/X11" Debian-ism
-  ["gpl-2", "GPL-2.0-only"],
-  ["gpl-2+", "GPL-2.0-or-later"],
-  ["gpl-3", "GPL-3.0-only"],
-  ["gpl-3+", "GPL-3.0-or-later"],
-  ["lgpl-2", "LGPL-2.0-only"],
-  ["lgpl-2+", "LGPL-2.0-or-later"],
-  ["lgpl-3", "LGPL-3.0-only"],
-  ["lgpl-3+", "LGPL-3.0-or-later"],
 ]);
 
 /**
@@ -420,9 +379,6 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
     return { expression: canonicalizeExpression(asRawLicense(fixup)), source: "named" };
   }
 
-  // Debian/DEP-5 copyright shorthands → canonical SPDX. MUST run BEFORE correct(): correct() either
-  // drops these to unknown or mis-guesses them (e.g. "GPL-2+" → "GPL-2.0-only", dropping the
-  // or-later). Exact-token, case-folded; bare GPL/LGPL/AGPL returned above via AMBIGUOUS_FAMILY.
   const debian = DEBIAN_SHORTHAND.get(folded);
 
   if (debian !== undefined) {
@@ -439,7 +395,7 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
 
   const fixed = correct(trimmed); // never throws on non-empty input
 
-  if (fixed !== null && STATED_EXCEPTION.test(trimmed)) {
+  if (fixed !== null && statesException(trimmed)) {
     return correctedWithStatedException(trimmed, fixed);
   }
 

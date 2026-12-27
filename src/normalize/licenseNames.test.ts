@@ -15,6 +15,7 @@ import {
 } from "./licenseNames";
 import { AMBIGUOUS_FAMILY, DEBIAN_SHORTHAND, PRECISE_LABEL_FIXUP } from "./normalize";
 import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
+import { statesException } from "./statedException";
 
 describe("foldLicenseName", () => {
   test.each([
@@ -27,14 +28,21 @@ describe("foldLicenseName", () => {
     ["Apache License, Version 2.0", "Apache License 2.0"],
     ["Eclipse Public License - v 2.0", "Eclipse Public License 2.0"],
     ["GNU General Public License v2.0 only", "GNU General Public License 2.0 only"],
+    ['"MIT" License.', "MIT"],
+    ["GPL 2", "GPL 2.0"],
+    ["GPL-3", "GPL v3.0"],
+    ["GPLv3", "GPL 3.0"],
+    ["GPL3", "GPL 3.0"],
+    ["LGPLv2.1", "LGPL 2.1"],
+    ["GPLv2+", "GPL-2.0+"],
   ])("%p and %p are one name", (a, b) => {
     expect(foldLicenseName(a)).toBe(foldLicenseName(b));
   });
 
   test.each([
     ["GPL 2.0+", "GPL 2.0"],
-    ["GPL 2", "GPL 2.0"],
     ["GPL 2.0", "GPL 20"],
+    ["bzip2 1.0.5", "bzip2 1.5"],
     ["GPL 2.0", "GPL 2 0"],
     ["MIT*", "MIT"],
     ["MIT?", "MIT"],
@@ -44,6 +52,14 @@ describe("foldLicenseName", () => {
   ])("%p and %p are two names", (a, b) => {
     expect(foldLicenseName(a)).not.toBe(foldLicenseName(b));
   });
+
+  test.each([">=", "<=", "<", ">", "=", "!=", "!", "^", "|", "/", "&", "≈", "≥", "≤", "≠", "\0"])(
+    "the mark %p is part of the name",
+    (mark) => {
+      expect(foldLicenseName(`MIT ${mark}`)).not.toBe(foldLicenseName("MIT"));
+      expect(foldLicenseName(`GPL (${mark} 2.0)`)).not.toBe(foldLicenseName("GPL (2.0)"));
+    },
+  );
 
   test("a label that is only a dropped word keeps it", () => {
     expect(foldLicenseName("License")).toBe("license");
@@ -83,6 +99,10 @@ describe("the license name table", () => {
       expect(widen(canonicalizeExpression(asRawLicense(expression)))).toBe(widen(expression));
       expect("license" in node && !deprecated.has(node.license)).toBe(true);
     }
+  });
+
+  test("no key states an exception", () => {
+    expect([...LICENSE_NAME_TABLE.expressionByKey.keys()].filter(statesException)).toEqual([]);
   });
 
   test("no key is a label the imprecise-family intercept handles", () => {
