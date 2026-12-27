@@ -620,6 +620,52 @@ describe("normalizeRaw — a published license name", () => {
   );
 
   test.each([
+    ["GPL 2.0 (or later)", "GPL-2.0-or-later"],
+    ["GPL (version 2.0 or later)", "GPL-2.0-or-later"],
+    ["GPL (2+)", "GPL-2.0-or-later"],
+    ["GPL (2)", "GPL-2.0-only"],
+    ["GNU General Public License v2.0 (only)", "GPL-2.0-only"],
+    ["BSD (3 clause)", "BSD-3-Clause"],
+    ["BSD (3-Clause)", "BSD-3-Clause"],
+    ["License :: OSI Approved :: GPL (2)", "GPL-2.0-only"],
+  ])(
+    "the parenthetical in %p only qualifies the name, so it is read with it: %p",
+    (raw, expected) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual({
+        expression: canon(expected),
+        source: "named",
+      });
+    },
+  );
+
+  test.each(["MIT (-)", "MIT ()", "GPL (2 or MIT)", "Apache License 2.0 (3)"])(
+    "the parenthetical in %p is no qualifier of a listed name, so no lookup finds one",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw)).source).not.toBe("named");
+    },
+  );
+
+  test.each([
+    ["GNU General Public License (GPL)", "GPL"],
+    ["License :: OSI Approved :: GNU General Public License (GPL)", "GPL"],
+    ["GNU Lesser General Public License (LGPL)", "LGPL"],
+    ["Apache (modified)", "Apache"],
+  ] as const)("%p names no more than the imprecise %p family", (raw, family) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: null,
+      source: "generator",
+      imprecise: true,
+      impreciseFamily: family,
+    });
+  });
+
+  test("a family beside another family or a precise id is not that family", () => {
+    for (const raw of ["GNU General Public License (LGPL)", "BSD License (BSD-3-Clause)"]) {
+      expect(normalizeRaw(asRawLicense(raw)).imprecise).toBeUndefined();
+    }
+  });
+
+  test.each([
     ["Apache License 2.0 (see the NOTICE file)", "Apache-2.0"],
     ["Elastic License 2.0 (ELv2)", "Elastic-2.0"],
   ])("a parenthetical that names no license leaves %p to the later steps", (raw, expected) => {

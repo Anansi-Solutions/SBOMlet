@@ -66,6 +66,10 @@ const MAX_EXPRESSION_LENGTH = 5_000;
 const REGISTRY_KEY =
   /^(?:license\s*::\s*(?:osi approved\s*::\s*)?|(?:license|spdx-license-identifier)\s*[:=]\s*)/i;
 
+/** A word that qualifies a license name: `version`, `v2.0`, `3 clause`, `only`, `or later`, `+`. */
+const QUALIFIER =
+  /\bor[\s-]+(?:any[\s-]+)?later\b|\bv?\d+(?:\.\d+)*(?:[\s-]?clause\b)?|\b(?:version|v|only)\b|[+-]/gi;
+
 /**
  * A mark that separates the licenses of a list, `MIT; ISC`; not a colon of or before an address.
  */
@@ -427,25 +431,47 @@ function byName(label: string): NormalizeResult | undefined {
   return excluded === undefined ? undefined : familyResult(excluded.family);
 }
 
+/** True for text made only of version, clause-count and grant words: `v2 or later`, `3 clause`. */
+function onlyQualifies(text: string): boolean {
+  return /[\w+]/.test(text) && text.replace(QUALIFIER, "").trim() === "";
+}
+
 /**
- * The license a label names twice, as `Mozilla Public License 2.0 (MPL 2.0)` does; unknown when the
- * parenthetical names another license, as in `MIT (CMU)`. Undefined when either half names none.
+ * The reading of a label that ends in a parenthetical, or undefined when the parenthetical does not
+ * settle it:
+ *
+ * - `GPL 2.0 (or later)`: a qualifier is read as part of the name;
+ * - `Mozilla Public License 2.0 (MPL 2.0)`: both halves name one license, or one imprecise family;
+ * - `MIT (CMU)`: the halves name two licenses, so the label is unknown.
  */
-function namedTwice(label: string): NormalizeResult | undefined {
+function withParenthetical(label: string): NormalizeResult | undefined {
   const open = label.lastIndexOf("(");
 
   if (open < 1 || !label.endsWith(")")) {
     return undefined;
   }
 
-  const name = byName(label.slice(0, open))?.expression;
-  const parenthetical = byName(label.slice(open + 1, -1))?.expression;
+  const nameText = label.slice(0, open);
+  const parentheticalText = label.slice(open + 1, -1);
 
-  if (!name || !parenthetical) {
-    return undefined;
+  if (onlyQualifies(parentheticalText)) {
+    const qualified = byName(`${nameText} ${parentheticalText}`);
+
+    return qualified?.expression ? { ...qualified, source: "named" } : undefined;
   }
 
-  return name === parenthetical ? { expression: name, source: "named" } : UNKNOWN_RESULT;
+  const name = byName(nameText);
+  const parenthetical = byName(parentheticalText);
+
+  if (name?.expression && parenthetical?.expression) {
+    return name.expression === parenthetical.expression
+      ? { ...name, source: "named" }
+      : UNKNOWN_RESULT;
+  }
+
+  return name?.imprecise && name.impreciseFamily === parenthetical?.impreciseFamily
+    ? name
+    : undefined;
 }
 
 /**
@@ -471,7 +497,7 @@ export function normalizeRaw(raw: RawLicense): NormalizeResult {
 
   const name = label.replace(REGISTRY_KEY, "");
   const result =
-    namedTwice(name) ??
+    withParenthetical(name) ??
     byName(name) ??
     (statesException(name) ? withStatedException(name) : guessed(name));
 

@@ -298,7 +298,9 @@ rather than a name: it is unknown unless it is an SPDX expression, which may hav
 up to 5,000. A registry key in front of the name (`License :: OSI Approved ::`,
 `license:`, `license=`, `SPDX-License-Identifier:`) is dropped. Where a
 parenthetical follows (`MIT License (MIT)`) and both halves name a license, the
-result is that license when they agree and unknown when they do not. Otherwise
+result is that license when they agree and unknown when they do not; two halves
+that name the same imprecise family are that family. A parenthetical that only
+qualifies the name (`GPL 2.0 (or later)`, `BSD (3 clause)`) is read with it. Otherwise
 `normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
