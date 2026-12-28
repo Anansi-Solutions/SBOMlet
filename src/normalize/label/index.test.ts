@@ -14,6 +14,10 @@ test.each<[label: string, reading: LabelReading]>([
   ],
   ["GPL/BSD", { kind: "combination", expression: null, families: ["BSD", "GPL"] }],
   ["BSD and BSD License", { kind: "family", family: "BSD" }],
+  [
+    "Apache 2.0 with GPL",
+    { kind: "combination", expression: canon("Apache-2.0"), families: ["GPL"] },
+  ],
   ["Public Domain", { kind: "unrecognized" }],
   ["", { kind: "unrecognized" }],
 ])("readLabel(%p)", (label, reading) => {

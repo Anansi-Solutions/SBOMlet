@@ -1,7 +1,8 @@
 /**
  * Splits a label that joins license names, `MIT and Apache 2.0` or `MIT/Apache-2.0`, and says how
  * they are joined. The word `or` offers a choice; the word `and` and the marks `,` `;` `&` `/` say
- * that every license applies, the reading that drops no obligation.
+ * that every license applies, the reading that drops no obligation. So does `with` before a license
+ * name.
  */
 import { isWebAddress } from "./licenseAddress";
 import { VERSION_AHEAD } from "./version";
@@ -221,6 +222,29 @@ function fewestNames(text: string, read: ReadName): Reading[] {
   return best.at(-1)!;
 }
 
+/** The one reading of `text`, or undefined when it has none or several, or is a list cut off. */
+function soleReading(text: string, read: ReadName): Reading | undefined {
+  const [reading, ...tied] = ELLIPSIS.test(text.replace(ADDRESS, ""))
+    ? []
+    : fewestNames(text, read);
+
+  return tied.length === 0 ? reading : undefined;
+}
+
+/** The names of `reading` when one operator joins them all and there are at most eight. */
+function joinedByOneOperator({
+  licenses,
+  families,
+  operators,
+}: Reading): JoinedLicenses | undefined {
+  const [operator, ...others] = new Set(operators);
+
+  // Eight names have seven operators between them.
+  return operator === undefined || others.length > 0 || operators.length >= MAX_JOINED_NAMES
+    ? undefined
+    : { licenses, families, operator };
+}
+
 /**
  * The licenses and families `label` joins, each read by `read`. Undefined when it joins none, joins
  * more than eight, is a list cut off by dots, says both that all apply and that one is chosen, can
@@ -228,16 +252,24 @@ function fewestNames(text: string, read: ReadName): Reading[] {
  * parenthesis open.
  */
 export function joinedLicenses(label: string, read: ReadName): JoinedLicenses | undefined {
-  const [reading, ...tied] = ELLIPSIS.test(label.replace(ADDRESS, ""))
-    ? []
-    : fewestNames(label, read);
-  const [operator, ...others] = new Set(reading?.operators);
+  const reading = soleReading(label, read);
 
-  // Eight names have seven operators between them.
-  return reading === undefined ||
-    operator === undefined ||
-    tied.length + others.length > 0 ||
-    reading.operators.length >= MAX_JOINED_NAMES
+  return reading && joinedByOneOperator(reading);
+}
+
+/**
+ * The names of `text`, one or several that all apply, together with the one name `added` is.
+ * Undefined when either side is anything else.
+ */
+export function joinedWithName(
+  text: string,
+  added: string,
+  read: ReadName,
+): JoinedLicenses | undefined {
+  const reading = soleReading(text, read);
+  const name = ELLIPSIS.test(added.replace(ADDRESS, "")) ? undefined : readingOf(added, read);
+
+  return reading === undefined || name === undefined || name.operators.length > 0
     ? undefined
-    : { licenses: reading.licenses, families: reading.families, operator };
+    : joinedByOneOperator(joinedTo(reading, "AND", name));
 }

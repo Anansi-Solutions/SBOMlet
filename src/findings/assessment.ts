@@ -68,12 +68,12 @@ function quickCheckClaims(claims: ReadonlyArray<LicenseClaim>): LicenseClaim[] {
  * independent spellings of the same underlying claim (a registry's declared metadata, ScanCode's
  * in-depth read), so comparing them canonicalized means a boolean-algebra reordering never
  * manufactures a conflict the raw claims themselves would not have. The satisfies() call stays on
- * the raw pair
- * deliberately: it already treats an OR expression as a set of alternatives independent of operand
- * order, so canonicalizing first would not change its verdict, only add redundant work. An
- * imprecise family agrees iff every leaf of S is in the family. A genuinely-unknown claim with a
- * non-empty raw DISAGREES: a garbage/proprietary declaration contradicted by a precise assessment
- * must become a visible conflict, never be silently decided in either direction.
+ * the raw pair deliberately: it already treats an OR expression as a set of alternatives
+ * independent of operand order, so canonicalizing first would not change its verdict, only add
+ * redundant work. An imprecise family agrees iff every leaf of S is in the family. A
+ * genuinely-unknown claim with a non-empty raw DISAGREES: a garbage/proprietary declaration
+ * contradicted by a precise assessment must become a visible conflict, never be silently decided in
+ * either direction.
  */
 function agreesWithAssessment(reading: LabelPart, assessed: CanonicalLicense): boolean {
   if (reading.kind === "license") {
@@ -192,9 +192,8 @@ function assessImprecise(family: LicenseFamily, base: LicenseFinding): LicenseFi
  *      results behaves byte-identically to one where this function does not exist.
  *   2. The scancode raw normalizes PRECISE → {@link assessPrecise}.
  *   3. The scancode raw normalizes IMPRECISE → {@link assessImprecise}.
- *   4. The scancode raw joins a family to other names → base unchanged: its parts are already in
- *   the
- *      base, and adopting the precise one would drop the family.
+ *   4. The scancode raw joins a family to other names → base unchanged, since it already holds
+ *      every part and adopting the precise one would drop the family.
  *   5. The scancode raw is genuinely unknown (the election rejects these before a claim exists) →
  *      base unchanged, defensively.
  *

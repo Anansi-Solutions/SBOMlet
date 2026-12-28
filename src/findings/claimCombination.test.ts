@@ -277,6 +277,18 @@ describe("a label that joins names - the same parts as separate claims", () => {
     }
   });
 
+  test("joined by with", () => {
+    for (const [first, second] of LABEL_PAIRS) {
+      if ([first, second].some((raw) => raw!.includes(" ") || UNKNOWN_LABELS.includes(raw!))) {
+        continue;
+      }
+
+      expect(conjunctionOf(findingOf([claim(`${first} with ${second}`)]))).toEqual(
+        conjunctionOf(findingOf([claim(first!), claim(second!)])),
+      );
+    }
+  });
+
   test("a family beside a choice is unrecognized, because the label mixes both connectives", () => {
     const refused = SETS.filter(
       (set) => mixesConnectives(set) && set.some((raw) => FAMILY_LABELS.some((f) => f === raw)),

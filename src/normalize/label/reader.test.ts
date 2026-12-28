@@ -555,7 +555,6 @@ describe("normalizeRaw — text after a stated exception", () => {
   );
 
   test.each([
-    "LGPL-2.1 with QPL-1.0-INRIA-2004",
     "Apache 2.0 with GPL 3 linking",
     "MIT with GPL CC",
     "LGPL 3 with Qt GPL",
@@ -731,9 +730,6 @@ describe("normalizeRaw — text after a stated exception", () => {
   });
 
   test.each([
-    "Apache 2.0 with GPL",
-    "Apache 2.0 with AGPL",
-    "BSD 3-Clause with GPL",
     "GPL with Classpath exception and CC0",
     "Apache License with GPL 3 dependencies",
     "BSD with GPL parts",
@@ -754,7 +750,6 @@ describe("normalizeRaw — text after a stated exception", () => {
     "GPL 2 with Classpath Exception as published by the FSF",
     "GPL 2 with Classpath Exception 木兰",
     "GPL 2 with CC0 and Classpath exception",
-    "GPL 2 with CC0",
     "Apache 2.0 with foo exception and SSPL-1.0",
     "Apache 2.0 with foo exception, GPL 3",
     "Apache 2.0 with GPL 3 dependencies",
@@ -800,7 +795,6 @@ describe("normalizeRaw — text after a hedged family", () => {
     "BSD-style or CC0",
     "BSD-style + CC0",
     "BSD-style plus CC0",
-    "BSD-style with CC0",
     "BSD-like (CC0)",
     "CC0 (BSD-like)",
     "BSD style SSPL-1.0",
@@ -1326,6 +1320,73 @@ describe("normalizeRaw — a family among joined names", () => {
   test("a family counts as one of the eight names", () => {
     const joined = (count: number): NormalizeResult =>
       normalizeRaw(asRawLicense(["MIT", ...Array<string>(count).fill("BSD")].join(", ")));
+
+    expect(joined(7).combination?.families).toEqual(["BSD"]);
+    expect(joined(8)).toEqual(UNKNOWN);
+  });
+});
+
+describe("normalizeRaw — a license name after with", () => {
+  const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
+
+  test.each<[string, string | null, LicenseFamily[]]>([
+    ["Apache 2.0 with GPL", "Apache-2.0", ["GPL"]],
+    ["Apache 2.0 with AGPL", "Apache-2.0", ["AGPL"]],
+    ["(Apache 2.0 with GPL)", "Apache-2.0", ["GPL"]],
+    ["Apache 2.0 (with GPL)", "Apache-2.0", ["GPL"]],
+    ["Apache 2.0, with GPL", "Apache-2.0", ["GPL"]],
+    ["Apache 2.0 w/ GPL", "Apache-2.0", ["GPL"]],
+    ["License :: OSI Approved :: Apache 2.0 with GPL.", "Apache-2.0", ["GPL"]],
+    ["BSD 3-Clause with GPL", "BSD-3-Clause", ["GPL"]],
+    ["BSD-style with CC0", "CC0-1.0", ["BSD"]],
+    ["GPL with BSD License", null, ["BSD", "GPL"]],
+    ["MIT with a BSD-style License", "MIT", ["BSD"]],
+    ["MIT and Apache 2.0 with GPL", "Apache-2.0 AND MIT", ["GPL"]],
+    ["MIT/BSD with GPL-3.0", "GPL-3.0-only AND MIT", ["BSD"]],
+  ])("%p states %p and the families %p", (raw, expression, families) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      ...UNKNOWN,
+      combination: { expression: expression === null ? null : canon(expression), families },
+    });
+  });
+
+  test.each([
+    ["GPL 2 with CC0", "CC0-1.0 AND GPL-2.0-only"],
+    ["LGPL-2.1 with QPL-1.0-INRIA-2004", "LGPL-2.1-only AND QPL-1.0-INRIA-2004"],
+    ["MIT with the Apache License, Version 2.0", "Apache-2.0 AND MIT"],
+    ["MIT with MIT/X11", "MIT AND X11"],
+  ])("%p states both licenses: %p", (raw, expression) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expression),
+      source: "named",
+    });
+  });
+
+  test.each([
+    "MIT with GPL or Apache",
+    "MIT with MIT OR Apache-2.0",
+    "MIT with GPL and Apache",
+    "MIT or ISC with GPL",
+    "MIT OR ISC with GPL",
+    "MIT with GPL, see LICENSE",
+    "MIT with GPL, ISC",
+    "MIT with GPL with BSD",
+    "MIT with GPL...",
+    "MIT with",
+    "with GPL",
+    "Custom License with GPL",
+    "MIT with Custom License",
+    "MIT with GPL parts",
+    "GPL with BSD-style parts",
+    "GPL with Classpath exception with MIT",
+    "MIT with GPL exception",
+  ])("%p stays unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test("the name after with counts as one of the eight names", () => {
+    const joined = (count: number): NormalizeResult =>
+      normalizeRaw(asRawLicense(`${Array<string>(count).fill("MIT").join(", ")} with BSD`));
 
     expect(joined(7).combination?.families).toEqual(["BSD"]);
     expect(joined(8)).toEqual(UNKNOWN);

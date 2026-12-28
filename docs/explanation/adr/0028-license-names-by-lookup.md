@@ -122,6 +122,11 @@ with linking exception, CC0") is not such a name, because its family alone would
 out the version and the exception. A family beside "or" ("MIT or BSD") leaves the label
 unknown.
 
+"with" before exactly one name of a license or family joins it like "and": "Apache 2.0
+with GPL" is Apache-2.0 and the GPL family, "GPL 2 with CC0" both licenses. A registered
+exception after "with" is still read as one, and anything more than the one name ("BSD
+with GPL parts") leaves the label unknown.
+
 A list cut off by dots ("MIT, GPL-2.0, ...", with "..." or "…", at its end or
 between names) is unknown, because some of its names are missing. Dots after a
 single name ("MIT...") change nothing.
@@ -163,11 +168,12 @@ resolved table is committed, so new data shows as a diff of the names it changes
   detected.registry records "MIT/Apache-2.0", which states Apache-2.0 AND MIT.` Drop
   the entry if the new reading is right. If the label means a choice, change the
   justification to `dual-license-choice` and the expression to that choice.
-- **Bad / cost:** a label that joins a family to other names now has their verdicts, not
-  the one for an unknown license. It can be stricter: "BSD-style and SSPL-1.0" fails a
-  rule that denies SSPL-1.0. It can also be milder: "MIT and BSD" warns as an imprecise
-  BSD where `[unknown] handling = "fail"` failed it. A `license-not-found` entry that records
-  such a label with a precise license in it is rejected as above.
+- **Bad / cost:** a label that joins a family to other names, or has one license name after
+  "with", now has the verdicts of its parts, not the one for an unknown license. It can
+  be stricter: "BSD-style and SSPL-1.0" fails a rule that denies SSPL-1.0. It can also
+  be milder: "MIT and BSD" warns as an imprecise BSD where `[unknown] handling = "fail"`
+  failed it. A `license-not-found` entry that records such a label with a precise
+  license in it is rejected as above.
 - **Bad / cost:** two justifications are checked more strictly, and an entry that
   fails is `clarify:invalid[i]`. A `dual-license-choice` entry is invalid when the
   label is a single license or joins others than the recorded ones. A
