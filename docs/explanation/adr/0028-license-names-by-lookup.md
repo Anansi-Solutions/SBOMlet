@@ -170,8 +170,8 @@ resolved table is committed, so new data shows as a diff of the names it changes
   [ADR-0015](0015-abstain-over-fragile-parsing.md)
 - Data: `src/policy/compat/license-name-table.json`,
   `src/policy/compat/PROVENANCE.md`
-- Code: `src/normalize/licenseNames.ts`, `src/normalize/licenseAddress.ts`,
-  `src/normalize/licenseMentions.ts`, `src/normalize/statedException.ts`,
-  `src/normalize/registeredVersions.ts`, `src/normalize/ownLicenseNames.ts`,
-  `src/normalize/excludedLicenseNames.ts`, `src/normalize/joinedNames.ts`,
+- Code: `src/normalize/label/licenseNames.ts`, `src/normalize/label/licenseAddress.ts`,
+  `src/normalize/label/licenseMentions.ts`, `src/normalize/label/statedException.ts`,
+  `src/normalize/label/registeredVersions.ts`, `src/normalize/label/ownLicenseNames.ts`,
+  `src/normalize/label/excludedLicenseNames.ts`, `src/normalize/label/joinedNames.ts`,
   `src/normalize/normalize.ts`

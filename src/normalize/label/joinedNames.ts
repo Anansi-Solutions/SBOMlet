@@ -3,7 +3,7 @@
  * they are joined. The word `or` offers a choice; the word `and` and the marks `,` `;` `&` `/` say
  * that every license applies, the reading that drops no obligation.
  */
-import { type CanonicalLicense } from "../model/dependencies";
+import { type CanonicalLicense } from "../../model/dependencies";
 import { isWebAddress } from "./licenseAddress";
 import { VERSION_AHEAD } from "./version";
 

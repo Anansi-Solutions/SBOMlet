@@ -313,7 +313,7 @@ async function main(): Promise<void> {
 
   console.log(
     "Run the full suite now. A name that resolves to two licenses fails the license-name table " +
-      "tests: review it by hand and record the outcome in src/normalize/excludedLicenseNames.ts.",
+      "tests: review it by hand and record the outcome in src/normalize/label/excludedLicenseNames.ts.",
   );
 }
 

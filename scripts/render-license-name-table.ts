@@ -11,8 +11,8 @@ import {
   LICENSE_NAME_TABLE,
   type LicenseNameTable,
   OWN_NAMES,
-} from "../src/normalize/licenseNames";
-import { NAME_SOURCES, type NameSource } from "../src/normalize/nameSources";
+} from "../src/normalize/label/licenseNames";
+import { NAME_SOURCES, type NameSource } from "../src/normalize/label/nameSources";
 
 export const LICENSE_NAME_TABLE_PATH = join(
   import.meta.dir,

@@ -42,11 +42,11 @@ import {
   renderNode,
   type ExpressionNode,
 } from "./expression";
-import { FAMILY_NAME } from "./familyName";
-import { hedgesResemblance, namesNoLicense, namesSomethingElse } from "./labelGuards";
-import { expressionOperators, joinedLicenses } from "./joinedNames";
-import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licenseAddress";
-import { type LicenseMention, mentionFinder, wordsOf } from "./licenseMentions";
+import { FAMILY_NAME } from "./label/familyName";
+import { hedgesResemblance, namesNoLicense, namesSomethingElse } from "./label/labelGuards";
+import { expressionOperators, joinedLicenses } from "./label/joinedNames";
+import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./label/licenseAddress";
+import { type LicenseMention, mentionFinder, wordsOf } from "./label/licenseMentions";
 import {
   excludedNameOf,
   foldLicenseName,
@@ -54,14 +54,14 @@ import {
   isHedgedName,
   ownNameOf,
   publishedNameOf,
-} from "./licenseNames";
+} from "./label/licenseNames";
 import {
   holdsListMark,
   isExceptionId,
   registeredExceptionNamedBy,
   statesException,
-} from "./statedException";
-import { GRANT_WORDS, withoutTrailingZeros } from "./version";
+} from "./label/statedException";
+import { GRANT_WORDS, withoutTrailingZeros } from "./label/version";
 
 /**
  * The most characters a license name may have. The longest published one has 89; anything past this

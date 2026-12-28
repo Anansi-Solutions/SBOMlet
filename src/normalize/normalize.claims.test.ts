@@ -7,9 +7,9 @@ import parse from "spdx-expression-parse";
 import { claim, pkg, osPkg, modelOf } from "../../test/normalizeTestSupport";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
 import { conjunctionOf, type LicenseClaim, type LicenseClaimKind } from "../model/dependencies";
-import { EXCLUDED_NAMES } from "./excludedLicenseNames";
+import { EXCLUDED_NAMES } from "./label/excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
-import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
+import { SPDX_LICENSE_NAMES } from "./label/spdxLicenseList";
 import {
   annotateFindings,
   normalizeRaw,
@@ -18,7 +18,7 @@ import {
   type NormalizeResult,
 } from "./normalize";
 import { CANONICAL_EXCEPTION_ID, DEPRECATED_IDS_KEPT } from "./spdxCasing";
-import { registeredExceptionTerms } from "./statedException";
+import { registeredExceptionTerms } from "./label/statedException";
 
 // ---------------------------------------------------------------------------
 // normalizeRaw + annotateFindings (Task 3)

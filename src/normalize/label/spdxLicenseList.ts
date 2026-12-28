@@ -6,6 +6,7 @@ const SPDX_LICENSE_LIST_FILE = join(
   import.meta.dir,
   "..",
   "..",
+  "..",
   "node_modules",
   "spdx-license-list",
   "spdx.json",

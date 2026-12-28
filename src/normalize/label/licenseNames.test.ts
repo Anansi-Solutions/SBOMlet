@@ -6,10 +6,19 @@ import parse from "spdx-expression-parse";
 import {
   LICENSE_NAME_TABLE_PATH,
   renderLicenseNameTable,
-} from "../../scripts/render-license-name-table";
-import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
+} from "../../../scripts/render-license-name-table";
+import { asRawLicense, canon, widen } from "../../../test/brandTestSupport";
+import { canonicalizeExpression, type ExpressionNode, leafIds } from "../expression";
+import {
+  AMBIGUOUS_FAMILY,
+  keepsStatedTerms,
+  normalizeRaw,
+  PRECISE_LABEL_FIXUP,
+  readWithoutOwnName,
+  statedTerms,
+} from "../normalize";
+import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "../spdxCasing";
 import { EXCLUDED_NAMES } from "./excludedLicenseNames";
-import { canonicalizeExpression, type ExpressionNode, leafIds } from "./expression";
 import {
   buildLicenseNameTable,
   foldLicenseName,
@@ -20,16 +29,7 @@ import {
   type PublishedName,
   publishedNameOf,
 } from "./licenseNames";
-import {
-  AMBIGUOUS_FAMILY,
-  keepsStatedTerms,
-  normalizeRaw,
-  PRECISE_LABEL_FIXUP,
-  readWithoutOwnName,
-  statedTerms,
-} from "./normalize";
 import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
-import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { hasOtherVersions, stemOfOnlyVersion } from "./registeredVersions";
 import { narrowSpdxLicenseNames, SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { isWebAddress } from "./licenseAddress";

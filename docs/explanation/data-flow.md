@@ -308,7 +308,7 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
 2. an exact lookup in the few names this project adds
-   (`normalize/ownLicenseNames.ts`), for labels no other step resolves;
+   (`normalize/label/ownLicenseNames.ts`), for labels no other step resolves;
 3. for a web address, the SPDX id or expression in its path on spdx.org,
    opensource.org or licenses.nuget.org, else the license of a listed page: the
    versioned Apache, Creative Commons and Eclipse pages in the names of the OSS
@@ -332,9 +332,9 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
 8. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
    without their version (`CC0`) where 1.0 is the only one registered, then in the
    names ORT lists; a name the table leaves out on purpose
-   (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
+   (`normalize/label/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
-9. for joined names (`normalize/joinedNames.ts`), each name on its own by the steps
+9. for joined names (`normalize/label/joinedNames.ts`), each name on its own by the steps
    above. The word `or` joins them with `OR`; the word `and` and the marks `/`, `,`,
    `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A mark inside
    a web address, a comma before a version, `or later` or `only`, and the slash of
@@ -397,7 +397,7 @@ Each `PackageEntry` now carries a finding of confidence `exact`, `named`,
 `imprecise`, or `none`.
 
 Source: `normalize/normalize.ts` (`annotateFindings`, `findingFromClaims`,
-`normalizeRaw`), `normalize/licenseNames.ts`,
+`normalizeRaw`), `normalize/label/licenseNames.ts`,
 `policy/engine/builtinOverrides.ts`.
 
 ### Evaluate

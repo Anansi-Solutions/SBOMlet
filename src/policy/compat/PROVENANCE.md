@@ -132,8 +132,8 @@ maintainer-only `license-names:update` task.
 - **Modifications:** derived - converted from YAML to one JSON object, both
   files merged, whitespace inside a name collapsed, names sorted, comments
   dropped. The names SBOMlet does not use stay in the file:
-  src/normalize/licenseNames.ts skips them by rule and
-  src/normalize/excludedLicenseNames.ts lists the others, each with a reason.
+  src/normalize/label/licenseNames.ts skips them by rule and
+  src/normalize/label/excludedLicenseNames.ts lists the others, each with a reason.
 
 The SPDX expression the OSS Review Toolkit maps each declared license name to.
 The upstream commit is pinned in scripts/ort-license-names.ts; change it there,
