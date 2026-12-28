@@ -35,6 +35,8 @@ const HOSTILE_LABELS: ReadonlyArray<readonly [shape: string, label: string]> = [
   ["ids in an address", `https://licenses.nuget.org/${filled("MIT%20OR%20")}MIT`],
   ["commas", filled("MIT,")],
   ["slashes", filled("/")],
+  ["commas before a long pause", filled(", or ")],
+  ["a comma and a long pause", `GPL 2,${filled(" ")}or later`],
   ["names and slashes", filled("MIT/")],
   ["names and ampersands", filled("MIT & ")],
   ["commas before versions", filled(", v1.0")],

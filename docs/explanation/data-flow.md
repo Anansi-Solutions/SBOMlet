@@ -323,7 +323,7 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
    words such as "the" and "version", and "GNU" before `GPL`, `LGPL` or `AGPL`. Here
    and in every other lookup by name, a comma or semicolon in the label must stand
    in the listed name too (`Intel, BSD` is not `Intel BSD`), except a comma before a
-   version;
+   version, `or later` or `only`;
 7. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
    a hedged family label (`BSD-like`) is imprecise. It is unknown when a word or mark
    such as `and`, `with`, `,` or `/` adds something to it, when it holds a listed
@@ -337,13 +337,14 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
 9. for joined names (`normalize/joinedNames.ts`), each name on its own by the steps
    above. The word `or` joins them with `OR`; the word `and` and the marks `/`, `,`,
    `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A mark inside
-   a web address, a comma before a version and the slash of `w/` join nothing. A
-   listed name that holds a word or mark of these stays whole, whatever stands beside
-   it (`Zlib and Libpng License/CC0` is `CC0-1.0 AND Zlib`): of all ways to put the
-   parts together into names, the one with the fewest licenses is taken. One pair of
-   parentheses around the whole label is removed first. The label is unknown when it
-   uses `or` beside `and` or a mark, joins more than eight names, or has a part that
-   is unknown, imprecise, or holds only one of a pair of parentheses;
+   a web address, a comma before a version, `or later` or `only`, and the slash of
+   `w/` join nothing. A listed name that holds a word or mark of these stays whole,
+   whatever stands beside it (`Zlib and Libpng License/CC0` is `CC0-1.0 AND Zlib`):
+   of all ways to put the parts together into names, the one with the fewest
+   licenses is taken. One pair of parentheses around the whole label is removed
+   first. The label is unknown when it uses `or` beside `and` or a mark, joins more
+   than eight names, or has a part that is unknown, imprecise, or holds only one of
+   a pair of parentheses;
 10. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no

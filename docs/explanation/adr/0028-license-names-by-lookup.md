@@ -71,9 +71,10 @@ slash, or a final `.html` or `.txt`.
 
 A comma or semicolon in a label can set two licenses apart, so it counts: the
 label is a listed name only when that name has the same mark between the same
-words. "Intel, BSD" is not the listed "Intel BSD". A comma before a version, as in
-"Apache License, Version 2.0", makes no difference. A label may leave out a comma
-the listed name has, because published lists write such names both ways.
+words. "Intel, BSD" is not the listed "Intel BSD". A comma before a version, "or
+later" or "only", as in "Apache License, Version 2.0" or "GPL 2, or later", makes no
+difference. A label may leave out a comma the listed name has, because published
+lists write such names both ways.
 
 "BSD" followed by a number written as a version ("BSD 2.0", "BSD v3") is the BSD
 family with the version unknown, because "BSD License 2.0" is also a name of the
@@ -109,8 +110,10 @@ A listed name can hold a word or mark that joins others. Of all ways to put the
 label's parts together into names, the one with the fewest licenses is taken, so a
 listed name stays whole whatever stands beside it. "Zlib and Libpng License/CC0" is
 Zlib and CC0, not Libpng too; "MIT/X11, ISC" is X11 and ISC, as "MIT/X11" is X11;
-"GPL 2 or later/MIT" is GPL-2.0-or-later and MIT. A mark inside a web address, a comma before a version and
-the slash of "w/" join nothing.
+"GPL 2 or later/MIT" is GPL-2.0-or-later and MIT.
+
+A mark inside a web address, a comma before a version, "or later" or "only", and the
+slash of "w/" join nothing.
 
 Some packages write "and" or a mark where they offer a choice, and the label does
 not say which is meant. Reading it as both licenses drops no obligation, and a

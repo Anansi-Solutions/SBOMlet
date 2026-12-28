@@ -15,3 +15,6 @@ export function withoutTrailingZeros(version: string): string {
  */
 export const VERSION_AHEAD =
   /[\s-]*(?:v(?:ersion|\.)?\s*)?(?:\d+(?:\.\d+)+[a-z]?|\d+)(?!\.?[a-z\d])/;
+
+/** The words after a version that say whether later ones are granted: `or later`, `only`. */
+export const GRANT_WORDS = /\bor[\s-]+(?:any[\s-]+)?later\b|\bonly\b/;

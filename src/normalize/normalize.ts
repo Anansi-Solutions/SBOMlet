@@ -59,7 +59,7 @@ import {
   registeredExceptionNamedBy,
   statesException,
 } from "./statedException";
-import { withoutTrailingZeros } from "./version";
+import { GRANT_WORDS, withoutTrailingZeros } from "./version";
 
 /**
  * The most characters a license name may have. The longest published one has 89; anything past this
@@ -82,8 +82,10 @@ const REGISTRY_KEY =
 const TRAILING_LICENSE_WORD = /\blicen[cs]e\s*$/i;
 
 /** A word that qualifies a license name: `version`, `v2.0`, `3 clause`, `only`, `or later`, `+`. */
-const QUALIFIER =
-  /\bor[\s-]+(?:any[\s-]+)?later\b|\bv?\d+(?:\.\d+)*(?:[\s-]?clause\b)?|\b(?:version|v|only)\b|[+-]/gi;
+const QUALIFIER = new RegExp(
+  `${GRANT_WORDS.source}|\\bv?\\d+(?:\\.\\d+)*(?:[\\s-]?clause\\b)?|\\b(?:version|v)\\b|[+-]`,
+  "gi",
+);
 
 /** Spelled-out GNU family words, keyed to the short family name they stand for. */
 const SPELLED_GNU_FAMILY: ReadonlyMap<string, string> = new Map([

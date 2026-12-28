@@ -21,7 +21,7 @@ import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
 import { stemOfOnlyVersion } from "./registeredVersions";
 import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { statesException } from "./statedException";
-import { VERSION_AHEAD, withoutTrailingZeros } from "./version";
+import { GRANT_WORDS, VERSION_AHEAD, withoutTrailingZeros } from "./version";
 
 /** Characters that only separate words; a dot between two digits belongs to a version. */
 const SEPARATORS = /(?:[\s\-_"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
@@ -29,8 +29,8 @@ const SEPARATORS = /(?:[\s\-_"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
 /** Marks that can set two licenses apart: `MIT (CMU)` and `MIT; CMU` are not MIT-CMU. */
 const DIVIDERS = /[();:,]/g;
 
-/** A comma right before a version, as in `Apache License, Version 2.0`: no list, only a pause. */
-const COMMA_BEFORE_VERSION = new RegExp(`,(?=${VERSION_AHEAD.source})`, "g");
+/** A comma right before a version or grant, `GPL, version 2, or later`: no list, only a pause. */
+const PAUSE = new RegExp(`,(?=${VERSION_AHEAD.source}|[\\s-]*(?:${GRANT_WORDS.source}))`, "g");
 
 /** A comma among the words of {@link foldWithCommas}. */
 const COMMA_WORD = /(?:^| ),(?= |$)/g;
@@ -70,12 +70,12 @@ function withoutOuterDividers(key: string): string {
 }
 
 /**
- * The key of {@link foldLicenseName} with each comma that is no pause before a version as a word.
+ * The key of {@link foldLicenseName} with each comma that is no pause as a word.
  */
 export function foldWithCommas(name: string): string {
   const spaced = name
     .toLowerCase()
-    .replace(COMMA_BEFORE_VERSION, " ")
+    .replace(PAUSE, " ")
     .replace(FAMILY_NAME, "$1 ")
     .replace(DIVIDERS, " $& ")
     .replace(SEPARATORS, " ")
@@ -118,7 +118,7 @@ export function foldLicenseName(name: string): string {
 
 /**
  * True when `label` has the words of `listed`, and a comma only where `listed` has one, so
- * `Intel, BSD` is not the listed `Intel BSD`. A comma before a version counts in neither.
+ * `Intel, BSD` is not the listed `Intel BSD`. A comma before a version or grant counts in neither.
  */
 function isSpelledLike(label: string, listed: string): boolean {
   const listedWords = foldWithCommas(listed).split(" ");

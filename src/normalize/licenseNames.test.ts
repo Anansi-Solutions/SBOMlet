@@ -476,10 +476,12 @@ describe("the license name table", () => {
 });
 
 describe("a comma or semicolon in a label", () => {
-  /** `name` with `mark` between two of its words, for every two but before a version. */
+  /** `name` with `mark` between two of its words, but not before a version or a grant. */
   const withMarkInside = (name: string, mark: string): string[] =>
     Array.from(
-      name.matchAll(/(?<=\w)[ -](?=\w)(?!(?:v(?:ersion|\.)? ?)?\d+(?:\.\d+)*[a-z]?(?!\.?\w))/gi),
+      name.matchAll(
+        /(?<=\w)[ -](?=\w)(?!(?:v(?:ersion|\.)? ?)?\d+(?:\.\d+)*[a-z]?(?!\.?\w)|only\b|or[ -]later\b)/gi,
+      ),
       ({ index }) => `${name.slice(0, index)}${mark} ${name.slice(index + 1)}`,
     );
   const listedNames = [...LISTED_NAMES, ...OWN_NAMES.values()].filter(
@@ -541,9 +543,22 @@ describe("a comma or semicolon in a label", () => {
     ["BSD, 3-Clause", "BSD-3-Clause"],
     ["MIT License,", "MIT"],
     [",MIT License", "MIT"],
-  ])("%p has its marks where the name has them, or before a version: %p", (label, expected) => {
-    expect(widen(normalizeRaw(asRawLicense(label)).expression)).toBe(expected);
-  });
+    ["GPL 2, or later", "GPL-2.0-or-later"],
+    ["GPL v2, or later", "GPL-2.0-or-later"],
+    ["LGPL 2.1, or any later version", "LGPL-2.1-or-later"],
+    ["GNU Lesser General Public License, version 2.1, or later", "LGPL-2.1-or-later"],
+    ["GPL 2, only", "GPL-2.0-only"],
+    ["GPL, version 2, only", "GPL-2.0-only"],
+    ["GPL 2, (or later)", "GPL-2.0-or-later"],
+    ["GPL 2, or later with Classpath exception", "GPL-2.0-or-later WITH Classpath-exception-2.0"],
+    ["GPL 2, or later, MIT", "GPL-2.0-or-later AND MIT"],
+    ["MIT, GPL 2, only", "GPL-2.0-only AND MIT"],
+  ])(
+    "%p has its marks where the name has them, or before a version or grant: %p",
+    (label, expected) => {
+      expect(widen(normalizeRaw(asRawLicense(label)).expression)).toBe(expected);
+    },
+  );
 
   test.each([
     "Intel, BSD",
@@ -555,7 +570,12 @@ describe("a comma or semicolon in a label", () => {
     "BSD, License",
     "BSD, License 2.0",
     "GNU, General Public License",
-    "GPL 2, or later",
+    "GPL 2; or later",
+    "GPL 2; only",
+    "GPL 2, or newer",
+    "GPL-2.0, or (at your option) any later version",
+    "MIT, or later",
+    "MIT, only",
     "MPL 2.0, no copyleft exception",
     "Berkeley Software, License Agreement",
     "BSD, 4.3RENO",
