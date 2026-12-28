@@ -846,6 +846,19 @@ export const DEV_DOWNGRADE_REASON_SUFFIX =
 export const OS_DOWNGRADE_REASON_SUFFIX =
   " — downgraded to warn: os-scope base-image package (os_dependencies=warn)";
 
+/** The scope lever that turned a would-be fail into this warn, if any. */
+export function warnDowngrade({ status, reason }: Verdict): "dev" | "os" | undefined {
+  if (status !== "warn") {
+    return undefined;
+  }
+
+  if (reason.endsWith(DEV_DOWNGRADE_REASON_SUFFIX)) {
+    return "dev";
+  }
+
+  return reason.endsWith(OS_DOWNGRADE_REASON_SUFFIX) ? "os" : undefined;
+}
+
 /**
  * Per-occurrence dev-scope downgrade, applied only to a verdict that would otherwise be a default
  * fail (default:copyleft, or default:unknown when unknownHandling="fail"). Keyed strictly on

@@ -47,12 +47,21 @@ import {
 } from "../src/pipeline/refreshClarifications";
 import { sanitizeForLog, writePolicySummary } from "../src/pipeline/summary";
 import { parsePolicy } from "../src/policy/parse/parse";
-import { OS_DOWNGRADE_REASON_SUFFIX } from "../src/policy/engine/evaluate";
+import {
+  DEV_DOWNGRADE_REASON_SUFFIX,
+  OS_DOWNGRADE_REASON_SUFFIX,
+} from "../src/policy/engine/evaluate";
 import { MAX_BUN_LOCK_BYTES } from "../src/collectors/bunLock";
 import * as cdxgenModule from "../src/collectors/cdxgen";
 import { asTargetIdentity, type Verdict } from "../src/model/dependencies";
 import { mixedFinding } from "./mixedFindingSupport";
-import { crossImagePkgSpec, makeModel, pkgSpec, runEngine } from "./policyTestSupport";
+import {
+  crossImagePkgSpec,
+  makeModel,
+  multiClaimSpec,
+  pkgSpec,
+  runEngine,
+} from "./policyTestSupport";
 import { asPurl, widen } from "./brandTestSupport";
 import type { VerifyCacheResult } from "../src/pipeline/verifyCache";
 
@@ -425,7 +434,7 @@ describe("sanitizeForLog — stderr injection boundary", () => {
   });
 });
 
-describe("writePolicySummary — os-downgraded count line", () => {
+describe("writePolicySummary — downgraded count lines", () => {
   test("os-downgraded warns get their own count line, as dev-downgraded ones do", async () => {
     const verdicts: Verdict[] = [
       {
@@ -446,6 +455,23 @@ describe("writePolicySummary — os-downgraded count line", () => {
     );
     expect(stderr).not.toContain("dev-downgraded");
   });
+
+  test.each([DEV_DOWNGRADE_REASON_SUFFIX, OS_DOWNGRADE_REASON_SUFFIX])(
+    "a license label holding %j is not counted as downgraded",
+    async (suffix) => {
+      const { model, policy, verdicts } = runEngine(
+        [multiClaimSpec("demo", ["MIT", `x${suffix}`], ["proj"])],
+        "",
+      );
+      const stderr = await withCapturedStderr(async () => {
+        writePolicySummary(policy, model, verdicts, new Set());
+      });
+
+      expect(verdicts[0]!.reason).toContain(suffix);
+      expect(stderr).toContain("policy: 0 fail, 1 warn,");
+      expect(stderr).not.toMatch(/^policy: \d+ (?:dev|os)-downgraded/m);
+    },
+  );
 });
 
 describe("writePolicySummary — imprecise count line", () => {

@@ -63,11 +63,7 @@ import {
   type TargetProfile,
 } from "../policy/compat";
 import { OS_PACKAGE_ECOSYSTEMS } from "../policy/engine/osEcosystems";
-import {
-  DEV_DOWNGRADE_REASON_SUFFIX,
-  OS_DOWNGRADE_REASON_SUFFIX,
-  type AcceptedContainerNotice,
-} from "../policy/engine/evaluate";
+import { warnDowngrade, type AcceptedContainerNotice } from "../policy/engine/evaluate";
 import { isDevelopmentOccurrence } from "./developmentOccurrence";
 import { distributionSources } from "./distributionSource";
 import { licenseLabelOf } from "./licenseLabel";
@@ -782,15 +778,6 @@ function warnCategory(rule: string): WarnCategory {
   }
 
   return "other";
-}
-
-/** The scope lever that turned a would-be fail into this warn, if any. */
-function warnDowngrade(verdict: Verdict): "dev" | "os" | undefined {
-  if (verdict.reason.endsWith(DEV_DOWNGRADE_REASON_SUFFIX)) {
-    return "dev";
-  }
-
-  return verdict.reason.endsWith(OS_DOWNGRADE_REASON_SUFFIX) ? "os" : undefined;
 }
 
 /**

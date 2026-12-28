@@ -11,11 +11,7 @@ import {
   type CanonicalDependencies,
   type Verdict,
 } from "../model/dependencies";
-import {
-  DEV_DOWNGRADE_REASON_SUFFIX,
-  OS_DOWNGRADE_REASON_SUFFIX,
-  unusedRuleIds,
-} from "../policy/engine/evaluate";
+import { unusedRuleIds, warnDowngrade } from "../policy/engine/evaluate";
 import { clarifyCitation } from "../policy/schema/clarify";
 import { ruleReason } from "../policy/schema/diagnostics";
 import type { Policy } from "../policy/schema";
@@ -147,11 +143,8 @@ export function writePolicySummary(
   // Surface how many would-be fails were dev-downgraded to warn on their own line (the counts-line
   // shape above is unchanged). These are a subset of the warn count - a build-time-only
   // copyleft/unknown that carries no distribution obligation. Printed only when any exist, so
-  // policies with no dev downgrades keep byte-identical output. Matched on the auditable
-  // dev-downgrade marker that evaluate.applyDevScope appends to the reason.
-  const devDowngradedCount = verdicts.filter(
-    (v) => v.status === "warn" && v.reason.includes(DEV_DOWNGRADE_REASON_SUFFIX),
-  ).length;
+  // policies with no dev downgrades keep byte-identical output.
+  const devDowngradedCount = verdicts.filter((v) => warnDowngrade(v) === "dev").length;
 
   if (devDowngradedCount > 0) {
     process.stderr.write(
@@ -160,9 +153,7 @@ export function writePolicySummary(
     );
   }
 
-  const osDowngradedCount = verdicts.filter(
-    (v) => v.status === "warn" && v.reason.includes(OS_DOWNGRADE_REASON_SUFFIX),
-  ).length;
+  const osDowngradedCount = verdicts.filter((v) => warnDowngrade(v) === "os").length;
 
   if (osDowngradedCount > 0) {
     process.stderr.write(
