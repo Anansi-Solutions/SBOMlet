@@ -4,7 +4,11 @@
  * erased.
  */
 
-import { type CanonicalDependencies, type Verdict } from "../model/dependencies";
+import {
+  statesSeveralParts,
+  type CanonicalDependencies,
+  type Verdict,
+} from "../model/dependencies";
 import {
   DEV_DOWNGRADE_REASON_SUFFIX,
   OS_DOWNGRADE_REASON_SUFFIX,
@@ -102,15 +106,20 @@ export function writePolicySummary(
       `(${verdicts.length} verdicts)\n`,
   );
   // Surface the imprecise count on its OWN line (the counts-line shape above is unchanged).
-  // Imprecise verdicts are a subset of the warn count - they need clarify-disambiguation, not a
-  // gate failure. Printed only when any exist, so policies with no imprecise findings keep
-  // byte-identical output.
+  // Imprecise verdicts need clarify-disambiguation. A family beside another license counts
+  // whichever part decided the verdict. Printed only when any exist, so policies with no imprecise
+  // findings keep byte-identical output.
   //
   // This count is PER-OCCURRENCE (one per package×target verdict), matching the `(M verdicts)`
   // denominator above - NOT the per-package markdown review section. The "(N verdicts)" suffix
   // mirrors the counts-line above so the denominator is unambiguous and never read as a package
   // count.
-  const impreciseCount = verdicts.filter((v) => v.rule.startsWith("default:imprecise")).length;
+  const mixed = new Set(
+    model.packages.filter(({ finding }) => statesSeveralParts(finding)).map(({ purl }) => purl),
+  );
+  const impreciseCount = verdicts.filter(
+    ({ purl, rule }) => rule.startsWith("default:imprecise") || mixed.has(purl),
+  ).length;
 
   if (impreciseCount > 0) {
     process.stderr.write(

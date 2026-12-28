@@ -51,7 +51,8 @@ import { OS_DOWNGRADE_REASON_SUFFIX } from "../src/policy/engine/evaluate";
 import { MAX_BUN_LOCK_BYTES } from "../src/collectors/bunLock";
 import * as cdxgenModule from "../src/collectors/cdxgen";
 import { asTargetIdentity, type Verdict } from "../src/model/dependencies";
-import { crossImagePkgSpec, runEngine } from "./policyTestSupport";
+import { mixedFinding } from "./mixedFindingSupport";
+import { crossImagePkgSpec, makeModel, pkgSpec, runEngine } from "./policyTestSupport";
 import { asPurl, widen } from "./brandTestSupport";
 import type { VerifyCacheResult } from "../src/pipeline/verifyCache";
 
@@ -455,6 +456,29 @@ describe("writePolicySummary — imprecise count line", () => {
     // the line carries an explicit "(N verdicts)" suffix mirroring that shape.
     expect(stderr).toContain(
       "policy: 2 imprecise (review / disambiguate via [[clarify]]) " + "(2 verdicts)\n",
+    );
+  });
+
+  test("a package with a family beside its license counts, whichever part decided", async () => {
+    const { packages } = makeModel([pkgSpec("two-licenses", null, ["proj"])]);
+    const model = {
+      packages: packages.map((entry) => ({ ...entry, finding: mixedFinding("MPL-2.0", ["GPL"]) })),
+    };
+    const verdicts: Verdict[] = [
+      {
+        purl: packages[0]!.purl,
+        occurrenceTarget: asTargetIdentity("proj"),
+        status: "fail",
+        rule: "default:copyleft",
+        reason: "synthetic",
+      },
+    ];
+    const stderr = await withCapturedStderr(async () => {
+      writePolicySummary(parsePolicy(""), model, verdicts, new Set());
+    });
+
+    expect(stderr).toContain(
+      "policy: 1 imprecise (review / disambiguate via [[clarify]]) (1 verdicts)\n",
     );
   });
 

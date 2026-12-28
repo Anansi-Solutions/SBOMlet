@@ -27,11 +27,12 @@ import spdxFullData from "spdx-license-list/full";
 import {
   compareCodeUnits,
   comparePackages,
-  impreciseFamilyLabel,
+  conjunctionOf,
   type CanonicalDependencies,
   type PackageEntry,
 } from "../model/dependencies";
-import { canonicalizeExpression, leafIds, type ExpressionNode } from "../normalize/expression";
+import { leafIds, type ExpressionNode } from "../normalize/expression";
+import { licenseLabelOf } from "./licenseLabel";
 import { escapeCell } from "./markdown";
 import { isUnknownLicense } from "./unknownLicense";
 
@@ -79,31 +80,6 @@ function fencedBlock(content: string): string[] {
   const fence = "`".repeat(Math.max(3, longestRun + 1));
 
   return [fence, ...normalized.split("\n"), fence];
-}
-
-/**
- * License label for the section's "License:" line: the full normalized expression when a finding
- * exists, canonicalized via {@link canonicalizeExpression} (spelling-blind reordering/dedup/
- * absorption only) - the same rule markdown.ts's licenseCellOf applies, so the two documents never
- * disagree on spelling; an imprecise finding renders "<family> (imprecise)" (the honest family,
- * never a fabricated id) - a family token is not an expression and never reaches
- * canonicalizeExpression; "unknown" on a null non-imprecise expression; pre-annotation tolerance
- * falls back to the raw-claims dedup join, rendered as-declared.
- */
-function licenseLabelOf(pkg: PackageEntry): string {
-  if (pkg.finding !== undefined) {
-    if (pkg.finding.confidence === "imprecise") {
-      return impreciseFamilyLabel(pkg.finding.impreciseFamily);
-    }
-
-    return pkg.finding.expression !== null
-      ? canonicalizeExpression(pkg.finding.expression)
-      : "unknown";
-  }
-
-  return pkg.licenseClaims.length === 0
-    ? "unknown"
-    : [...new Set(pkg.licenseClaims.map((claim) => claim.raw))].join(", ");
 }
 
 /**
@@ -212,7 +188,7 @@ function renderUnknownSection(sorted: readonly PackageEntry[]): string[] {
   return lines;
 }
 
-/** SPDX ids + exceptions referenced by any parsed normalized expression. */
+/** SPDX ids + exceptions referenced by the precise part of any finding. */
 function collectReferencedLicenses(sorted: readonly PackageEntry[]): {
   ids: Set<string>;
   exceptions: Set<string>;
@@ -221,9 +197,9 @@ function collectReferencedLicenses(sorted: readonly PackageEntry[]): {
   const exceptions = new Set<string>();
 
   for (const pkg of sorted) {
-    const expression = pkg.finding?.expression;
+    const { expression } = conjunctionOf(pkg.finding);
 
-    if (expression === undefined || expression === null) {
+    if (expression === null) {
       continue;
     }
 

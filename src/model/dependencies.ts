@@ -287,8 +287,8 @@ export type FindingConfidence = "exact" | "named" | "none" | "imprecise";
 export type LicenseFamily = "AGPL" | "Apache" | "BSD" | "EUPL" | "GPL" | "LGPL";
 
 /** How a report words a license known only by its family, e.g. "GPL (imprecise)". */
-export function impreciseFamilyLabel(family: LicenseFamily | undefined): string {
-  return `${family ?? "unknown"} (imprecise)`;
+export function impreciseFamilyLabel(family: LicenseFamily): string {
+  return `${family} (imprecise)`;
 }
 
 /**

@@ -23,8 +23,8 @@
  * no separate Docker section. Each subsection further splits into a "**System packages**" table
  * (the OS-ecosystem allowlist) and an "**Application packages**" table (everything else), omitting
  * an empty half. The License column shows the full normalized expression when a finding exists,
- * canonicalized (boolean-algebra reordering/dedup/absorption, per {@link canonicalizeExpression}),
- * never only the elected branch; election surfaces through the Policy verdicts rows instead. The
+ * canonicalized (boolean-algebra reordering/dedup/absorption, per {@link licenseLabelOf}), never
+ * only the elected branch; election surfaces through the Policy verdicts rows instead. The
  * Assessment-conflicts evidence columns are the deliberate
  * exception: they quote disagreeing sources and render each claim's as-observed spelling, never
  * canonicalized. Without a policy view there is no policy pointer, no policy verdicts and no
@@ -41,7 +41,6 @@
 import {
   compareCodeUnits,
   comparePackages,
-  impreciseFamilyLabel,
   DOCKER_IDENTITY_PREFIX,
   purlEcosystem,
   type CanonicalDependencies,
@@ -51,7 +50,6 @@ import {
   type RelativePath,
   type Verdict,
 } from "../model/dependencies";
-import { canonicalizeExpression } from "../normalize/expression";
 import {
   formatProfileLabel,
   OSADL_SNAPSHOT_TIMESTAMP,
@@ -70,6 +68,7 @@ import {
 } from "../policy/engine/evaluate";
 import { isDevelopmentOccurrence } from "./developmentOccurrence";
 import { distributionSources } from "./distributionSource";
+import { licenseLabelOf } from "./licenseLabel";
 import { isUnknownLicense } from "./unknownLicense";
 import type {
   AcceptedSystemCopyleft,
@@ -175,49 +174,22 @@ export function escapeCell(value: string): string {
     .replace(/\r\n|\r|\n/g, " ");
 }
 
-/** An imprecise finding renders its family token + an explicit marker. */
+/** True when at least one part of the license is a family known without a version. */
 function isImprecise(pkg: PackageEntry): boolean {
   return pkg.finding?.confidence === "imprecise";
 }
 
 /**
- * License cell rule: the full normalized expression when a finding exists, canonicalized via {@link
- * canonicalizeExpression} (spelling-blind reordering/dedup/absorption only - never a distribution
- * or any other rewrite that could change meaning); an imprecise finding renders "<family>
- * (imprecise)" (the family, faithfully, never a fabricated precise id) - a family token is not an
- * expression and never reaches canonicalizeExpression; an os-scope PARTIAL finding renders the
- * canonical expression PLUS the surfaced remainder ("<expression> (+ tok, tok)") so the known
- * obligation AND the unrecognized tokens are both visible; "unknown" when the expression is null
- * and not imprecise. Packages without a finding (pre-annotation tolerance) fall back to the
- * raw-claims dedup join, rendered as-declared - there is no finding yet to canonicalize.
+ * License cell: the package's license ({@link licenseLabelOf}), then the labels of an os-scope
+ * PARTIAL finding that were not recognized, as in `GPL-2.0-only (+ tok, tok)`, so the known
+ * obligation AND the remainder are both visible. The tokens arrive deduped and sorted from
+ * normalize.
  */
 function licenseCellOf(pkg: PackageEntry): string {
-  if (pkg.finding !== undefined) {
-    // os-scope partial: surface the unrecognized remainder alongside the known signal. The tokens
-    // arrive deduped + sorted from normalize; the "(+ ...)" suffix is the fixed, deterministic
-    // format. (Each token is escapeCell-escaped by the caller, which runs escapeCell over the whole
-    // cell string - the parens/plus/commas added here are not metacharacters.) The suffix applies
-    // to BOTH the precise-expression and the imprecise branches - an imprecise os-partial
-    // (imprecise family + unknown token) must show the remainder too, not drop it.
-    const tokens = pkg.finding.unrecognizedTokens;
-    const suffix = tokens !== undefined && tokens.length > 0 ? ` (+ ${tokens.join(", ")})` : "";
+  const tokens = pkg.finding?.unrecognizedTokens ?? [];
+  const suffix = tokens.length > 0 ? ` (+ ${tokens.join(", ")})` : "";
 
-    if (pkg.finding.confidence === "imprecise") {
-      return `${impreciseFamilyLabel(pkg.finding.impreciseFamily)}${suffix}`;
-    }
-
-    const expression =
-      pkg.finding.expression !== null ? canonicalizeExpression(pkg.finding.expression) : "unknown";
-
-    return `${expression}${suffix}`;
-  }
-
-  // Raw values are deduped here, first-seen order preserved: the model deliberately keeps same-raw
-  // claims that differ in kind/source, and a single component's duplicate licenses[] entries are
-  // stored verbatim on first creation. Without render-time dedup, either path renders "MIT, MIT".
-  return pkg.licenseClaims.length === 0
-    ? "unknown"
-    : [...new Set(pkg.licenseClaims.map((claim) => claim.raw))].join(", ");
+  return `${licenseLabelOf(pkg)}${suffix}`;
 }
 
 /**

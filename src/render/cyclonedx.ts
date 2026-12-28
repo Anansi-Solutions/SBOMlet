@@ -56,9 +56,10 @@ function unrecognizedTokensOf(pkg: PackageEntry): readonly string[] {
 
 /**
  * License dispatch, honoring licenseChoice's XOR (named entries, or exactly one expression entry):
- * a normalized expression emits the single expression tuple, its unrecognized tokens going to
- * properties instead; otherwise the raw claims plus unrecognized tokens emit named entries, deduped
- * in first-seen order; with neither, the key is omitted.
+ * a normalized expression, which is always the package's whole license, emits the single expression
+ * tuple, its unrecognized tokens going to properties instead; otherwise the raw claims plus
+ * unrecognized tokens emit named entries, deduped in first-seen order; with neither, the key is
+ * omitted.
  */
 function licensesOf(pkg: PackageEntry): CdxLicense[] | undefined {
   if (pkg.finding !== undefined && pkg.finding.expression !== null) {
