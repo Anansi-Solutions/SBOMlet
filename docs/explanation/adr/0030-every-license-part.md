@@ -1,0 +1,70 @@
+# ADR-0030: Keep every license part a package states, and judge it on the strictest
+
+- **Status:** Accepted
+- **Date:** 2026-12-28
+
+## Context and problem
+
+The sources of one package often state different things: the manifest says
+`MPL-2.0`, the registry says `GPL` without a version. The first is a precise SPDX
+license, the second only a family. A license finding could hold one or the other,
+so combining the claims dropped a part. `MPL-2.0` with `GPL` became `MPL-2.0`,
+and a policy entry accepting MPL-2.0 then passed the package although nobody had
+looked at the GPL. `GPL-2.0-only` with `AGPL` lost the AGPL, and with two
+families the one kept depended on the order of the claims.
+
+## Decision drivers
+
+- A license that a source states must not disappear before the report.
+- The same claims must give the same result in every order.
+- A family is not an SPDX license, so it must never enter an SPDX expression.
+
+## Considered options
+
+1. **Treat a mixed package as unknown.** Nothing passes by mistake, but the
+   report hides what is known.
+2. **Write the family into the expression as a `LicenseRef-`.** One field is
+   enough, but the CycloneDX file would then state a reference no source made.
+3. **Keep the expression as it was and add the families beside it.** Every reader
+   of the expression has to remember that it may be incomplete.
+4. **Leave the expression empty when a family applies, and hold the precise part
+   and the families in fields of their own — chosen.**
+
+## Decision
+
+A finding keeps the precise licenses, joined by `AND`, and every family. With
+both, `expression` stays empty and the precise licenses are in
+`preciseExpression`, so an `expression` that is set is always the whole license.
+`conjunctionOf` returns both parts to the policy engine and the renderers.
+
+Each part gets its own verdict: the precise licenses as before, each family in
+the lane for imprecise families. The most severe one decides, and its reason
+names every part. A `[[compatible]]` entry for a license accepts that license
+only; an entry for the package accepts the whole package. Deny rules, stale or
+invalid `[[clarify]]` entries and conflicts still decide for the package.
+
+The report and the notices show every part, as in `MPL-2.0 AND GPL
+(imprecise)`. CycloneDX lists the claims by name instead of an expression.
+
+## Consequences
+
+- **Good:** no part of a stated license is accepted without a policy entry or a
+  warning that names it.
+- **Good:** a package's result no longer depends on the order of its claims.
+- **Neutral:** a package whose claims do not mix keeps its verdict and rows.
+- **Bad / cost:** some packages that passed now warn or fail until a
+  `[[clarify]]` entry states their license. A copyleft system package with a
+  family beside its license leaves the system copyleft summary for a row of its
+  own.
+- **Bad / cost:** a source that repeats a license without its version, such as
+  `GPL` beside `GPL-3.0-only`, also counts as a second part.
+
+## See also
+
+- [ADR-0007](0007-honest-residual.md) — why a family is never turned into a
+  precise license
+- [ADR-0029](0029-system-copyleft-summary.md) — the summary that leaves out
+  packages with an imprecise family
+- Code: `src/model/dependencies.ts` (`conjunctionOf`),
+  `src/normalize/normalize.ts` (`combineKnown`), `src/policy/engine/evaluate.ts`
+  (`strictestPartVerdict`)

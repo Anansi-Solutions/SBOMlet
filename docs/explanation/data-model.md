@@ -221,15 +221,17 @@ run; without `--policy` the field is absent.
 
 | Field                  | Type                 | Meaning                                                                                                                                                                              |
 | ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `expression`           | `string \| null`     | Full normalized SPDX expression. `null` means unknown or imprecise — an [imprecise family](../glossary.md#imprecise-family) is not a valid SPDX expression and is never emitted as one. |
+| `expression`           | `string \| null`     | Full normalized SPDX expression, the package's whole license. `null` means unknown or imprecise — an [imprecise family](../glossary.md#imprecise-family) is not a valid SPDX expression and is never emitted as one. |
 | `elected`              | `string \| null`     | The elected branch as a rendered canonical string, such as the permissive branch of an `OR`. `null` when unknown or imprecise.                                                       |
 | `source`               | `LicenseClaimSource` | `"generator"` for an exact parse, a name lookup, or unknown, `"scancode"` when a ScanCode assessment became the finding, or `"registry"` or `"override"` for a clarify or builtin. |
 | `confidence`           | `FindingConfidence`  | `"exact" \| "named" \| "none" \| "imprecise"` — see below.                                                                                                                      |
-| `impreciseFamily?`     | `string`             | The faithful ambiguous family label (`"BSD"`, `"Apache"`, `"GPL"`). Present only when `confidence` is `"imprecise"`.                                                                |
+| `impreciseFamily?`     | `string`             | The faithful ambiguous family label (`"BSD"`, `"Apache"`, `"GPL"`). Present only when `confidence` is `"imprecise"`. The leading one when several apply: `"AGPL"`, then one that could be copyleft, then any other. |
+| `impreciseFamilies?`   | `readonly string[]`  | Every family that applies, sorted. Present only when there are several. |
+| `preciseExpression?`   | `string`             | The precise licenses that apply beside a family, as one SPDX expression. Present only when `confidence` is `"imprecise"`. |
 | `overrideRule?`        | `string`             | The citation for a tool-level builtin override that decided this finding, such as `"override:builtin[3]"`. A project `[[clarify]]` keeps its own citation instead, so this is absent for those. |
 | `staleOverride?`       | `StaleOverride`      | Set when a source no longer reports what an override recorded for it. The override is not applied, and the engine fails the gate loudly.                                             |
 | `observedExpression?`  | `string`             | The pre-override observed expression, set when an override rewrote `expression`. The deny terminal reads it so a denied observed license can never be licensed back in.              |
-| `observedExpressions?` | `readonly string[]`  | The set of every observed per-claim precise expression, deduped and sorted. The deny terminal also reads this so a denied member is seen even when combination elected an imprecise family or collapsed to unknown. |
+| `observedExpressions?` | `readonly string[]`  | The set of every observed per-claim precise expression, deduped and sorted. The deny terminal also reads this so a denied member is seen even when an unknown claim made the whole finding unknown. |
 | `conflict?`            | `AssessmentConflict` | Set when the in-depth ScanCode assessment disagrees with a quick-check claim. Carries the assessed expression and the disagreeing members, and drives a `conflict:scancode` fail. Absent when no ScanCode claim exists or the assessment agrees. |
 | `unrecognizedTokens?`  | `readonly string[]`  | Non-normalizable tokens surfaced for a non-gating `os`-scope partial finding only. Advisory: never enters `expression`, never gates.                                                |
 
@@ -264,7 +266,9 @@ unknown: no license could be determined, `expression` is `null`, and
 observed, such as `"BSD"`, `"Apache Software License"`, or a bare `"GPL"`, that
 carries no clause or version. The tool does not guess it into a precise SPDX id.
 `expression` stays `null`, because a bare family is not a valid SPDX expression,
-and the faithful family string is carried on `impreciseFamily`.
+and the faithful family string is carried on `impreciseFamily`. A precise license
+that another claim states is kept beside it on `preciseExpression`. Code that
+needs every part reads `conjunctionOf(finding)`.
 
 `imprecise` is its own value, separate from `none`, because an imprecise finding
 is a license, an under-specified one that a `[[clarify]]`
@@ -289,9 +293,8 @@ when an override rewrote `expression`, for example a builtin clarify mapping
 license back in.
 
 `observedExpressions` carries the full set of per-claim precise expressions. It
-exists because combination can elect an imprecise family, or collapse a claim set
-to unknown, when an imprecise or unknown token co-exists with a precise denied
-member such as `BUSL-1.1` or `Elastic-2.0` (both
+exists because combination makes the whole finding unknown when an unknown claim
+co-exists with a precise denied member such as `BUSL-1.1` or `Elastic-2.0` (both
 [source-available](../glossary.md#source-available), not copyleft). The combined
 `expression` then never shows the denied member, but the deny terminal also walks
 this set, so deny fires no matter how combination rendered the finding, in every

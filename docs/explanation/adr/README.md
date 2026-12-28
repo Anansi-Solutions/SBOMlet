@@ -56,3 +56,4 @@ something we no longer do but haven't replaced.
 | [0027](0027-arktype-policy-validation.md) | Validate policy shape with arktype, hand-roll the domain rules: the split falls on data dependency, not shape versus contents | Accepted |
 | [0028](0028-license-names-by-lookup.md) | Resolve license names from published lists, never by guessing | Accepted |
 | [0029](0029-system-copyleft-summary.md) | Count routine system copyleft per container, and state the source duty once | Accepted |
+| [0030](0030-every-license-part.md) | Keep every license part a package states, and judge it on the strictest | Accepted |

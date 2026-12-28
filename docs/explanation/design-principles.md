@@ -265,9 +265,9 @@ downgraders all sit strictly below it. Deny is evaluated over every observed
 claim, not only the combined expression: the check consults the combined
 assessment expression, the pre-override observed expression (so a denied license
 an override rewrote can never be reinstated), and the set of every per-claim
-precise expression. That third source matters because combining can elect an
-imprecise family or collapse to unknown before a precise denied member like
-BUSL-1.1, so reading only the combined expression would miss it. And the match is
+precise expression. That third source matters because an unknown claim beside a
+precise denied member like BUSL-1.1 makes the whole finding unknown, so reading
+only the combined expression would miss it. And the match is
 OR-election-consistent over the union of every license-mode deny entry: a finding
 is denied only when it cannot elect out of the deny set, so `"MIT OR BUSL-1.1"` is
 correctly not denied, while `"BUSL-1.1 OR SSPL-1.0"`, both members listed

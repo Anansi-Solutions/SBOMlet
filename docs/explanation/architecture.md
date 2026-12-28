@@ -297,8 +297,8 @@ intercepts those and records them as an
 a human to pin down, never a fabricated id. A label carrying a rider, a
 proprietary marker, a comparison mark such as `>=`, or a `-like` hedge becomes
 unknown or an imprecise family rather than a clean id. When several claims
-combine, a copyleft signal, precise or imprecise, is never discarded by a
-permissive sibling.
+combine, every precise license and every family is kept
+([ADR-0030](adr/0030-every-license-part.md)).
 
 Annotation attaches a finding to every package and runs the staleness-guarded
 override chain: project [`[[clarify]]`](../glossary.md#policy-lanes) rules first,
@@ -423,6 +423,10 @@ precedence, highest first:
 | **Compatible, `match="license"`** | Satisfies the validated allowlist → `ok`. |
 | **Workspace copyleft suppression** | A copyleft finding under a suppressed path is suppressed *only* when the workspace's own declared license absorbs it. A path match alone is never enough. |
 | **Defaults** | Copyleft → `fail`; unknown → whatever `policy.unknownHandling` says; imprecise → a non-gating `warn`; otherwise `ok`. |
+
+When a finding holds several parts, such as a precise license and a family, the
+lanes below the package form judge the precise license, each family gets the
+default for imprecise families, and the most severe verdict decides.
 
 Deny sits above everything, including the accept lanes and the stale-override
 lane. A use-restricted or [source-available](../glossary.md#source-available)

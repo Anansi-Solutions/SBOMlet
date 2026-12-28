@@ -166,6 +166,9 @@ comparisons. The variations:
 - An [imprecise](../glossary.md#imprecise-family) finding renders its family
   token plus a marker, for example `BSD (imprecise)` — a family token is not an
   expression and is never canonicalized.
+- A finding with several parts renders all of them joined by `AND`, the precise
+  one first: `MPL-2.0 AND GPL (imprecise)`. A precise part that offers a choice
+  keeps its parentheses, as in `(Apache-2.0 OR MIT) AND BSD (imprecise)`.
 - An OS-scope partial finding that recognized part of its license but not all of
   it appends the surfaced remainder to the canonicalized expression, for example
   `MIT (+ tok, tok)`, so both the known obligation and the unrecognized tokens
@@ -177,8 +180,8 @@ comparisons. The variations:
 The raw, as-declared expression survives unchanged in the
 [enrichment cache](#the-committed-sidecars). The
 [CycloneDX export](#the-cyclonedx-export) carries the same canonical expression
-as the License column whenever a finding has one, and lists the raw claims as
-named licenses only when it does not.
+as the License column whenever that is the package's whole license, and lists
+the raw claims as named licenses when a family is part of it or none is known.
 
 Which packages row in these two tables versus a container's own subsection —
 including a package that ships both ways — is placement, normatively defined
@@ -564,8 +567,9 @@ Each component is a `library` with `type`, `name`, `version`, `purl`, and a
 
 `licenses` carries the finding. A normalized expression emits a single
 expression entry, `[{ "expression": "MIT OR Apache-2.0" }]`. When there is no
-expression, the raw [license claims](../glossary.md#license-claim) emit named
-entries, `{ "license": { "name": "Public Domain" } }`. A package with neither
+expression for the package's whole license, as with an
+[imprecise family](../glossary.md#imprecise-family), the raw
+[license claims](../glossary.md#license-claim) emit named entries, `{ "license": { "name": "Public Domain" } }`. A package with neither
 omits the key. CycloneDX 1.6 allows either named entries or one expression entry,
 never both, so OS-scope unrecognized tokens (the Markdown's `(+ …)` suffix) are
 carried by the form that fits: beside an expression, each token becomes a

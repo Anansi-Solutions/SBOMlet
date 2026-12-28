@@ -170,7 +170,8 @@ invented value. See [abstain](#abstain), [imprecise family](#imprecise-family).
 A licence the data names only by family — "BSD", "Apache" — with no clause or
 version, so it can't be turned into a precise SPDX id without guessing. The tool
 records it as imprecise and flags it for a human to pin down with a
-[clarify](#policy-lanes) override.
+[clarify](#policy-lanes) override. A family can stand beside a precise licence
+that another source states; both then apply.
 
 ### introduction path
 
@@ -198,8 +199,10 @@ several claims from several sources.
 ### license finding
 
 The tool's conclusion about a package's licence after normalising and combining
-its [claims](#license-claim): a precise SPDX expression, an
-[imprecise family](#imprecise-family), or unknown.
+its [claims](#license-claim): a precise SPDX expression, one or more
+[imprecise families](#imprecise-family), both together, or unknown. When claims
+differ, every part they state is kept, shown as `MPL-2.0 AND GPL (imprecise)`,
+and the strictest one decides the [verdict](#verdict).
 
 ### merge
 
