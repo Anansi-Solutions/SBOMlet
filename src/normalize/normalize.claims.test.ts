@@ -388,7 +388,6 @@ describe("normalizeRaw — nothing the label states is lost", () => {
     ["GPL 2.0 with bison exception 2.2", "GPL-2.0-with-bison-exception"],
     ["Apache 2.0 with LLVM exception", "Apache-2.0 WITH LLVM-exception"],
     ["MPL 2.0 with no copyleft exception", "MPL-2.0-no-copyleft-exception"],
-    ["MPL 2.0, no copyleft exception", "MPL-2.0-no-copyleft-exception"],
   ])("%p is the license its registered spelling %p is", (raw, registered) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canonicalizeExpression(asRawLicense(registered)),
@@ -542,7 +541,6 @@ describe("normalizeRaw — MIT and X11 named together", () => {
     "X11 (MIT)",
     "X11/MIT",
     "MIT/X Consortium License",
-    "MIT, X11",
   ])("%p is the X11 license", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       expression: canon("X11"),
@@ -1018,10 +1016,6 @@ describe("normalizeRaw — license names joined by and or or", () => {
     "(MIT and Apache 2.0) and (CC0",
   ])("%p leaves a parenthesis open, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
-  });
-
-  test("a comma inside a listed name is no separator", () => {
-    expect(widen(normalizeRaw(asRawLicense("Intel, BSD")).expression)).toBe("BSD-3-Clause-acpica");
   });
 
   test.each(["and", "or", "MIT and", "and MIT", "MIT and and Apache 2.0"])(

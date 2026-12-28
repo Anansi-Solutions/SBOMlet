@@ -14,7 +14,7 @@ import { EXCLUDED_NAMES, type ExcludedName } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
-import { addressKey } from "./licenseAddress";
+import { addressKey, isWebAddress } from "./licenseAddress";
 import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { NAME_SOURCES, type NameSource } from "./nameSources";
 import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
@@ -24,10 +24,17 @@ import { statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
 
 /** Characters that only separate words; a dot between two digits belongs to a version. */
-const SEPARATORS = /(?:[\s\-_,"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
+const SEPARATORS = /(?:[\s\-_"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
 
 /** Marks that can set two licenses apart: `MIT (CMU)` and `MIT; CMU` are not MIT-CMU. */
-const DIVIDERS = /[();:]/g;
+const DIVIDERS = /[();:,]/g;
+
+/** A comma right before a version, as in `Apache License, Version 2.0`: no list, only a pause. */
+const COMMA_BEFORE_VERSION =
+  /,(?=[\s-]*(?:v(?:ersion|\.)?\s*)?\d+(?:\.\d+)*(?:(?<=\.\d+)[a-z])?(?!\.?[a-z\d]))/g;
+
+/** A comma among the words of {@link foldWithCommas}. */
+const COMMA_WORD = /(?:^| ),(?= |$)/g;
 
 /**
  * `version` or `v` standing before a number, or `v` glued to one: `version 2.0`, `v 2.0`, `v2.0`.
@@ -47,7 +54,7 @@ const DETACHED_PLUS = /(?<=\d) \+$/;
 function withoutOuterDividers(key: string): string {
   const words = key.split(" ");
   const isDivider = (word: string | undefined): boolean =>
-    word !== undefined && word.length === 1 && "();:".includes(word);
+    word !== undefined && word.length === 1 && "();:,".includes(word);
   let start = 0;
   let end = words.length;
 
@@ -61,6 +68,29 @@ function withoutOuterDividers(key: string): string {
   }
 
   return words.slice(start, end).join(" ");
+}
+
+/**
+ * The key of {@link foldLicenseName} with each comma that is no pause before a version as a word.
+ */
+export function foldWithCommas(name: string): string {
+  const spaced = name
+    .toLowerCase()
+    .replace(COMMA_BEFORE_VERSION, " ")
+    .replace(FAMILY_NAME, "$1 ")
+    .replace(DIVIDERS, " $& ")
+    .replace(SEPARATORS, " ")
+    .trim();
+
+  return withoutOuterDividers(spaced)
+    .replace(/(?<![^ ])licence(?![^ ])/g, "license")
+    .replace(/^the (?=.)/, "")
+    .replace(/^gnu (?=[al]?gpl(?: |$))/, "")
+    .replace(/(?<=.) license$/, "")
+    .replace(LATER_GRANT, "or later")
+    .replace(DETACHED_PLUS, "+")
+    .replace(VERSION_MARKER, "")
+    .replace(VERSION_NUMBER, withoutTrailingZeros);
 }
 
 /**
@@ -81,25 +111,33 @@ function withoutOuterDividers(key: string): string {
  * `licence` anywhere else is respelled `license`, and a number glued to a family name is set apart
  * (`GPLv3` is `GPL v3`). Every other character is part of the key, so `GPL 2.0+`, `MIT*` and
  * `MIT (CMU)` equal no name written without the mark; only a parenthesis, `;` or `:` around the
- * whole name is dropped.
+ * whole name is dropped. Commas are dropped too, and {@link isSpelledLike} compares them.
  */
 export function foldLicenseName(name: string): string {
-  const spaced = name
-    .toLowerCase()
-    .replace(FAMILY_NAME, "$1 ")
-    .replace(DIVIDERS, " $& ")
-    .replace(SEPARATORS, " ")
-    .trim();
+  return foldWithCommas(name).replace(COMMA_WORD, "").trim();
+}
 
-  return withoutOuterDividers(spaced)
-    .replace(/(?<![^ ])licence(?![^ ])/g, "license")
-    .replace(/^the (?=.)/, "")
-    .replace(/^gnu (?=[al]?gpl(?: |$))/, "")
-    .replace(/(?<=.) license$/, "")
-    .replace(LATER_GRANT, "or later")
-    .replace(DETACHED_PLUS, "+")
-    .replace(VERSION_MARKER, "")
-    .replace(VERSION_NUMBER, withoutTrailingZeros);
+/**
+ * True when `label` has the words of `listed`, and a comma only where `listed` has one, so
+ * `Intel, BSD` is not the listed `Intel BSD`. A comma before a version counts in neither.
+ */
+function isSpelledLike(label: string, listed: string): boolean {
+  const listedWords = foldWithCommas(listed).split(" ");
+  let at = 0;
+
+  for (const word of foldWithCommas(label).split(" ")) {
+    if (word !== "," && listedWords[at] === ",") {
+      at++;
+    }
+
+    if (listedWords[at] !== word) {
+      return false;
+    }
+
+    at++;
+  }
+
+  return true;
 }
 
 /** The key `label` is listed under: its address key for a web address, else its folded name. */
@@ -211,6 +249,24 @@ export interface LicenseNameTable {
   contested: ReadonlyMap<string, readonly PublishedName[]>;
   /** ORT names whose key another source resolves to another expression, which stands. */
   overruled: readonly PublishedName[];
+  /** Every name a key of `published` is listed under with the expression it resolves to. */
+  spellings: ReadonlyMap<string, readonly string[]>;
+}
+
+/** `items` in lists by the key {@link lookupKey} gives their name, each list in their order. */
+function byLookupKey<Item>(
+  items: Iterable<Item>,
+  nameOf: (item: Item) => string,
+): ReadonlyMap<string, readonly Item[]> {
+  const grouped = new Map<string, Item[]>();
+
+  for (const item of items) {
+    const key = lookupKey(nameOf(item));
+
+    grouped.set(key, [...(grouped.get(key) ?? []), item]);
+  }
+
+  return grouped;
 }
 
 /** Index `names` by {@link lookupKey}, leaving out the `excluded` ones. */
@@ -221,19 +277,15 @@ export function buildLicenseNameTable(
   const entryKey = (entry: { source: string; name: string; expression: string }): string =>
     [entry.source, entry.name, entry.expression].join("\0");
   const excludedEntries = new Set(excluded.map(entryKey));
-  const namesByKey = new Map<string, PublishedName[]>();
-
-  for (const published of names) {
-    if (!excludedEntries.has(entryKey(published))) {
-      const key = lookupKey(published.name);
-
-      namesByKey.set(key, [...(namesByKey.get(key) ?? []), published]);
-    }
-  }
+  const namesByKey = byLookupKey(
+    names.filter((published) => !excludedEntries.has(entryKey(published))),
+    ({ name }) => name,
+  );
 
   const published = new Map<string, PublishedName>();
   const contested = new Map<string, readonly PublishedName[]>();
   const overruled: PublishedName[] = [];
+  const spellings = new Map<string, readonly string[]>();
 
   for (const [key, same] of namesByKey) {
     const ranked = NAME_SOURCES.flatMap((source) => same.filter((name) => name.source === source));
@@ -246,10 +298,16 @@ export function buildLicenseNameTable(
     } else if (preferred !== undefined) {
       published.set(key, preferred);
       overruled.push(...ranked.filter(({ expression }) => expression !== preferred.expression));
+      spellings.set(
+        key,
+        ranked
+          .filter(({ expression }) => expression === preferred.expression)
+          .map(({ name }) => name),
+      );
     }
   }
 
-  return { published, contested, overruled };
+  return { published, contested, overruled, spellings };
 }
 
 export const LICENSE_NAME_TABLE: LicenseNameTable = buildLicenseNameTable(
@@ -257,9 +315,15 @@ export const LICENSE_NAME_TABLE: LicenseNameTable = buildLicenseNameTable(
   EXCLUDED_NAMES,
 );
 
-/** The exclusion each key belongs to; the first listed one when several names fold to it. */
-const EXCLUDED_BY_KEY: ReadonlyMap<string, ExcludedName> = new Map(
-  [...EXCLUDED_NAMES].reverse().map((excluded) => [lookupKey(excluded.name), excluded]),
+/** True when `label`, whose key a list has under `names`, is written like one of them. */
+function spellsOneOf(label: string, names: readonly string[]): boolean {
+  return isWebAddress(label.trim()) || names.some((name) => isSpelledLike(label, name));
+}
+
+/** The exclusions by key, those of one key in the order they are listed. */
+const EXCLUDED_BY_KEY: ReadonlyMap<string, readonly ExcludedName[]> = byLookupKey(
+  EXCLUDED_NAMES,
+  ({ name }) => name,
 );
 
 /** A name of this project's own, with the expression it stands for. */
@@ -281,27 +345,38 @@ export const OWN_NAMES: ReadonlyMap<string, OwnName> = new Map(
 export function ownNameOf(label: string): OwnName | undefined {
   const own = OWN_NAMES.get(lookupKey(label));
 
-  return own?.needsLicenseWord && !/licen[cs]e/i.test(label) ? undefined : own;
+  if (own === undefined || !spellsOneOf(label, [own.name])) {
+    return undefined;
+  }
+
+  return own.needsLicenseWord && !/licen[cs]e/i.test(label) ? undefined : own;
 }
 
 /** The published name `label` spells, or undefined when no license publishes that name. */
 export function publishedNameOf(label: string): PublishedName | undefined {
-  return LICENSE_NAME_TABLE.published.get(lookupKey(label));
+  const key = lookupKey(label);
+
+  return spellsOneOf(label, LICENSE_NAME_TABLE.spellings.get(key) ?? [])
+    ? LICENSE_NAME_TABLE.published.get(key)
+    : undefined;
 }
 
 /** The published names a hedge keeps out of the table, such as `AMPAS BSD-Style License`. */
-const HEDGED_NAME_KEYS: ReadonlySet<string> = new Set(
-  [...[...SCANCODE_LICENSE_NAMES.values()].flat(), ...ORT_LICENSE_NAMES.keys()]
-    .filter(hedgesResemblance)
-    .map(lookupKey),
+const HEDGED_NAMES: ReadonlyMap<string, readonly string[]> = byLookupKey(
+  [...[...SCANCODE_LICENSE_NAMES.values()].flat(), ...ORT_LICENSE_NAMES.keys()].filter(
+    hedgesResemblance,
+  ),
+  (name) => name,
 );
 
 /** True when `label`, hedge included, is the published name of one license. */
 export function isHedgedName(label: string): boolean {
-  return HEDGED_NAME_KEYS.has(lookupKey(label));
+  return spellsOneOf(label, HEDGED_NAMES.get(lookupKey(label)) ?? []);
 }
 
 /** The name left out of the table that `label` spells, unless another source's name settles it. */
 export function excludedNameOf(label: string): ExcludedName | undefined {
-  return publishedNameOf(label) ? undefined : EXCLUDED_BY_KEY.get(lookupKey(label));
+  return publishedNameOf(label)
+    ? undefined
+    : EXCLUDED_BY_KEY.get(lookupKey(label))?.find(({ name }) => spellsOneOf(label, [name]));
 }

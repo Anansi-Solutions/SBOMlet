@@ -450,6 +450,96 @@ describe("the license name table", () => {
   });
 });
 
+describe("a comma or semicolon in a label", () => {
+  /** `name` with `mark` between two of its words, for every two but before a version. */
+  const withMarkInside = (name: string, mark: string): string[] =>
+    Array.from(
+      name.matchAll(/(?<=\w)[ -](?=\w)(?!(?:v(?:ersion|\.)? ?)?\d+(?:\.\d+)*[a-z]?(?!\.?\w))/gi),
+      ({ index }) => `${name.slice(0, index)}${mark} ${name.slice(index + 1)}`,
+    );
+  const listedNames = [...LISTED_NAMES, ...OWN_NAMES.values()].filter(
+    ({ name }) => !isWebAddress(name),
+  );
+
+  test("no listed name without the mark is found by a label that has it", () => {
+    const marked = listedNames
+      .filter(({ name }) => !/[,;]/.test(name))
+      .flatMap(({ name, expression }) =>
+        [",", ";"].flatMap((mark) =>
+          withMarkInside(name, mark).map((label) => ({ label, expression })),
+        ),
+      );
+    const found = marked.filter(({ label, expression }) =>
+      [ownNameOf(label), publishedNameOf(label)].some((name) => name?.expression === expression),
+    );
+
+    expect(marked.length).toBeGreaterThan(9_000);
+    expect(found).toEqual([]);
+  });
+
+  test("every listed name that has one resolves as it is listed", () => {
+    const names = listedNames.filter(({ name }) => /[,;]/.test(name));
+
+    expect(names.length).toBeGreaterThan(50);
+    expect(
+      names.filter(
+        ({ name, expression }) => normalizeRaw(asRawLicense(name)).expression !== expression,
+      ),
+    ).toEqual([]);
+  });
+
+  test("every listed name that has one also resolves without it", () => {
+    const names = listedNames.filter(({ name }) => name.includes(",") && !name.includes(";"));
+
+    expect(
+      names.filter(({ name, expression }) => {
+        const label = asRawLicense(name.replaceAll(",", " "));
+
+        return normalizeRaw(label).expression !== expression;
+      }),
+    ).toEqual([]);
+  });
+
+  test.each([
+    ["Apache License, Version 2.0", "Apache-2.0"],
+    ["Apache License Version 2.0", "Apache-2.0"],
+    ["Apache License , Version 2.0", "Apache-2.0"],
+    ["GNU General Public License, version 2", "GPL-2.0-only"],
+    ["Mozilla Public License, v. 2.0", "MPL-2.0"],
+    ["Mozilla Public License, v2.0", "MPL-2.0"],
+    ["Mozilla Public License, 2.0", "MPL-2.0"],
+    ["Functional Source License, Version 1.1, MIT Future License", "FSL-1.1-MIT"],
+    ["Functional Source License, Version 1.1 MIT Future License", "FSL-1.1-MIT"],
+    ["Functional Source License 1.1, MIT Future License", "FSL-1.1-MIT"],
+    ["European Union Public Licence (EUPL, v.1.1)", "EUPL-1.1"],
+    ["LaTeX Project Public License, v1.3c", "LPPL-1.3c"],
+    ["BSD, 3-Clause", "BSD-3-Clause"],
+    ["MIT License,", "MIT"],
+    [",MIT License", "MIT"],
+  ])("%p has its marks where the name has them, or before a version: %p", (label, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(label)).expression)).toBe(expected);
+  });
+
+  test.each([
+    "Intel, BSD",
+    "Intel; BSD",
+    "MIT, License",
+    "MIT, No Attribution",
+    "Mozilla Public, License 2.0",
+    "Functional, Source License, Version 1.1, MIT Future License",
+    "BSD, License",
+    "BSD, License 2.0",
+    "GNU, General Public License",
+    "GPL 2, or later",
+    "MIT, X11",
+    "MPL 2.0, no copyleft exception",
+    "Berkeley Software, License Agreement",
+    "BSD, 4.3RENO",
+  ])("%p has a mark no listed name has there, so it is unknown", (label) => {
+    expect(normalizeRaw(asRawLicense(label))).toEqual({ expression: null, source: "generator" });
+  });
+});
+
 describe("the versions SPDX registers of one license", () => {
   test.each([
     ["MPL-2.0", true],

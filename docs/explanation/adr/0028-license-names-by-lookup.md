@@ -69,6 +69,12 @@ differ only in case, separators, or words such as "the" and "version". Two
 addresses are one when they differ only in `http` or `https`, `www.`, a final
 slash, or a final `.html` or `.txt`.
 
+A comma or semicolon in a label can set two licenses apart, so it counts: the
+label is a listed name only when that name has the same mark between the same
+words. "Intel, BSD" is not the listed "Intel BSD". A comma before a version, as in
+"Apache License, Version 2.0", makes no difference. A label may leave out a comma
+the listed name has, because published lists write such names both ways.
+
 "BSD" followed by a number written as a version ("BSD 2.0", "BSD v3") is the BSD
 family with the version unknown, because "BSD License 2.0" is also a name of the
 3-clause license. A clause count ("BSD 2", "BSD-3") is read as one.

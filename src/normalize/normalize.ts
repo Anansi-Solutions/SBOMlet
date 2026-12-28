@@ -2,11 +2,11 @@
  * Raw license claim → LicenseFinding with mandatory provenance.
  *
  * Pipeline per claim: raw → exact SPDX parse → this project's own names → web address →
- * imprecise-family intercept → literal fixups → lists → SPDX's license names → use-restriction and
- * hedge guards → the names of the other sources, in the order of NAME_SOURCES → names joined by
- * `and` or `or`, each read by the steps before → unknown. A label that states an exception has the
- * license before its `with` read by the same steps. Every step is an exact lookup; none picks a
- * license that is only close to the label.
+ * imprecise-family intercept → literal fixups → SPDX's license names → use-restriction and hedge
+ * guards → the names of the other sources, in the order of NAME_SOURCES → names joined by `and` or
+ * `or`, each read by the steps before → unknown. A label that states an exception has the license
+ * before its `with` read by the same steps. Every step is an exact lookup; none picks a license
+ * that is only close to the label.
  *
  * License strings are third-party-controlled data. Hostile or malformed input degrades to an
  * unknown finding - the run never crashes (skip-don't-throw).
@@ -47,7 +47,7 @@ import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licens
 import { type LicenseMention, mentionFinder, wordsOf } from "./licenseMentions";
 import {
   excludedNameOf,
-  foldLicenseName,
+  foldWithCommas,
   isHedgedName,
   ownNameOf,
   publishedNameOf,
@@ -83,11 +83,6 @@ const TRAILING_LICENSE_WORD = /\blicen[cs]e\s*$/i;
 /** A word that qualifies a license name: `version`, `v2.0`, `3 clause`, `only`, `or later`, `+`. */
 const QUALIFIER =
   /\bor[\s-]+(?:any[\s-]+)?later\b|\bv?\d+(?:\.\d+)*(?:[\s-]?clause\b)?|\b(?:version|v|only)\b|[+-]/gi;
-
-/**
- * A mark that separates the licenses of a list, `MIT; ISC`; not a colon of or before an address.
- */
-const LIST_SEPARATOR = /[,;]|:(?!\/\/|\s*https?:\/\/)/;
 
 /** A word that joins two license names, `MIT and Apache 2.0`; the group keeps it in a split. */
 const CONNECTIVE = /\s(and|or)\s/i;
@@ -135,7 +130,7 @@ const HEDGEABLE_FAMILY: ReadonlyMap<string, LicenseFamily> = new Map([
 /**
  * License FAMILY labels with no clause count or version, which could mean several licenses: `BSD`,
  * `Apache Software License`. They become the imprecise family, never one of its licenses. The key
- * is the label folded by {@link foldLicenseName}, so `The BSD Licence` is `bsd`; the value is the
+ * is the label folded by {@link foldWithCommas}, so `The BSD Licence` is `bsd`; the value is the
  * family token carried on the finding.
  *
  * The GNU families and the EUPL are copyleft, so the policy engine sends them to the
@@ -168,14 +163,14 @@ const BSD_WITH_NUMBER = /^bsd(?: license)? (?:(\() )?\d+(?:\.\d+)*(?: \))?$/;
  * 3-clause license. The bare number of `BSD 2` is one.
  */
 function statesBsdVersion(label: string): boolean {
-  const [numbered, parenthesis] = BSD_WITH_NUMBER.exec(foldLicenseName(label)) ?? [];
+  const [numbered, parenthesis] = BSD_WITH_NUMBER.exec(foldWithCommas(label)) ?? [];
 
   return numbered !== undefined && (parenthesis !== undefined || /v|\.\d/i.test(label));
 }
 
 /** The imprecise family `label` names and nothing more, or undefined. */
 function bareFamilyOf(label: string): LicenseFamily | undefined {
-  return statesBsdVersion(label) ? "BSD" : AMBIGUOUS_FAMILY.get(foldLicenseName(label));
+  return statesBsdVersion(label) ? "BSD" : AMBIGUOUS_FAMILY.get(foldWithCommas(label));
 }
 
 /**
@@ -204,35 +199,6 @@ const SPDX_CONNECTIVES: ReadonlySet<string> = new Set(["and", "or", "with"]);
 /** True when a raw claim is a bare connective syntax artifact. */
 function isBareConnective(raw: string): boolean {
   return SPDX_CONNECTIVES.has(raw.trim().toLowerCase());
-}
-
-/**
- * True when a raw value is a list of licenses - it has separators and every part between them is
- * independently license-like (parses or is a published name). Such lists must never reach the name
- * lookup, where "MIT, CMU" spells MIT-CMU. A comma inside a single license name ("Apache License,
- * Version 2.0") is not a list: its parts ("Version 2.0") are not license-like.
- */
-function isLicenseList(value: string): boolean {
-  if (!LIST_SEPARATOR.test(value)) {
-    return false;
-  }
-
-  return value.split(LIST_SEPARATOR).every((part) => {
-    const candidate = part.trim();
-
-    if (candidate === "") {
-      return false;
-    }
-
-    try {
-      parse(candidate);
-      return true;
-    } catch {
-      /* not an exact id/expression */
-    }
-
-    return publishedNameOf(candidate) !== undefined;
-  });
 }
 
 /** The short family names `text` states: `MIT/GPLv2` states mit and gpl. */
@@ -498,10 +464,6 @@ function byPublishedName(label: string): NormalizeResult | undefined {
 
   if (fixup !== undefined) {
     return { expression: canonicalizeExpression(asRawLicense(fixup)), source: "named" };
-  }
-
-  if (isLicenseList(trimmed)) {
-    return UNKNOWN_RESULT;
   }
 
   const published = publishedNameOf(trimmed);

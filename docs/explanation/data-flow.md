@@ -319,28 +319,30 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
    after `BSD` (`BSD 2.0`, `BSD v2`) is not a clause count, so such a label is the
    BSD family;
 5. precise-label and Debian shorthand fixups that no published name covers;
-6. unknown for a list of licenses separated by commas, semicolons or colons;
-7. an exact lookup in SPDX's license ids and names, which ignores case, separators,
-   words such as "the" and "version", and "GNU" before `GPL`, `LGPL` or `AGPL`;
-8. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
+6. an exact lookup in SPDX's license ids and names, which ignores case, separators,
+   words such as "the" and "version", and "GNU" before `GPL`, `LGPL` or `AGPL`. Here
+   and in every other lookup by name, a comma or semicolon in the label must stand
+   in the listed name too (`Intel, BSD` is not `Intel BSD`), except a comma before a
+   version;
+7. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
    a hedged family label (`BSD-like`) is imprecise. It is unknown when a word or mark
    such as `and`, `with`, `,` or `/` adds something to it, when it holds a listed
    name of a license outside the family (`CC0 BSD-like`), or when it has more than 40
    words;
-9. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
+8. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
    without their version (`CC0`) where 1.0 is the only one registered, then in the
    names ORT lists; a name the table leaves out on purpose
    (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
-10. for names joined by the word `and` or `or` (`MIT and Apache 2.0`), each name on
-    its own by the steps above, joined with `AND` or `OR`. One pair of parentheses
-    around the whole label is removed first. The label is unknown when
-    it uses both words, joins more than eight names, or has a part that is unknown,
-    imprecise, or holds only one of a pair of parentheses;
-11. otherwise unknown.
+9. for names joined by the word `and` or `or` (`MIT and Apache 2.0`), each name on
+   its own by the steps above, joined with `AND` or `OR`. One pair of parentheses
+   around the whole label is removed first. The label is unknown when
+   it uses both words, joins more than eight names, or has a part that is unknown,
+   imprecise, or holds only one of a pair of parentheses;
+10. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
-SPDX name skips step 9. The license before the `with` goes through the same
+SPDX name skips step 8. The license before the `with` goes through the same
 steps, and the exception is attached when the text after the `with` is the name of
 one registered SPDX exception, word for word. Its version may follow a comma or
 stand in parentheses (`with Classpath exception, version 2.0`). Text that holds the
