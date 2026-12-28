@@ -418,6 +418,84 @@ describe("evaluate - a known license beside an unrecognized label", () => {
   });
 });
 
+describe("evaluate - an exemption for one of several required licenses", () => {
+  const ACCEPT_GPL = licenseRuleFixture("GPL-3.0-only");
+  const FOR_GPL_2 =
+    '[target]\nlicense = "GPL-2.0-only"\nnetwork = false\ndistribution = "external"';
+
+  test.each([
+    [["BUSL-1.1", "AGPL-3.0-only"], EXEMPT_BUSL, "fail", "default:copyleft"],
+    [["BUSL-1.1 AND AGPL-3.0-only"], EXEMPT_BUSL, "fail", "default:copyleft"],
+    [["BUSL-1.1 AND (GPL-3.0-only OR GPL-2.0-only)"], EXEMPT_BUSL, "fail", "default:copyleft"],
+    [
+      ["BUSL-1.1", "GPL-3.0-only"],
+      `${EXEMPT_BUSL}\n${ACCEPT_GPL}`,
+      "warn",
+      "allow_source_available[0]",
+    ],
+    [
+      ["BUSL-1.1 AND (GPL-2.0-only OR GPL-3.0-only)"],
+      `${EXEMPT_BUSL}\n${ACCEPT_GPL}`,
+      "warn",
+      "allow_source_available[0]",
+    ],
+    [
+      ["BUSL-1.1", "GPL-3.0-only"],
+      `${EXEMPT_BUSL}\n${ACCEPT_PACKAGE}`,
+      "warn",
+      "allow_source_available[0]",
+    ],
+    [["BUSL-1.1", "MIT"], EXEMPT_BUSL, "warn", "allow_source_available[0]"],
+    [["BUSL-1.1 AND (MIT OR GPL-3.0-only)"], EXEMPT_BUSL, "warn", "allow_source_available[0]"],
+    [
+      ["BUSL-1.1 AND (Apache-2.0 OR GPL-2.0-only)"],
+      `${EXEMPT_BUSL}\n${FOR_GPL_2}`,
+      "warn",
+      "allow_source_available[0]",
+    ],
+    [["BUSL-1.1 AND Apache-2.0"], `${EXEMPT_BUSL}\n${FOR_GPL_2}`, "fail", "target:incompatible"],
+    [["BUSL-1.1 OR GPL-3.0-only"], EXEMPT_BUSL, "warn", "allow_source_available[0]"],
+    [["GPL-3.0-only AND (BUSL-1.1 OR GPL-2.0-only)"], EXEMPT_BUSL, "fail", "default:copyleft"],
+  ])("%j under %j: %s %s", (claims, policy, status, rule) => {
+    for (const order of ordersOf(claims)) {
+      const verdict = runEngine([multiClaimSpec("demo", order, [PROJECT])], policy).verdicts[0]!;
+
+      expect([verdict.status, verdict.rule]).toEqual([status, rule]);
+    }
+  });
+
+  test("the reason names the exempted license and the one that fails", () => {
+    const { verdicts } = runEngine(
+      [multiClaimSpec("demo", ["BUSL-1.1", "AGPL-3.0-only"], [PROJECT])],
+      EXEMPT_BUSL,
+    );
+
+    expect(verdicts[0]!.reason).toStartWith(
+      'strictest of "BUSL-1.1" (warn, allow_source_available[0]) and "AGPL-3.0-only" (fail, default:copyleft): ',
+    );
+  });
+
+  test("two exempted licenses leave nothing else to judge", () => {
+    const exemptSspl = EXEMPT_BUSL.replace("BUSL-1.1", "SSPL-1.0");
+    const { verdicts } = runEngine(
+      [multiClaimSpec("demo", ["BUSL-1.1", "SSPL-1.0"], [PROJECT])],
+      `${EXEMPT_BUSL}\n${exemptSspl}`,
+    );
+
+    expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual(["warn", "allow_source_available[0]"]);
+    expect(verdicts[0]!.reason).not.toContain("strictest of");
+  });
+
+  test("a license rule for the other required license is in use", () => {
+    const { model, policy, verdicts } = runEngine(
+      [multiClaimSpec("demo", ["BUSL-1.1", "GPL-3.0-only"], [PROJECT])],
+      `${EXEMPT_BUSL}\n${ACCEPT_GPL}`,
+    );
+
+    expect(unusedRuleIds(policy, model, verdicts, new Set())).toEqual([]);
+  });
+});
+
 describe("evaluate - generated claim sets", () => {
   /** One verdict per claim list, all judged in a single run, with the same package name in each. */
   function verdictsOf(claimLists: readonly string[][], place: string, policy: string): Verdict[] {

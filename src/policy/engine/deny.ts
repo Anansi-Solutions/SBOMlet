@@ -120,11 +120,14 @@ export interface ExemptionAwareDenyRules {
   readonly exemptedFirst: ReadonlyArray<IndexedDenyRule>;
 }
 
+/** The licenses the policy's `[[allow_source_available]]` entries name. */
+export function exemptedLicensesOf(policy: Policy): ReadonlySet<string> {
+  return new Set<string>(policy.allowSourceAvailable.map((entry) => entry.license));
+}
+
 /** The effective deny rules split into those in force and those an exemption lifts. */
 export function exemptionAwareDenyRules(policy: Policy): ExemptionAwareDenyRules {
-  const exemptedLicenses = new Set<string>(
-    policy.allowSourceAvailable.map((entry) => entry.license),
-  );
+  const exemptedLicenses = exemptedLicensesOf(policy);
   const isExempted = (r: IndexedDenyRule): boolean =>
     r.ruleId === BUILTIN_DENY_RULE_ID &&
     r.rule.match === "license" &&

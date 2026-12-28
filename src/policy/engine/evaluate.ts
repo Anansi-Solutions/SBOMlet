@@ -104,6 +104,7 @@ import {
   hasRefLeaf,
   isCopyleft,
   renderNode,
+  withoutLicenses,
   type ExpressionNode,
 } from "../../normalize/expression";
 import { observedSignalBySource } from "../../normalize/normalize";
@@ -130,6 +131,7 @@ import { AGPL_IDS } from "./copyleft";
 import {
   branchRankers,
   denyRuleAmong,
+  exemptedLicensesOf,
   exemptionAwareDenyRules,
   passedOverOpaqueBranches,
   withBestRankedBranches,
@@ -238,6 +240,36 @@ function assessExpression(expression: string, rankers: BranchRankers): Assessmen
   } catch {
     return UNKNOWN_ASSESSMENT;
   }
+}
+
+/**
+ * What the license still requires beside the licenses the policy exempts, or undefined when it
+ * requires nothing else: GPL-3.0-only for `BUSL-1.1 AND GPL-3.0-only` with BUSL-1.1 exempted.
+ */
+function besideExempted(assessment: Assessment, policy: Policy): Assessment | undefined {
+  const { expression, electedNode, rawNode } = assessment;
+
+  if (expression === null || electedNode === null || rawNode === null) {
+    return undefined;
+  }
+
+  const exempted = exemptedLicensesOf(policy);
+  const required = withoutLicenses(electedNode, exempted);
+
+  if (required === undefined) {
+    return undefined;
+  }
+
+  const whole = withoutLicenses(parseSpdx(expression) as ExpressionNode, exempted) ?? required;
+
+  return {
+    ...UNKNOWN_ASSESSMENT,
+    expression: renderNode(whole),
+    elected: renderNode(required),
+    electedNode: required,
+    rawNode: withoutLicenses(rawNode, exempted) ?? required,
+    copyleft: isCopyleft(required),
+  };
 }
 
 interface IndexedRule<T> {
@@ -1006,6 +1038,12 @@ function denyVerdict(
   };
 }
 
+interface SourceAvailableExemption {
+  readonly index: number;
+  readonly license: string;
+  readonly reason: string;
+}
+
 /**
  * The [[allow_source_available]] entry lifting an exempted shipped default (ADR-0013), or undefined
  * for any other rule. The package then surfaces as a warn citing the exemption, so an accepted
@@ -1014,7 +1052,7 @@ function denyVerdict(
 function sourceAvailableExemption(
   policy: Policy,
   denyRule: IndexedDenyRule,
-): { index: number; license: string; reason: string } | undefined {
+): SourceAvailableExemption | undefined {
   if (denyRule.ruleId !== BUILTIN_DENY_RULE_ID || denyRule.rule.match !== "license") {
     return undefined;
   }
@@ -1032,7 +1070,7 @@ function sourceAvailableExemption(
 /** Warn verdict for an exempted source-available licence (ADR-0013). */
 function exemptionVerdict(
   base: { purl: Purl; occurrenceTarget: TargetIdentity },
-  exemption: { index: number; license: string; reason: string },
+  exemption: SourceAvailableExemption,
 ): Verdict {
   return {
     ...base,
@@ -1043,25 +1081,6 @@ function exemptionVerdict(
       `explicit policy exemption: ${exemption.reason} — surfaced as a warning ` +
       `because it is source-available and would otherwise fail by default.`,
   };
-}
-
-/**
- * Terminal-0 verdict for a deny decision: a force-fail, unless only shipped source-available
- * defaults the consumer exempted deny the package (ADR-0013), which surfaces as a warn instead. An
- * explicit [[deny]] stays in force, so this never softens a deny the consumer authored.
- */
-function denyOrExemptVerdict(
-  base: { purl: Purl; occurrenceTarget: TargetIdentity },
-  policy: Policy,
-  decision: DenyDecision,
-): Verdict {
-  const exemption = decision.exempted ? sourceAvailableExemption(policy, decision.rule) : undefined;
-
-  if (exemption !== undefined) {
-    return exemptionVerdict(base, exemption);
-  }
-
-  return denyVerdict(base, decision.rule);
 }
 
 /**
@@ -1476,7 +1495,7 @@ function strictestVerdict(parts: readonly PartVerdict[]): Verdict {
 }
 
 /**
- * The strictest of the precise part's verdict, when there is one, one verdict per family, and one
+ * The strictest of the verdicts on the precise licenses, if any, one verdict per family, and one
  * for the unrecognized labels. When two are equally severe, a bare AGPL decides, so its obligation
  * is the one cited when the policy lets every part pass; then the precise part, then a family that
  * could be copyleft, then the labels.
@@ -1486,10 +1505,10 @@ function strictestPartVerdict(
   entry: PackageEntry,
   occurrence: Occurrence,
   assessment: Assessment,
-  precise: Verdict | undefined,
+  precise: readonly PartVerdict[],
   policy: Policy,
 ): Verdict {
-  const { expression, impreciseFamilies, unrecognizedLabels } = assessment;
+  const { impreciseFamilies, unrecognizedLabels } = assessment;
   const judged = (isIncluded: (family: LicenseFamily) => boolean): PartVerdict[] =>
     impreciseFamilies.filter(isIncluded).map((family) => ({
       part: impreciseFamilyLabel(family),
@@ -1501,7 +1520,7 @@ function strictestPartVerdict(
 
   return strictestVerdict([
     ...judged(isAgpl),
-    ...(precise === undefined ? [] : [{ part: `${expression}`, verdict: precise }]),
+    ...precise,
     ...judged((family) => couldBeCopyleft(family) && !isAgpl(family)),
     ...(unrecognizedLabels.length === 0
       ? []
@@ -1569,6 +1588,36 @@ function preciseVerdict(
   );
 }
 
+/**
+ * The verdicts on the precise licenses of an exempted package. An exemption settles the license it
+ * names, so what else the package requires is judged as it would be alone.
+ */
+function exemptedPartVerdicts(
+  entry: PackageEntry,
+  occurrence: Occurrence,
+  assessment: Assessment,
+  exemption: SourceAvailableExemption,
+  policy: Policy,
+): PartVerdict[] {
+  const base = { purl: entry.purl, occurrenceTarget: occurrence.target };
+  const verdict = exemptionVerdict(base, exemption);
+  const others = besideExempted(assessment, policy);
+
+  if (others?.expression == null) {
+    return [{ part: assessment.expression ?? exemption.license, verdict }];
+  }
+
+  const licenseRule = licenseRuleFor(others.expression, occurrence.target, policy);
+
+  return [
+    { part: exemption.license, verdict },
+    {
+      part: others.expression,
+      verdict: preciseVerdict(base, entry, occurrence, others, licenseRule, policy),
+    },
+  ];
+}
+
 /** Walk the precedence chain for one (package × occurrence). */
 function verdictFor(
   entry: PackageEntry,
@@ -1587,13 +1636,19 @@ function verdictFor(
   // shipped source-available default the consumer exempted via [[allow_source_available]]
   // (ADR-0013), which surfaces as a warn instead.
   if (denied !== undefined) {
-    const deniedOrExempted = denyOrExemptVerdict(base, policy, denied);
-    const isAccepted = packageRule !== undefined && packageRule.voidedBy === undefined;
+    const exemption = denied.exempted ? sourceAvailableExemption(policy, denied.rule) : undefined;
 
-    // An exemption lifts the denial of the license it names and settles nothing stated beside it.
-    return deniedOrExempted.status === "fail" || isAccepted || !statesSeveralParts(finding)
-      ? namingEveryPart(deniedOrExempted, finding)
-      : strictestPartVerdict(base, entry, occurrence, assessment, deniedOrExempted, policy);
+    if (exemption === undefined) {
+      return namingEveryPart(denyVerdict(base, denied.rule), finding);
+    }
+
+    if (packageRule !== undefined && packageRule.voidedBy === undefined) {
+      return namingEveryPart(exemptionVerdict(base, exemption), finding);
+    }
+
+    const parts = exemptedPartVerdicts(entry, occurrence, assessment, exemption, policy);
+
+    return strictestPartVerdict(base, entry, occurrence, assessment, parts, policy);
   }
 
   const stale = finding?.staleOverride;
@@ -1630,8 +1685,13 @@ function verdictFor(
 
   const precise =
     assessment.expression === null
-      ? undefined
-      : preciseVerdict(base, entry, occurrence, assessment, licenseRule, policy);
+      ? []
+      : [
+          {
+            part: assessment.expression,
+            verdict: preciseVerdict(base, entry, occurrence, assessment, licenseRule, policy),
+          },
+        ];
 
   return strictestPartVerdict(base, entry, occurrence, assessment, precise, policy);
 }
@@ -1862,17 +1922,34 @@ function denyingRuleIds(model: CanonicalDependencies, policy: Policy): Set<strin
   return ids;
 }
 
+/** True when `rule` can have decided over a license-form rule that matched the package too. */
+function outranksLicenseRules(
+  rule: string,
+  finding: LicenseFinding | undefined,
+  policy: Policy,
+): boolean {
+  const cited = /^compatible(?::voided)?\[(\d+)\]$/.exec(rule);
+
+  if (cited !== null) {
+    return policy.compatible[Number(cited[1])]?.match === "package";
+  }
+
+  return (
+    rule.startsWith("allow_source_available[") ||
+    (statesSeveralParts(finding) && rule.startsWith("default:") && rule !== BUILTIN_DENY_RULE_ID)
+  );
+}
+
 /**
  * Indices of license-form compatible rules that matched an occurrence something else decided: a
- * package-form rule consulted first, or a family or an unrecognized label beside the license they
- * accept. They are not unused.
+ * package-form rule consulted first, or an exempted license, a family or an unrecognized label
+ * beside the license they accept. They are not unused.
  */
 function outrankedLicenseRules(
   model: CanonicalDependencies,
   policy: Policy,
   verdicts: ReadonlyArray<Verdict>,
 ): Set<number> {
-  const packageDecided = /^compatible(?::voided)?\[(\d+)\]$/;
   const decidedBy = new Map(verdicts.map((v) => [`${v.purl}\u0000${v.occurrenceTarget}`, v.rule]));
   const rankers = branchRankers(policy);
   const outranked = new Set<number>();
@@ -1887,19 +1964,15 @@ function outrankedLicenseRules(
 
     for (const occurrence of entry.occurrences) {
       const rule = decidedBy.get(`${entry.purl}\u0000${occurrence.target}`) ?? "";
-      const decided = packageDecided.exec(rule);
-      const byPackageRule =
-        decided !== null && policy.compatible[Number(decided[1])]?.match === "package";
-      const byAnotherPart =
-        statesSeveralParts(entry.finding) &&
-        rule.startsWith("default:") &&
-        rule !== BUILTIN_DENY_RULE_ID;
 
-      if (!byPackageRule && !byAnotherPart) {
+      if (!outranksLicenseRules(rule, entry.finding, policy)) {
         continue;
       }
 
-      const licenseRule = licenseRuleFor(expression, occurrence.target, policy);
+      const beside = besideExempted(assessment, policy)?.expression ?? expression;
+      const licenseRule =
+        licenseRuleFor(expression, occurrence.target, policy) ??
+        licenseRuleFor(beside, occurrence.target, policy);
 
       if (licenseRule !== undefined) {
         outranked.add(licenseRule.index);

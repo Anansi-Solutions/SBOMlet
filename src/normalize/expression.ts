@@ -91,6 +91,28 @@ export function isCopyleft(node: ExpressionNode): boolean {
   return everyAlternativeHolds(node, (id) => COPYLEFT_IDS.has(asSpdxLicenseLeaf(id)));
 }
 
+/**
+ * What a node still requires once the licenses in `settled` are dealt with, or undefined when
+ * nothing is left. A choice that offers a settled license is settled by it.
+ */
+export function withoutLicenses(
+  node: ExpressionNode,
+  settled: ReadonlySet<string>,
+): ExpressionNode | undefined {
+  if ("license" in node) {
+    return settled.has(renderLeaf(node)) ? undefined : node;
+  }
+
+  const left = withoutLicenses(node.left, settled);
+  const right = withoutLicenses(node.right, settled);
+
+  if (left !== undefined && right !== undefined) {
+    return { left, conjunction: node.conjunction, right };
+  }
+
+  return node.conjunction === "or" ? undefined : (left ?? right);
+}
+
 /** Every copyleft leaf in the tree, by exact COPYLEFT_IDS membership; other leaves are omitted. */
 function copyleftLeaves(node: ExpressionNode): Leaf[] {
   if ("license" in node) {

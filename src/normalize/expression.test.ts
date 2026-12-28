@@ -16,6 +16,7 @@ import {
   isCopyleft,
   orLeaves,
   renderNode,
+  withoutLicenses,
   type ExpressionNode,
 } from "./expression";
 import type { Policy } from "../policy/schema";
@@ -147,6 +148,22 @@ describe("elect — deterministic OR-branch election", () => {
     expect(renderNode(elect(p("GPL-2.0-only WITH Classpath-exception-2.0")))).toBe(
       "GPL-2.0-only WITH Classpath-exception-2.0",
     );
+  });
+});
+
+describe("withoutLicenses", () => {
+  test.each([
+    ["BUSL-1.1", null],
+    ["BUSL-1.1 AND GPL-3.0-only", "GPL-3.0-only"],
+    ["BUSL-1.1 OR GPL-3.0-only", null],
+    ["GPL-3.0-only AND (BUSL-1.1 OR MIT)", "GPL-3.0-only"],
+    ["BUSL-1.1 AND (Apache-2.0 OR MIT)", "Apache-2.0 OR MIT"],
+    ["(BUSL-1.1 AND MIT) OR Apache-2.0", "MIT OR Apache-2.0"],
+    ["MIT AND Apache-2.0", "MIT AND Apache-2.0"],
+  ])("%s still requires %s", (expression, rest) => {
+    const node = withoutLicenses(parse(expression) as ExpressionNode, new Set(["BUSL-1.1"]));
+
+    expect(node === undefined ? null : renderNode(node)).toBe(rest);
   });
 });
 

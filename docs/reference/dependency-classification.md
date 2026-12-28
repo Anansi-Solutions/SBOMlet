@@ -74,8 +74,9 @@ highest to lowest:
 
 1. **Deny** — a `[[deny]]` match, or a shipped source-available default: fail,
    unless only defaults the consumer exempted via `[[allow_source_available]]`
-   deny the finding (then a warn instead; an `AND` with a non-exempted
-   denied licence still fails). Terminal: nothing below
+   deny the finding (then a warn instead, unless what else the package requires
+   gets a more severe verdict; an `AND` with a non-exempted denied licence
+   still fails). Terminal: nothing below
    can license a denied finding back in.
 2. **A stale override** — an override's precondition no longer matches what's
    observed: fail.
@@ -166,8 +167,9 @@ A package of scope `os` is judged on what is known of its license. Its
 unrecognized labels are shown in the report and get no verdict.
 
 An `[[allow_source_available]]` exemption at tier 1 settles only the license it
-names, so its warn is weighed against the families and the unrecognized labels
-too, unless a package rule accepts the package.
+names, so its warn is weighed against the other licenses the package requires,
+the families and the unrecognized labels too, unless a package rule accepts the
+package. An `OR` that elects the exempted license is settled by it.
 
 ### The target-compatibility lane
 
