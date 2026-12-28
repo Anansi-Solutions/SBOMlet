@@ -59,9 +59,8 @@ tasks:
     summary: |
       The quality gate — lint (formatting included), typecheck, the
       comment-density budget, then the architecture rules. Lint and typecheck
-      are fingerprinted, so a clean re-run skips them. The first run fetches
-      dependency-cruiser (see arch:check) and needs the network. Run it, with
-      the test suite, before every commit.
+      are fingerprinted, so a clean re-run skips them. Run it, with the test
+      suite, before every commit.
     cmds:
       - task: lint
       - task: typecheck
@@ -203,16 +202,20 @@ tasks:
       lower layers, license labels read only through their index.ts, collectors
       that stay below policy and render, render that never reaches back into
       data production). `task quality` runs it, locally and in CI.
-      dependency-cruiser is run through bunx at a pinned version and is
-      deliberately kept out of package.json so its transitive tree never
-      enters the tool's own dependency inventory; it borrows the typescript
-      already installed for typecheck via NODE_PATH. Exit code is the number
-      of error-level violations; only orphan modules are warnings.
+      dependency-cruiser is pinned in mise.toml and comes with
+      `mise install`. It is deliberately kept out of package.json so its
+      transitive tree never enters the tool's own dependency inventory; it
+      borrows the typescript already installed for typecheck via NODE_PATH.
+      Exit code is the number of error-level violations; only orphan modules
+      are warnings.
     deps: [install]
+    preconditions:
+      - sh: '[ "$(mise x -- depcruise --version)" = "$(mise current npm:dependency-cruiser)" ]'
+        msg: depcruise is not the version pinned in mise.toml; run `mise install`
     env:
       NODE_PATH: '{{.ROOT_DIR}}/node_modules'
     cmds:
-      - mise x -- bunx dependency-cruiser@18.2.0 --config .dependency-cruiser.cjs --output-type err src
+      - mise x -- depcruise --config .dependency-cruiser.cjs --output-type err src
 
   arch:graph:
     summary: |
@@ -220,10 +223,10 @@ tasks:
       stdout — own code only, collapsed to one node per top-level folder. Paste
       it into any Mermaid viewer, or into a Markdown file where it renders on
       GitHub without graphviz. A regenerable snapshot lives in
-      docs/explanation/module-dependencies.md. Same pinned-bunx / NODE_PATH
-      setup as arch:check; writes nothing.
+      docs/explanation/module-dependencies.md. Same pinned tool and
+      NODE_PATH setup as arch:check; writes nothing.
     deps: [install]
     env:
       NODE_PATH: '{{.ROOT_DIR}}/node_modules'
     cmds:
-      - mise x -- bunx dependency-cruiser@18.2.0 --config .dependency-cruiser.cjs --include-only "^src" --collapse "^src/[^/]+" --output-type mermaid src
+      - mise x -- depcruise --config .dependency-cruiser.cjs --include-only "^src" --collapse "^src/[^/]+" --output-type mermaid src

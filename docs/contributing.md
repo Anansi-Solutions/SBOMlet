@@ -28,9 +28,10 @@ host tools.
 | [Task](https://taskfile.dev) | `3.51.1` | `mise.toml` | running every task below |
 | [syft](https://github.com/anchore/syft) | `1.45.1` | `mise.toml` | the docker scan (`task generate DOCKER=1`) only |
 | [scancode-toolkit](https://github.com/aboutcode-org/scancode-toolkit) | `32.5.0` | `mise.toml` | the intensive scan (`task generate INTENSIVE=1`) only |
+| [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) | `18.2.0` | `mise.toml` | the architecture rules (`task arch:check`, part of `task quality`) |
 
 `mise.toml` in this directory pins the whole toolchain: bun (the runtime), Task,
-syft, and scancode-toolkit. syft runs only on the docker scan lane and
+syft, scancode-toolkit, and dependency-cruiser. syft runs only on the docker scan lane and
 scancode-toolkit only on the intensive scan; `generate`, `check`, the tests, and
 the quality gates never touch either. The syft and scancode pins must stay equal
 to the versions the tool's collectors read, and the comments in `mise.toml`
@@ -173,7 +174,7 @@ words as a share of the source.
 
 The architecture rules (`task arch:check`) say which folder of `src/` may import
 which. [Module dependencies](./explanation/module-dependencies.md) lists them.
-They run in dependency-cruiser, which the first run downloads.
+They run in dependency-cruiser, which `mise install` installs.
 
 Run `task test` and `task quality` before you commit.
 
