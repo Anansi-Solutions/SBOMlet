@@ -154,12 +154,12 @@ tasks:
 
   license-names:update:
     summary: |
-      Update src/policy/compat/scancode-license-names.json, the names ScanCode
-      LicenseDB records for each registered SPDX license, and
+      Update src/normalize/label/data/scancode-license-names.json, the names
+      ScanCode LicenseDB records for each registered SPDX license, and
       ort-license-names.json, the names the OSS Review Toolkit maps to a
-      license, with their sections of PROVENANCE.md. Reads the committed
-      LicenseDB index to know which licenses to look up, so run it after
-      compat:data:update when updating both. Makes one small request per
+      license, with their sections of src/policy/compat/PROVENANCE.md. Reads
+      the committed LicenseDB index to know which licenses to look up, so run
+      it after compat:data:update when updating both. Makes one small request per
       license (about 700, four at a time) and reads the OSS Review Toolkit's
       files at the commit pinned in scripts/ort-license-names.ts. Writes
       nothing until every response validates, then rewrites
@@ -172,8 +172,8 @@ tasks:
 
   license-names:table:
     summary: |
-      Rewrite src/policy/compat/license-name-table.json, the expression every
-      license name resolves to, from the committed names and the installed
+      Rewrite src/normalize/label/data/license-name-table.json, the expression
+      every license name resolves to, from the committed names and the installed
       SPDX license list. Run it after changing either, the excluded names, or
       how a name is folded, and review the diff: it is what the change does to
       declared licenses. A test fails while the file is out of date. Offline.

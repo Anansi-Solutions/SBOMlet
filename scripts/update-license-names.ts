@@ -10,7 +10,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { narrowOrtLicenseNames, narrowScancodeLicenseNames } from "../src/policy/compat/data";
+import {
+  narrowOrtLicenseNames,
+  narrowScancodeLicenseNames,
+} from "../src/normalize/label/data/publishedNames";
 import { CANONICAL_LICENSE_ID } from "../src/normalize/spdxCasing";
 import {
   ORT_URLS,
@@ -32,11 +35,12 @@ const LICENSEDB_URL = "https://scancode-licensedb.aboutcode.org";
 const CONCURRENT_DOWNLOADS = 4;
 
 const COMPAT_DIR = join(import.meta.dir, "..", "src", "policy", "compat");
+const NAMES_DIR = join(import.meta.dir, "..", "src", "normalize", "label", "data");
 const INDEX_PATH = join(COMPAT_DIR, "scancode-licensedb-index.json");
-const NAMES_PATH = join(COMPAT_DIR, "scancode-license-names.json");
-const ORT_NAMES_PATH = join(COMPAT_DIR, "ort-license-names.json");
-const ORT_LICENSE_PATH = join(COMPAT_DIR, "ort-LICENSE.txt");
-const ORT_NOTICE_PATH = join(COMPAT_DIR, "ort-NOTICE.txt");
+const NAMES_PATH = join(NAMES_DIR, "scancode-license-names.json");
+const ORT_NAMES_PATH = join(NAMES_DIR, "ort-license-names.json");
+const ORT_LICENSE_PATH = join(NAMES_DIR, "ort-LICENSE.txt");
+const ORT_NOTICE_PATH = join(NAMES_DIR, "ort-NOTICE.txt");
 const PROVENANCE_PATH = join(COMPAT_DIR, "PROVENANCE.md");
 
 /** Over twice the longest name on record; anything longer is not a name. */

@@ -4,7 +4,7 @@
  */
 import parse from "spdx-expression-parse";
 
-import { NO_LICENSE_TARGET } from "../src/policy/compat/data";
+import { NO_LICENSE_TARGET } from "../src/normalize/label/data/publishedNames";
 import { withProvenanceSection, type ProvenanceEntry } from "./update-compat-data";
 
 /**

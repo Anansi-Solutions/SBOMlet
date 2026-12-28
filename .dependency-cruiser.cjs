@@ -141,8 +141,8 @@ module.exports = {
         "^tools/",
         "^dist/",
         "node_modules",
-        // Vendored license-compatibility data, not own code.
-        "^src/policy/compat/[^/]+[.]json$",
+        // Vendored license data, not own code.
+        "^src/(policy/compat|normalize/label/data)/[^/]+[.]json$",
       ],
     },
     tsConfig: { fileName: "tsconfig.json" },

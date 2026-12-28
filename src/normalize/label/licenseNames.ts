@@ -5,13 +5,13 @@
  * of a label or picks the closest one.
  */
 import { asRawLicense, type CanonicalLicense } from "../../model/dependencies";
+import { canonicalizeExpression } from "../expression";
+import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "../spdxCasing";
 import {
   NO_LICENSE_TARGET,
   ORT_LICENSE_NAMES,
   SCANCODE_LICENSE_NAMES,
-} from "../../policy/compat/data";
-import { canonicalizeExpression } from "../expression";
-import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "../spdxCasing";
+} from "./data/publishedNames";
 import { EXCLUDED_NAMES, type ExcludedName } from "./excludedLicenseNames";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";

@@ -51,10 +51,10 @@ jobs:
             await require('./.github/scripts/commit-artifacts.cjs')(
               { github, context, core },
               {
-                // The update may only ever touch the vendored data directory;
+                // The update may only ever touch the vendored data directories;
                 // anything else dirty is an earlier step's bug, not something to
                 // sweep into this update.
-                scope: ["src/policy/compat"],
+                scope: ["src/policy/compat", "src/normalize/label/data"],
                 message: "chore: update vendored license-compatibility data",
                 branchPrefix: "compat-data-update",
                 prBody:
