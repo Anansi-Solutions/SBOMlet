@@ -293,17 +293,80 @@ Source: `enrich/assess.ts` (`assessPackages`, `scanFullSet`, `replayMemo`),
 `annotateFindings` runs unconditionally, even with no policy loaded, and attaches
 one [`LicenseFinding`](../glossary.md#license-finding) to every package,
 including the packages with no claims at all. For each package it runs every raw
-claim string through `normalizeRaw`, which tries, in order:
+claim string through `normalizeRaw`. A string over 500 characters is license text
+rather than a name: it is unknown unless it is an SPDX expression, which may have
+up to 5,000. A registry key in front of the name (`License :: OSI Approved ::`,
+`license:`, `license=`, `SPDX-License-Identifier:`) is dropped. A label
+that steps 1 and 2 below do not settle may end in a parenthetical (`MIT License
+(MIT)`). When both halves name a license, the result is that license when they agree
+and unknown when they do not; two halves that name the same imprecise family are
+that family. A parenthetical that only qualifies the name (`GPL 2.0 (or later)`,
+`BSD (3 clause)`) is read with it, if need be without a `license` that ends the
+name (`BSD License (3-clause)`). A name followed by a web address (`MIT License:
+https://opensource.org/licenses/MIT`) is read like a name and its
+parenthetical. Otherwise `normalizeRaw` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
-2. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
+2. an exact lookup in the few names this project adds
+   (`normalize/ownLicenseNames.ts`), for labels no other step resolves;
+3. for a web address, the SPDX id or expression in its path on spdx.org,
+   opensource.org or licenses.nuget.org, else the license of a listed page: the
+   versioned Apache, Creative Commons and Eclipse pages in the names of the OSS
+   Review Toolkit (ORT). Any other address is unknown;
+4. an [imprecise-family](../glossary.md#imprecise-family) intercept, where a bare
    family label like `BSD`, `Apache`, or `GPL` is recorded faithfully as
-   imprecise and never guessed into a precise SPDX id;
-3. precise-label and Debian shorthand fixups that the underlying corrector misses;
-4. a guarded `spdx-correct` fixup;
-5. otherwise unknown.
+   imprecise and never guessed into a precise SPDX id. A number written as a version
+   after `BSD` (`BSD 2.0`, `BSD v2`) is not a clause count, so such a label is the
+   BSD family;
+5. precise-label and Debian shorthand fixups that no published name covers;
+6. an exact lookup in SPDX's license ids and names, which ignores case, separators,
+   words such as "the" and "version", and "GNU" before `GPL`, `LGPL` or `AGPL`. Here
+   and in every other lookup by name, a comma or semicolon in the label must stand
+   in the listed name too (`Intel, BSD` is not `Intel BSD`), except a comma before a
+   version, `or later`, `only`, or an `and` or `or` inside the name;
+7. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
+   a hedged family label (`BSD-like`) is imprecise. It is unknown when a word or mark
+   such as `and`, `with`, `,` or `/` adds something to it, when it holds a listed
+   name of a license outside the family (`CC0 BSD-like`), or when it has more than 40
+   words;
+8. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
+   without their version (`CC0`) where 1.0 is the only one registered, then in the
+   names ORT lists; a name the table leaves out on purpose
+   (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
+   reads as;
+9. for joined names (`normalize/joinedNames.ts`), each name on its own by the steps
+   above. The word `or` joins them with `OR`; the word `and` and the marks `/`, `,`,
+   `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A mark inside
+   a web address, a comma before a version, `or later` or `only`, and the slash of
+   `w/` join nothing. A listed name that holds a word or mark of these stays whole,
+   whatever stands beside it (`Zlib and Libpng License/CC0` is `CC0-1.0 AND Zlib`):
+   of all ways to put the parts together into names, the one with the fewest
+   licenses is taken. One pair of parentheses around the whole label is removed
+   first. The label is unknown when it uses `or` beside `and` or a mark between its
+   names, is a list cut off by dots (`MIT, GPL-2.0, ...`), joins more than eight names
+   or holds more than sixteen parts, can be put together into different licenses
+   equally well, or has a part that is unknown, imprecise, or holds only one of a pair
+   of parentheses. The `and` and `or` of a part that is an SPDX expression count too,
+   also those that simplifying it removes (`ISC/GPL-3.0 and MIT or MIT` is unknown);
+10. otherwise unknown.
 
-Step 2 applies the [honest-residual](../glossary.md#honest-residual) rule: the
+A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
+SPDX name skips step 8. The license before the `with` goes through the same
+steps, and the exception is attached when the text after the `with` is the name of
+one registered SPDX exception, word for word. Its version may follow a comma or
+stand in parentheses (`with Classpath exception, version 2.0`). Text that holds the
+listed name of a license is an exception only with the word `exception` or as an
+exact SPDX id. Text that ends in `exception`, with or without a version, or is a
+single word, but names no registered exception (`with linking exception`) leaves the
+imprecise family of that license, or unknown where the license has no family, such
+as MIT. In any other case only step 9 can read the label (`GPL 2 with Classpath
+exception, CC0` joins two licenses): when the text holds a comma, semicolon, colon,
+parenthesis or full stop between words, holds the listed name of a license or family
+but names no registered exception (`with OpenSSL exception`), or is anything else
+(`with extra terms`). A license that no list holds cannot be seen: `GPL 2 with Foobar
+exception` is the GPL family.
+
+Step 4 applies the [honest-residual](../glossary.md#honest-residual) rule: the
 tool surfaces "this is some BSD" as a visible gap rather than inventing a clause
 it cannot see.
 
@@ -324,11 +387,12 @@ masking a relicense. The finding also records the pre-override expression and th
 full set of per-claim expressions, which the deny lane consults so a denied
 license can never be licensed back in by an override or lost in a lossy combine.
 
-Each `PackageEntry` now carries a finding of confidence `exact`, `corrected`,
+Each `PackageEntry` now carries a finding of confidence `exact`, `named`,
 `imprecise`, or `none`.
 
 Source: `normalize/normalize.ts` (`annotateFindings`, `findingFromClaims`,
-`normalizeRaw`), `policy/engine/builtinOverrides.ts`.
+`normalizeRaw`), `normalize/licenseNames.ts`,
+`policy/engine/builtinOverrides.ts`.
 
 ### Evaluate
 

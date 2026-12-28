@@ -291,12 +291,38 @@ fixed list. `comment` carries anything the list cannot.
 | Value | Meaning | Proven invalid when |
 |-------|---------|---------------------|
 | `contradictory-claims-recorded` | The sources disagree irreconcilably and the expression is the reading you stand behind. The sanctioned fallback. | either source reports nothing; otherwise never — it becomes unnecessary instead, below |
-| `declared-more-complete` | The package's own metadata names licences the scan cannot see. | the declared claim no longer names part of the expression |
-| `dual-license-choice` | The package offers a choice of licences that the in-depth scan read as one joined licence; the expression restores the choice it offers, not the branch you took. | the scan's licences are not the recorded choice — nothing was joined — or the declared claim offers none of them |
+| `declared-more-complete` | The package's own metadata names licences the scan cannot see. | the declared claim no longer names part of the expression, or requires a licence the expression leaves out: `MIT` does not cover `MIT AND Apache-2.0`, but does cover `MIT OR Apache-2.0` |
+| `dual-license-choice` | The package offers a choice of licences that a source read as all applying: the in-depth scan, or a declared label such as `MIT/Apache-2.0`. The expression restores the choice it offers, not the branch you took. | the scan's licences are not the recorded choice; the declared claim offers none of them; or the declared claim joins licences, or is the only one to state any, and they are not exactly the recorded ones |
 | `license-not-found` | No source states a licence; the expression comes from evidence outside detection. | either source now states a licence |
 | `scan-found-additional-content` | The in-depth scan sees further licences that do govern content the package ships. | the scan reports nothing, or the expression no longer accounts for what it reads |
 | `scan-more-precise` | The in-depth scan resolves an under-specified declared label to the exact licence. | the scan reports nothing, or the expression no longer accounts for what it reads |
 | `scan-overdetection` | The in-depth scan reports licences from files that do not govern the package. | the scan reports nothing; otherwise never — it becomes unnecessary instead, below |
+
+A declared label that joins names with "and", `/`, `,`, `;` or `&` is read as every
+licence applying. When the author meant a choice, state it:
+
+```toml
+[[clarify]]
+name = "some-package"
+version = "1.0.0"
+detected = { registry = "MIT/Apache-2.0" }
+justification = "dual-license-choice"
+expression = "Apache-2.0 OR MIT"
+```
+
+The package is then judged on the choice. When the declared label reads as a join of
+licences, the expression has to offer exactly those, each with its exception: one
+more or one fewer fails as `clarify:invalid[i]`. Without an in-depth scan, a label
+that reads as a single licence fails too, because it joins nothing.
+
+A label the tool reads as unknown or only as a family states no precise licence, so
+there is nothing to compare: `MIT/Apache` is unknown, because `Apache` names no
+version, and an entry recording it is accepted even with `ISC OR MIT`. Only the
+in-depth scan, if it reads licences, is then checked against the expression. Read
+such a label yourself before you record a choice for it.
+
+A label that changes makes the entry stale. A `[[deny]]` entry
+still sees every licence the label names.
 
 Each of these is a claim about what a source reported, so the lane it speaks
 for may not be recorded as `false`. `contradictory-claims-recorded` speaks for

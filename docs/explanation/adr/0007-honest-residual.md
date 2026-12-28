@@ -40,9 +40,9 @@ We surface the residual: record what can be determined, flag the rest for a
 human. The principle has three faces.
 
 For **licences**, a bare family label (`BSD`, `Apache`, `GPL`, `AGPL`, `LGPL`,
-`EUPL`) is a first-class *imprecise* finding: the normalizer intercepts it
-before `spdx-correct` can add a clause count and carries the family forward
-with the SPDX expression null. The policy engine warns-and-passes a permissive
+`EUPL`) is a first-class *imprecise* finding: the normalizer carries the family
+forward with the SPDX expression null. The tool no longer uses
+`spdx-correct` (see [ADR-0028](0028-license-names-by-lookup.md)). The policy engine warns-and-passes a permissive
 family and flags a could-be-copyleft one for review. A maintainer pins the real
 answer with a `[[clarify]]` override.
 
@@ -71,7 +71,7 @@ losing the copyleft review flag.
   is 99.25%, below the ~99.9% that counting guesses as resolutions would report.
 - **Neutral:** the imprecise families are a small, enumerated, test-asserted set,
   not a runtime heuristic. A label carrying a version (`Apache License, Version
-  2.0`) is absent, because its corrected result is precise and correct.
+  2.0`) is absent, because it names one license.
 
 ## See also
 

@@ -180,12 +180,8 @@ export function elect(node: ExpressionNode): ExpressionNode {
   return compareCodeUnits(renderNode(left), renderNode(right)) <= 0 ? left : right;
 }
 
-/**
- * Rendered leaves of a pure-OR tree, sorted compareCodeUnits - the decomposition primitive for
- * spdx-satisfies allowlists (its entries must be single ids, optionally WITH). Returns null the
- * moment ANY "and" conjunction appears anywhere in the tree.
- */
-export function orLeaves(node: ExpressionNode): SpdxLicenseLeaf[] | null {
+/** Rendered leaves of a tree that joins them all by `conjunction`, sorted; null for any other. */
+function leavesJoinedBy(conjunction: "and" | "or", node: ExpressionNode): SpdxLicenseLeaf[] | null {
   const leaves: SpdxLicenseLeaf[] = [];
   const walk = (n: ExpressionNode): boolean => {
     if ("license" in n) {
@@ -193,18 +189,24 @@ export function orLeaves(node: ExpressionNode): SpdxLicenseLeaf[] | null {
       return true;
     }
 
-    if (n.conjunction === "and") {
-      return false;
-    }
-
-    return walk(n.left) && walk(n.right);
+    return n.conjunction === conjunction && walk(n.left) && walk(n.right);
   };
 
-  if (!walk(node)) {
-    return null;
-  }
+  return walk(node) ? leaves.sort(compareCodeUnits) : null;
+}
 
-  return leaves.sort(compareCodeUnits);
+/**
+ * Rendered leaves of a pure-OR tree, sorted compareCodeUnits - the decomposition primitive for
+ * spdx-satisfies allowlists (its entries must be single ids, optionally WITH). Returns null the
+ * moment ANY "and" conjunction appears anywhere in the tree.
+ */
+export function orLeaves(node: ExpressionNode): SpdxLicenseLeaf[] | null {
+  return leavesJoinedBy("or", node);
+}
+
+/** Rendered leaves of a pure-AND tree, sorted compareCodeUnits; null when it offers any choice. */
+export function andLeaves(node: ExpressionNode): SpdxLicenseLeaf[] | null {
+  return leavesJoinedBy("and", node);
 }
 
 /**

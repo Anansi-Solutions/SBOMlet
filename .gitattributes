@@ -20,3 +20,6 @@ THIRD_PARTY_NOTICES.md text eol=lf
 # Data, not this project's code -- keep it out of language stats and collapsed
 # in diffs.
 src/policy/compat/*.json linguist-vendored
+src/policy/compat/ort-*.txt linguist-vendored
+# Generated from that data and reviewed as a diff, so never collapsed.
+src/policy/compat/license-name-table.json -linguist-vendored

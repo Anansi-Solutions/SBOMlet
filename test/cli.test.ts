@@ -1568,10 +1568,8 @@ describe("buildOutputs and the generate output set", () => {
       });
     });
 
-    // The named raw "Apache License 2.0" is normalized for display and quoted only as its origin.
-    expect(squish(md)).toContain(
-      '| apache-lib | npm | 4.0.0 | Apache-2.0 (corrected from "Apache License 2.0") |',
-    );
+    // The named raw "Apache License 2.0" is resolved by name, so the row shows only the SPDX id.
+    expect(squish(md)).toContain("| apache-lib | npm | 4.0.0 | Apache-2.0 |");
     expect(md).not.toMatch(/\| Apache License 2\.0 *\|/);
 
     // Dump packages all carry finding objects; no verdicts key without a

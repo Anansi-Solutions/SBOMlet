@@ -46,8 +46,8 @@ Nothing to run by hand: every task installs the dependencies first through its
 the pinned bun, and skips the step while they are unchanged. (`task install` on
 its own works too, to prefetch.) The
 runtime dependencies stay few on purpose: `arktype` (input-boundary validation),
-`smol-toml` (policy parsing), and the SPDX toolkit (`spdx-correct`,
-`spdx-expression-parse`, `spdx-satisfies`, `spdx-license-list`). The standard
+`smol-toml` (policy parsing), and the SPDX toolkit
+(`spdx-expression-parse`, `spdx-satisfies`, `spdx-license-list`). The standard
 SBOM [generators](./glossary.md#generator) (cdxgen, the Yarn CycloneDX plugin,
 syft, tofu) are orchestrated rather than vendored, so they are not npm
 dependencies; the collectors fetch them on demand.

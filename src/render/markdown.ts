@@ -165,28 +165,6 @@ function isImprecise(pkg: PackageEntry): boolean {
   return pkg.finding?.confidence === "imprecise";
 }
 
-/** Longest raw label, in code points, the corrected-from marker quotes before truncating. */
-const MAX_CORRECTED_LABEL_LENGTH = 80;
-
-/** Most raw labels the corrected-from marker names before summarizing the rest as a count. */
-const MAX_CORRECTED_LABELS = 3;
-
-/** The quoted raw labels of a corrected-from marker: `"a", "b", "c", +2 more`. */
-function correctedLabels(labels: readonly string[]): string {
-  const quoted = labels.slice(0, MAX_CORRECTED_LABELS).map((label) => {
-    const codePoints = [...label];
-    const shown =
-      codePoints.length > MAX_CORRECTED_LABEL_LENGTH
-        ? `${codePoints.slice(0, MAX_CORRECTED_LABEL_LENGTH).join("")}…`
-        : label;
-
-    return JSON.stringify(shown);
-  });
-  const hidden = labels.length - quoted.length;
-
-  return [...quoted, ...(hidden > 0 ? [`+${hidden} more`] : [])].join(", ");
-}
-
 /**
  * License cell rule: the full normalized expression when a finding exists, canonicalized via {@link
  * canonicalizeExpression} (spelling-blind reordering/dedup/absorption only - never a distribution
@@ -194,9 +172,8 @@ function correctedLabels(labels: readonly string[]): string {
  * (imprecise)" (the family, faithfully, never a fabricated precise id) - a family token is not an
  * expression and never reaches canonicalizeExpression; an os-scope PARTIAL finding renders the
  * canonical expression PLUS the surfaced remainder ("<expression> (+ tok, tok)") so the known
- * obligation AND the unrecognized tokens are both visible; a corrected finding appends
- * `(corrected from "<raw>")` so the rewritten label stays auditable; "unknown" when the expression
- * is null and not imprecise. Packages without a finding (pre-annotation tolerance) fall back to the
+ * obligation AND the unrecognized tokens are both visible; "unknown" when the expression is null
+ * and not imprecise. Packages without a finding (pre-annotation tolerance) fall back to the
  * raw-claims dedup join, rendered as-declared - there is no finding yet to canonicalize.
  */
 function licenseCellOf(pkg: PackageEntry): string {
@@ -216,11 +193,8 @@ function licenseCellOf(pkg: PackageEntry): string {
 
     const expression =
       pkg.finding.expression !== null ? canonicalizeExpression(pkg.finding.expression) : "unknown";
-    const corrected = pkg.finding.correctedFrom ?? [];
-    const correctedNote =
-      corrected.length > 0 ? ` (corrected from ${correctedLabels(corrected)})` : "";
 
-    return `${expression}${correctedNote}${suffix}`;
+    return `${expression}${suffix}`;
   }
 
   // Raw values are deduped here, first-seen order preserved: the model deliberately keeps same-raw

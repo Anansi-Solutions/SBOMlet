@@ -4080,49 +4080,22 @@ describe("renderMarkdown — Target compatibility section", () => {
   });
 });
 
-describe("License column: a corrected finding names the label it was corrected from", () => {
-  test("the cell carries the raw label next to the corrected expression", () => {
-    const corrected = entry({
-      purl: asPurl("pkg:pypi/corrected-pkg@1.0.0"),
-      name: asDependencyName("corrected-pkg"),
+describe("License column: a finding shows its expression only", () => {
+  test("a finding resolved by license name does not repeat the name", () => {
+    const named = entry({
+      purl: asPurl("pkg:pypi/named-pkg@1.0.0"),
+      name: asDependencyName("named-pkg"),
       version: asDependencyVersion("1.0.0"),
       licenseClaims: [
         { raw: asRawLicense("Apache License, Version 2.0"), kind: "name", source: "generator" },
       ],
     });
-    const output = renderMarkdown(annotateFindings({ packages: [corrected] }, []).model);
+    const output = renderMarkdown(annotateFindings({ packages: [named] }, []).model);
 
-    expect(
-      output.includes(
-        '| corrected-pkg | pypi | 1.0.0 | Apache-2.0 (corrected from "Apache License, Version 2.0") | apps/a |',
-      ),
-    ).toBe(true);
+    expect(output).toContain("| named-pkg | pypi | 1.0.0 | Apache-2.0 | apps/a |");
   });
 
-  test("the marker truncates each label to 80 characters and names at most 3", () => {
-    const labels = ["Apache License 2.0", "The MIT License", "BSD 3-Clause License", "ISC license"];
-    const pkg = entry({
-      purl: asPurl("pkg:pypi/long-label@1.0.0"),
-      name: asDependencyName("long-label"),
-      version: asDependencyVersion("1.0.0"),
-      licenseClaims: labels.map((raw) => ({
-        raw: asRawLicense(raw),
-        kind: "name" as const,
-        source: "generator" as const,
-      })),
-    });
-    const annotated = annotateFindings({ packages: [pkg] }, []).model.packages[0]!;
-    const longLabel = `Apache License 2.0 ${"x".repeat(2700)}`;
-    const finding = { ...annotated.finding!, correctedFrom: [asRawLicense(longLabel)] };
-    const long = renderMarkdown({ packages: [{ ...annotated, finding }] });
-    const many = renderMarkdown({ packages: [annotated] });
-
-    expect(long).toContain(`(corrected from "${longLabel.slice(0, 80)}…")`);
-    expect(long).not.toContain("x".repeat(100));
-    expect(many).toMatch(/\(corrected from "[^"]+", "[^"]+", "[^"]+", \+1 more\)/);
-  });
-
-  test("an exact finding carries no marker", () => {
+  test("an exact finding", () => {
     const exact = entry({
       purl: asPurl("pkg:npm/exact-pkg@1.0.0"),
       name: asDependencyName("exact-pkg"),
@@ -4132,7 +4105,6 @@ describe("License column: a corrected finding names the label it was corrected f
     const output = renderMarkdown(annotateFindings({ packages: [exact] }, []).model);
 
     expect(output.includes("| exact-pkg | npm | 1.0.0 | MIT | apps/a |")).toBe(true);
-    expect(output.includes("corrected from")).toBe(false);
   });
 });
 

@@ -56,6 +56,36 @@ describe("justificationValidity — dual-license-choice", () => {
     );
   });
 
+  test.each([
+    [["MIT/CC0"], "one label joins them"],
+    [["MIT", "CC0-1.0"], "each claim names one"],
+    [["MIT License", "MIT/CC0"], "a claim repeats one"],
+    [["MIT/CC0", "MIT OR CC0-1.0"], "one claim joins them, another offers the choice"],
+    [["MIT OR CC0-1.0"], "the claim offers the choice itself"],
+  ])("with no scan, the declared claims %p record it: %s", (registry) => {
+    expect(dual("MIT OR CC0-1.0", signal(registry, []))).toEqual({ outcome: "ok" });
+  });
+
+  test.each([
+    [["MIT/CC0/ISC"], "a licence the choice drops"],
+    [["MIT"], "a licence the choice adds"],
+    [["MIT", "ISC"], "another licence"],
+    [["MIT OR ISC"], "another choice"],
+    [["(MIT OR CC0-1.0) AND ISC"], "a licence beside the choice"],
+  ])("with no scan, the declared claims %p disprove it: %s", (registry) => {
+    const result = dual("MIT OR CC0-1.0", signal(registry, []));
+
+    expect(result.outcome).toBe("invalid");
+    expect(result.outcome === "invalid" && result.reason).toContain(registry[0]!);
+  });
+
+  test("the scan's joined reading decides whenever it reads licences", () => {
+    expect(dual("MIT OR CC0-1.0", signal(["MIT"], ["CC0-1.0 AND MIT"]))).toEqual({
+      outcome: "ok",
+    });
+    expect(dual("MIT OR CC0-1.0", signal(["MIT/CC0"], ["MIT"])).outcome).toBe("invalid");
+  });
+
   test("neither lane reads a licence: nothing here disproves the choice", () => {
     expect(dual("MIT OR CC0-1.0", NO_SIGNAL)).toEqual({ outcome: "ok" });
   });

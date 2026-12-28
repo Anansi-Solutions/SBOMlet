@@ -62,6 +62,10 @@ export const SIZE_GATES = {
   matrix: { label: "osadl-matrix.json", minBytes: 250_000, maxBytes: 1_000_000 },
   copyleft: { label: "osadl-copyleft.json", minBytes: 4_400, maxBytes: 50_000 },
   scancode: { label: "scancode-licensedb-index.json", minBytes: 950_000, maxBytes: 5_000_000 },
+  licenseNames: { label: "scancode-license-names.json", minBytes: 45_000, maxBytes: 500_000 },
+  ortNames: { label: "ort-license-names.json", minBytes: 21_000, maxBytes: 250_000 },
+  ortLicense: { label: "ort-LICENSE.txt", minBytes: 9_000, maxBytes: 50_000 },
+  ortNotice: { label: "ort-NOTICE.txt", minBytes: 700, maxBytes: 50_000 },
 } as const satisfies Record<string, SizeGate>;
 
 /** Throw if a downloaded file's byte length falls outside its size gate. */
@@ -252,28 +256,63 @@ export interface ProvenanceEntry {
   readonly sha256: string;
 }
 
+/** The heading of the first section update-license-names.ts writes; its sections come last. */
+export const LICENSE_NAMES_HEADING = "## scancode-license-names.json";
+
+/** The license-names sections of a PROVENANCE.md, from the first heading to the end of the file. */
+export function licenseNamesSectionOf(provenance: string): string {
+  const start = provenance.indexOf(LICENSE_NAMES_HEADING);
+
+  if (start === -1) {
+    throw new Error(`PROVENANCE.md: section "${LICENSE_NAMES_HEADING}" not found`);
+  }
+
+  return provenance.slice(start);
+}
+
+/** `provenance` with the section under `heading` replaced by `body`, or appended when absent. */
+export function withProvenanceSection(provenance: string, heading: string, body: string): string {
+  const section = `${heading}\n\n${body}`;
+  const start = provenance.indexOf(heading);
+
+  if (start === -1) {
+    return `${provenance.trimEnd()}\n\n${section}`;
+  }
+
+  const next = provenance.indexOf("\n## ", start);
+
+  return `${provenance.slice(0, start)}${section}${next === -1 ? "" : provenance.slice(next)}`;
+}
+
 /**
  * Render PROVENANCE.md in full from the three sections' current values - a complete re-render
  * rather than a patch, so the committed file and this function can never silently diverge in
  * wording. Mirrors the file this script overwrites; keep the two in sync by hand if the prose
- * changes.
+ * changes. `licenseNamesSection` is carried over as it stands.
  */
-export function renderProvenance(entries: {
-  matrix: ProvenanceEntry;
-  copyleft: ProvenanceEntry;
-  scancode: ProvenanceEntry;
-}): string {
+export function renderProvenance(
+  entries: {
+    matrix: ProvenanceEntry;
+    copyleft: ProvenanceEntry;
+    scancode: ProvenanceEntry;
+  },
+  licenseNamesSection: string,
+): string {
   return `# Provenance: vendored license-compatibility data
 
-The three JSON files in this directory are unmodified, verbatim snapshots of
-third-party data. SBOMlet does not edit, reformat, or recompute any part of
-them - each is committed byte-for-byte as downloaded, and this file records
-where each came from, when, and under what license, so the retrieval
-provenance travels with the code rather than living only in a commit message
-or a person's memory. Update them with the maintainer-only
-\`compat:data:update\` task (\`task compat:data:update --summary\` explains its
-checks); nothing in the automated test or build pipeline fetches these files
-over the network.
+The JSON files in this directory are third-party data. This file records
+where each came from, when, and under what license. The two OSADL files and
+scancode-licensedb-index.json are committed byte-for-byte as downloaded;
+update them with the maintainer-only \`compat:data:update\` task
+(\`task compat:data:update --summary\` explains its checks).
+scancode-license-names.json and ort-license-names.json are derived, as their
+sections below state, and license-name-table.json is generated from them and
+the SPDX license list by the \`license-names:table\` task. Nothing in the
+automated test or build pipeline fetches these files over the network.
+
+The OSADL and ScanCode data is licensed under CC-BY-4.0, whose text is at
+https://creativecommons.org/licenses/by/4.0/legalcode. The ORT data is licensed
+under Apache-2.0, whose text is in ort-LICENSE.txt.
 
 ## osadl-matrix.json
 
@@ -352,7 +391,8 @@ broader than the OSADL tables but pairwise-uncovered): \`Permissive\`,
 \`Copyleft\`, \`Copyleft Limited\`, \`Proprietary Free\`, \`Source-available\`, and
 several narrower categories. SBOMlet uses this as the breadth fallback tier
 when a dependency's license id is absent from both OSADL tables.
-`;
+
+${licenseNamesSection}`;
 }
 
 /**
@@ -405,7 +445,7 @@ interface Downloaded {
 }
 
 /** Fetch a fixed URL, rejecting a redirect that lands on a different host. */
-async function fetchVerbatim(url: string): Promise<Downloaded> {
+export async function fetchVerbatim(url: string): Promise<Downloaded> {
   const response = await fetch(url);
 
   if (!response.ok) {
@@ -426,7 +466,7 @@ async function fetchVerbatim(url: string): Promise<Downloaded> {
   };
 }
 
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
 
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -576,28 +616,33 @@ async function main(): Promise<void> {
   const copyleftTimestamp =
     (JSON.parse(copyleftDl.text) as { timestamp?: string }).timestamp ?? "?";
 
+  const licenseNamesSection = licenseNamesSectionOf(readFileSync(PROVENANCE_PATH, "utf8"));
+
   writeFileSync(
     PROVENANCE_PATH,
-    renderProvenance({
-      matrix: {
-        retrievalUrl: OSADL_MATRIX_URL,
-        retrievedAt: matrixDl.retrievedAt,
-        upstreamTimestamp: matrixTimestamp,
-        sha256: matrixSha,
+    renderProvenance(
+      {
+        matrix: {
+          retrievalUrl: OSADL_MATRIX_URL,
+          retrievedAt: matrixDl.retrievedAt,
+          upstreamTimestamp: matrixTimestamp,
+          sha256: matrixSha,
+        },
+        copyleft: {
+          retrievalUrl: OSADL_COPYLEFT_URL,
+          retrievedAt: copyleftDl.retrievedAt,
+          upstreamTimestamp: copyleftTimestamp,
+          sha256: copyleftSha,
+        },
+        scancode: {
+          retrievalUrl: SCANCODE_INDEX_URL,
+          retrievedAt: scancodeDl.retrievedAt,
+          upstreamTimestamp: scancodeDl.lastModified ?? "(no Last-Modified header observed)",
+          sha256: scancodeSha,
+        },
       },
-      copyleft: {
-        retrievalUrl: OSADL_COPYLEFT_URL,
-        retrievedAt: copyleftDl.retrievedAt,
-        upstreamTimestamp: copyleftTimestamp,
-        sha256: copyleftSha,
-      },
-      scancode: {
-        retrievalUrl: SCANCODE_INDEX_URL,
-        retrievedAt: scancodeDl.retrievedAt,
-        upstreamTimestamp: scancodeDl.lastModified ?? "(no Last-Modified header observed)",
-        sha256: scancodeSha,
-      },
-    }),
+      licenseNamesSection,
+    ),
   );
 
   if (scancodeDl.lastModified !== null) {

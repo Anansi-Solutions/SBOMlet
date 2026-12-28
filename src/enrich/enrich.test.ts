@@ -55,19 +55,11 @@ function knownSpdxIds(): Set<string> {
 }
 
 describe("trove classifier -> SPDX map", () => {
-  test("fills the spdx-correct gaps (PSF label, ISCL)", () => {
+  test("maps the PSF and ISCL labels", () => {
     expect(troveToSpdx("License :: OSI Approved :: Python Software Foundation License")).toBe(
-      "Python-2.0",
+      "PSF-2.0",
     );
     expect(troveToSpdx("License :: OSI Approved :: ISC License (ISCL)")).toBe("ISC");
-  });
-
-  test("the bare 'ISC license' label maps to ISC (suffix handling — pexpect false-negative)", () => {
-    // pexpect's PyPI license field is the bare label "ISC license", which
-    // spdx-correct returns null for; the trove map carries it so normalizeRaw
-    // resolves it to ISC instead of dropping the package to unknown.
-    expect(troveToSpdx("ISC license")).toBe("ISC");
-    expect(troveToSpdx("ISC License")).toBe("ISC");
   });
 
   test("maps precise classifiers exactly (MIT/ISC/MPL)", () => {
@@ -75,6 +67,22 @@ describe("trove classifier -> SPDX map", () => {
     expect(troveToSpdx("License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)")).toBe(
       "MPL-2.0",
     );
+  });
+
+  test("maps the CeCILL 2.1 classifier", () => {
+    expect(
+      troveToSpdx(
+        "License :: OSI Approved :: CeCILL-2.1 Free Software License Agreement (CECILL-2.1)",
+      ),
+    ).toBe("CECILL-2.1");
+  });
+
+  test("flags the versionless LGPL classifier LOW", () => {
+    expect(
+      isAmbiguousTroveClassifier(
+        "License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)",
+      ),
+    ).toBe(true);
   });
 
   test("returns undefined for an unknown classifier (never throws)", () => {

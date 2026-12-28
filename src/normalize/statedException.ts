@@ -3,6 +3,15 @@
  * registered SPDX exception id it names, from the words of the registered ids themselves.
  */
 import { CANONICAL_EXCEPTION_ID } from "./spdxCasing";
+import { withoutTrailingZeros } from "./version";
+
+/** An exception a label attaches: `with Classpath Exception`, `-with-LLVM-exception`, `w/ CPE`. */
+const STATED_EXCEPTION = /\bexceptions?\b|\bwith\b|\bw\//i;
+
+/** True when `label` attaches an exception to the license it names. */
+export function statesException(label: string): boolean {
+  return STATED_EXCEPTION.test(label);
+}
 
 /** What a registered exception id names: `GCC-exception-3.1` is the word gcc at version 3.1. */
 export interface RegisteredExceptionTerms {
@@ -15,12 +24,40 @@ export interface RegisteredExceptionTerms {
 /** A version token: `2.0`, `v1.0`, `2005`. */
 const VERSION_TOKEN = /^v?(\d+(?:\.\d+)*)$/;
 
-/** One word or version of a label: `Exception,` is exception, `v1.0` is v1.0. */
-const LABEL_TOKEN = /[a-z0-9]+(?:\.\d+)*/g;
+/**
+ * One word or version of a label, `Exception,` is exception and `v1.0` is v1.0; or a character that
+ * is neither one nor a separator, such as `+`.
+ */
+const LABEL_TOKEN = /[a-z0-9]+(?:\.\d+)*|[^\s\-_,."'“”‘’();:]/gu;
+
+/**
+ * A mark that ends a name, so that what follows it is something else: `linking exception, GPL-3.0`.
+ * The dot of a version or at the very end is none.
+ */
+const LIST_MARK = /[,;:()]|\.(?!\d|\s*$)/;
+
+/** True when `phrase` holds a mark that no name of an exception has. */
+export function holdsListMark(phrase: string): boolean {
+  return LIST_MARK.test(phrase);
+}
+
+/**
+ * A version set off from the exception before it, and nothing after: `Exception, version 2.0`,
+ * `Exception (v2.0)`, `Exception v. 2.0`.
+ */
+const SET_OFF_VERSION =
+  /(?<=\bexceptions?) ?(?:,? ?(?:version|v\.?)? ?(\d+(?:\.\d+)*)|\( ?(?:version|v\.?)? ?(\d+(?:\.\d+)*) ?\))$/i;
+
+/** True when `phrase` is exactly a registered exception id, in any case. */
+export function isExceptionId(phrase: string): boolean {
+  return CANONICAL_EXCEPTION_ID.has(phrase.toLowerCase());
+}
 
 /** A version token without its `v` and trailing `.0` (`v2.0` is 2), or undefined for a word. */
 function versionOf(token: string): string | undefined {
-  return VERSION_TOKEN.exec(token)?.[1]?.replace(/(?:\.0)+$/, "");
+  const version = VERSION_TOKEN.exec(token)?.[1];
+
+  return version === undefined ? undefined : withoutTrailingZeros(version);
 }
 
 /**
@@ -42,41 +79,67 @@ export function registeredExceptionTerms(id: string): RegisteredExceptionTerms {
   return version === undefined ? { words } : { words, version };
 }
 
-const wordsKey = (words: readonly string[]): string => [...words].sort().join(" ");
+/**
+ * The phrases that name the exception `id`, as {@link phraseKey} writes them. With its version:
+ * `classpath exception 2`, `classpath 2 exception`, `classpath 2` and the id itself; without it:
+ * `classpath exception` and `classpath`.
+ */
+function phrasesNaming(id: string): ReadonlySet<string> {
+  const { words, version } = registeredExceptionTerms(id);
+  const name = words.join(" ");
+  const own = id.toLowerCase().split("-").map(withoutTrailingZeros);
+  const unversioned = [`${name} exception`, name, own.filter((word) => word !== version).join(" ")];
+  const versioned = [`${name} exception ${version}`, `${name} ${version} exception`];
 
-const REGISTERED_EXCEPTIONS = [...new Set(CANONICAL_EXCEPTION_ID.values())].map((id) => ({
-  id,
-  ...registeredExceptionTerms(id),
-}));
+  return new Set(
+    version === undefined
+      ? unversioned
+      : [...unversioned, ...versioned, `${name} ${version}`, own.join(" ")],
+  );
+}
 
-/** How many registered ids share each set of words: two for gcc (2.0 and 3.1), one for llvm. */
-const IDS_SHARING_WORDS = REGISTERED_EXCEPTIONS.reduce(
-  (counts, { words }) => counts.set(wordsKey(words), (counts.get(wordsKey(words)) ?? 0) + 1),
-  new Map<string, number>(),
-);
+/** Every phrase that names a registered exception, with the ids it can stand for. */
+const IDS_BY_PHRASE = [...new Set(CANONICAL_EXCEPTION_ID.values())].reduce((byPhrase, id) => {
+  for (const phrase of phrasesNaming(id)) {
+    byPhrase.set(phrase, [...(byPhrase.get(phrase) ?? []), id]);
+  }
+
+  return byPhrase;
+}, new Map<string, readonly string[]>());
 
 /**
- * The one registered exception id `phrase` names, or undefined when it names none or several. An id
- * matches when the phrase holds all its words and, if the phrase states a version, that version is
- * the id's; with no stated version, an id matches only when no other id has its words, so an
- * unversioned GCC exception names neither GCC-exception-2.0 nor GCC-exception-3.1.
+ * The words of `phrase` in their order, without a leading article, a trailing `license` and the
+ * `version` before a number. `the Classpath Exceptions v2.0` is `classpath exception 2`.
+ */
+function phraseKey(phrase: string): string {
+  return Array.from(
+    phrase.toLowerCase().matchAll(LABEL_TOKEN),
+    ([token]) => versionOf(token) ?? token,
+  )
+    .join(" ")
+    .replace(/^(?:the|an?) /, "")
+    .replace(/ licen[cs]e$/, "")
+    .replace(/\bexceptions\b/g, "exception")
+    .replace(/\bv(?:ersion)? (?=\d)/g, "");
+}
+
+/**
+ * The one registered exception id whose name `phrase` is, or undefined when it is none or could be
+ * several: an unversioned GCC exception is neither GCC-exception-2.0 nor GCC-exception-3.1. The
+ * words must stand in the order of the name with no others among them, but for a leading `GNU`. An
+ * exact id names itself.
  */
 export function registeredExceptionNamedBy(phrase: string): string | undefined {
-  const tokens = new Set(
-    Array.from(phrase.toLowerCase().matchAll(LABEL_TOKEN), ([token]) => versionOf(token) ?? token),
-  );
-  const versions = [...tokens].filter((token) => versionOf(token) !== undefined);
-  const matches = REGISTERED_EXCEPTIONS.filter(({ words, version }) => {
-    const stated = versions.filter((v) => !words.includes(v));
+  const exact = CANONICAL_EXCEPTION_ID.get(phrase.toLowerCase());
+  const plain = phrase.replace(/\s+/g, " ").replace(SET_OFF_VERSION, " $1$2");
 
-    if (!words.every((word) => tokens.has(word))) {
-      return false;
-    }
+  if (exact !== undefined || holdsListMark(plain)) {
+    return exact;
+  }
 
-    return stated.length > 0
-      ? version !== undefined && stated.includes(version)
-      : IDS_SHARING_WORDS.get(wordsKey(words)) === 1;
-  });
+  const key = phraseKey(plain);
+  const [id, ...others] =
+    IDS_BY_PHRASE.get(key) ?? IDS_BY_PHRASE.get(key.replace(/^gnu /, "")) ?? [];
 
-  return matches.length === 1 ? matches[0]!.id : undefined;
+  return others.length === 0 ? id : undefined;
 }

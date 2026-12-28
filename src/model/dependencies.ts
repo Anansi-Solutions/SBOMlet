@@ -246,15 +246,9 @@ export function asDependencyVersion(version: string): DependencyVersion {
  * rendered output. "scancode" is appended by the enrichment stage when the intensive ScanCode
  * collector supplies a license the registry could not (or only imprecisely) - see Phase 10; it
  * replays from the committed cache exactly like "registry" does, so it is auditable the same way.
- * "corrected" / "curated" / "override" are reserved.
+ * "curated" / "override" are reserved.
  */
-export type LicenseClaimSource =
-  | "generator"
-  | "corrected"
-  | "curated"
-  | "override"
-  | "registry"
-  | "scancode";
+export type LicenseClaimSource = "generator" | "curated" | "override" | "registry" | "scancode";
 
 export type LicenseClaimKind = "spdx-id" | "name" | "expression";
 
@@ -268,18 +262,18 @@ export interface LicenseClaim {
  * Confidence of a normalized license finding.
  *
  * - "exact": the raw value parsed as a valid SPDX expression verbatim.
- * - "corrected": spdx-correct fixed a sloppy-but-precise value (e.g. "Apache License, Version 2.0"
- *   → Apache-2.0).
+ * - "named": the raw value is a known name of the license, looked up in a table ("Apache License,
+ *   Version 2.0" → Apache-2.0, Debian's "Expat" → MIT).
  * - "none": genuinely unknown - no license could be determined (expression null, impreciseFamily
  *   absent).
  * - "imprecise": an ambiguous license FAMILY label was observed ("BSD", "BSD License", "Apache
- *   Software License") that carries no clause/version, so it is NOT guessed to a precise SPDX id.
- *   It is present-but-needs-clarify: `expression` stays null because a bare family is not a valid
- *   SPDX expression, and the faithful family string is carried on {@link
+ *   Software License") that carries no clause/version, so it stands for no precise SPDX id. It is
+ *   present-but-needs-clarify: `expression` stays null because a bare family is not a valid SPDX
+ *   expression, and the faithful family string is carried on {@link
  *   LicenseFinding.impreciseFamily}. Distinct from "none" - an imprecise finding IS a license, just
  *   an under-specified one a `[[clarify]]` override can disambiguate.
  */
-export type FindingConfidence = "exact" | "corrected" | "none" | "imprecise";
+export type FindingConfidence = "exact" | "named" | "none" | "imprecise";
 
 /**
  * The closed vocabulary of imprecise license-FAMILY tokens: the bare family labels a {@link
@@ -305,8 +299,8 @@ export interface LicenseFinding {
   /** Elected branch as canonical expression; null = unknown or imprecise. */
   elected: CanonicalLicense | null;
   /**
-   * "generator" (exact parse or unknown), "corrected", "registry" (enrichment-appended), "override"
-   * (clarify); "curated" reserved.
+   * "generator" (exact parse, name lookup, or unknown), "registry" (enrichment-appended),
+   * "override" (clarify); "curated" reserved.
    */
   source: LicenseClaimSource;
   confidence: FindingConfidence;
@@ -381,10 +375,6 @@ export interface LicenseFinding {
    * over the KNOWN member). Absent for every finding that is not an os-scope partial.
    */
   unrecognizedTokens?: readonly string[];
-  /**
-   * The raw labels a correction rewrote into `expression`, sorted; only on a "corrected" finding.
-   */
-  correctedFrom?: readonly RawLicense[];
 }
 
 /** A stale-override condition surfaced to the policy engine. */

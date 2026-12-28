@@ -10,8 +10,8 @@
  *      the whole BSD-3 text here), never an id, so it is rejected and falls through to the next
  *      layer.
  *   3. `info.classifiers` "License :: OSI Approved :: X" - a precise trove mapping is HIGH; an
- *      ambiguous classifier (BSD/Apache) yields the label text as raw, tagged LOW for optional
- *      `[[clarify]]` pinning.
+ *      ambiguous classifier (BSD, Apache, LGPL) yields the label text as raw, tagged LOW for
+ *      optional `[[clarify]]` pinning.
  *
  * The resolver returns ONLY the raw string - it never calls parse/correct. normalizeRaw downstream
  * is the single SPDX resolution authority (locked decision). Returns null when no layer yields a
@@ -43,8 +43,8 @@ function resolveFromClassifiers(classifiers: readonly string[]): PypiResolution 
     }
 
     if (isAmbiguousTroveClassifier(classifier)) {
-      // The label after "OSI Approved :: " is the raw correct() resolves downstream ("BSD License"
-      // → BSD-2-Clause), flagged LOW because the classifier alone cannot pin the precise variant.
+      // The label after "OSI Approved :: " is the raw normalizeRaw reads as an imprecise family
+      // ("BSD License" → BSD), flagged LOW because the classifier cannot pin the precise variant.
       const label = classifier.split(" :: ").at(-1) ?? classifier;
 
       return { raw: asRawLicense(label), via: "classifier", confidence: "low" };

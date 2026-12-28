@@ -8,12 +8,12 @@ Copyleft notice rules are configured in .sbomlet.policy.toml.
 
 **Package counts:**
 
-- Total packages: 426
+- Total packages: 424
 - apk: 17
-- npm: 408
+- npm: 406
 - pypi: 1
-- Production packages: 15
-- Development-only packages: 411
+- Production packages: 14
+- Development-only packages: 410
 - Container packages: 19
 - Unknown license: 0
 
@@ -57,7 +57,6 @@ _Non-blocking: 10 target warning(s). Detailed under Warnings._
 | array-find-index      | npm       | 1.0.2   | MIT               | .       |
 | smol-toml             | npm       | 1.7.1   | BSD-3-Clause      | .       |
 | spdx-compare          | npm       | 1.0.0   | MIT               | .       |
-| spdx-correct          | npm       | 3.2.0   | Apache-2.0        | .       |
 | spdx-exceptions       | npm       | 2.5.0   | CC-BY-3.0         | .       |
 | spdx-expression-parse | npm       | 3.0.1   | MIT               | .       |
 | spdx-expression-parse | npm       | 4.0.0   | MIT               | .       |
@@ -183,7 +182,6 @@ _Non-blocking: 10 target warning(s). Detailed under Warnings._
 | @types/nlcst                                      | npm       | 2.0.3   | MIT                  | .       |
 | @types/node                                       | npm       | 25.9.2  | MIT                  | .       |
 | @types/pluralize                                  | npm       | 0.0.29  | MIT                  | .       |
-| @types/spdx-correct                               | npm       | 3.1.3   | MIT                  | .       |
 | @types/spdx-expression-parse                      | npm       | 4.0.0   | MIT                  | .       |
 | @types/spdx-satisfies                             | npm       | 6.0.0   | MIT                  | .       |
 | @types/unist                                      | npm       | 3.0.3   | MIT                  | .       |

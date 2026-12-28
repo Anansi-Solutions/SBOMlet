@@ -318,8 +318,10 @@ comment = "Both padding helpers are pulled in transitively and never reached at 
 #                                  expression is the reading you stand behind
 #   declared-more-complete         the package's own metadata names licenses
 #                                  the scan cannot see
-#   dual-license-choice            the package offers a choice; the expression
-#                                  records the one taken
+#   dual-license-choice            the package offers a choice that a source
+#                                  reads as all licenses applying, such as the
+#                                  label "MIT/Apache-2.0"; the expression
+#                                  restores the choice ("Apache-2.0 OR MIT")
 #   license-not-found              no source states a license; the expression
 #                                  comes from evidence outside detection
 #   scan-found-additional-content  the scan sees further licenses that do

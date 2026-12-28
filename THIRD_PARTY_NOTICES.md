@@ -630,12 +630,6 @@ License: MIT
 
 - Copyright (c) Microsoft Corporation
 
-### @types/spdx-correct@3.1.3
-
-License: MIT
-
-- Copyright (c) Microsoft Corporation
-
 ### @types/spdx-expression-parse@4.0.0
 
 License: MIT
@@ -1974,13 +1968,6 @@ License: MIT
 License: MIT
 
 - Copyright (c) 2015 Kyle E. Mitchell
-
-### spdx-correct@3.2.0
-
-License: Apache-2.0
-
-- Copyright (c) 2015 Kyle E. Mitchell
-- Copyright spdx-correct.js contributors
 
 ### spdx-exceptions@2.5.0
 
