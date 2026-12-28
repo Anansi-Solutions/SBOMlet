@@ -79,7 +79,9 @@ regenerates and the committed bytes differ.
   the OS packages stale until the maintainer reruns the scan; the digest pin
   makes the staleness visible at regenerate time but does not refresh it. The
   OS scope is informational by policy (the deny terminal, ADR-0013, stays
-  above it): expected base-image copyleft is satisfied by shipping the image.
+  above it): expected base-image copyleft is satisfied by shipping the image
+  (corrected by [ADR-0029](0029-system-copyleft-summary.md): whoever distributes
+  the image has to make the source available).
 - **Neutral:** a digest-pinned committed SBOM is the shape a build CI would
   attest. The consume path (`consumeDockerOsSbom`) ingests pre-made syft
   SBOMs without running Docker locally. Produce it from a single-arch image
