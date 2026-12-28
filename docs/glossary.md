@@ -171,7 +171,7 @@ A licence the data names only by family — "BSD", "Apache" — with no clause o
 version, so it can't be turned into a precise SPDX id without guessing. The tool
 records it as imprecise and flags it for a human to pin down with a
 [clarify](#policy-lanes) override. A family can stand beside a precise licence
-that another source states; both then apply, unless every alternative the precise
+that another source or the same label states; both then apply, unless every alternative the precise
 licence offers holds a licence of that family: `MIT AND GPL-2.0-only` already
 states a bare `GPL`.
 
@@ -211,7 +211,8 @@ recognized as a licence is kept too, shown as `MIT (+ Custom License)`.
 
 The text of a [claim](#license-claim), without its source: `MIT`, `BSD License`.
 On its own it reads as a licence expression, as an
-[imprecise family](#imprecise-family), or as neither. `readLabel`
+[imprecise family](#imprecise-family), as a combination of the two or of several
+families that all apply (`MIT and BSD`), or as none of these. `readLabel`
 (`src/normalize/label/index.ts`) does the reading.
 
 ### merge

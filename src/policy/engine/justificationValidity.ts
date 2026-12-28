@@ -9,8 +9,9 @@
  *
  * Every predicate reads the licences a lane's members resolve to. A member naming no licence ("Dual
  * License") weighs on nothing, and one naming only a family ("BSD") weighs only on an entry that
- * adopts the declared claim. A lane that stopped reporting what the entry recorded is the staleness
- * precondition's business, decided before any of this runs.
+ * adopts the declared claim. A family that a label joins to other names ("MIT and BSD") weighs on
+ * every entry, since recording the label records both. A lane that stopped reporting what the entry
+ * recorded is the staleness precondition's business, decided before any of this runs.
  */
 
 import parseSpdx from "spdx-expression-parse";
@@ -30,6 +31,7 @@ import {
 } from "../../normalize/expression";
 import { coversFamily, isInFamily } from "../../normalize/family";
 import { readLabel } from "../../normalize/label";
+import { partsOf } from "../../findings/labelParts";
 import { accountsFor } from "../../findings/overrides";
 import { JUSTIFICATION_LANES, type DetectedSource, type Justification } from "../schema/clarify";
 import type { ObservedSignal } from "../../findings/signals";
@@ -74,16 +76,25 @@ function unnecessary(detail: string, justification: Justification): Justificatio
   };
 }
 
-/** Every lane member the normalizer reads as a precise expression, in lane order. */
+/** Every precise expression a lane member states, in lane order. */
 function preciseMembers(lane: ReadonlyArray<RawLicense>): CanonicalLicense[] {
-  return lane.map(readLabel).flatMap((r) => (r.kind === "license" ? [r.expression] : []));
+  return lane
+    .flatMap((member) => partsOf(readLabel(member)))
+    .flatMap((part) => (part.kind === "license" ? [part.expression] : []));
 }
 
 /** Every family a lane member names without a version, in lane order. */
 function familiesOf(lane: ReadonlyArray<RawLicense>): LicenseFamily[] {
-  const families = lane.map(readLabel).flatMap((r) => (r.kind === "family" ? [r.family] : []));
+  const families = lane
+    .flatMap((member) => partsOf(readLabel(member)))
+    .flatMap((part) => (part.kind === "family" ? [part.family] : []));
 
   return [...new Set(families)];
+}
+
+/** The families a lane member joins to other names in one label. */
+function joinedFamiliesOf(lane: ReadonlyArray<RawLicense>): LicenseFamily[] {
+  return familiesOf(lane.filter((member) => readLabel(member).kind === "combination"));
 }
 
 /** The SPDX leaf ids across some expressions; an unparseable one contributes none. */
@@ -116,12 +127,30 @@ function sameLeaves(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...a].every((id) => b.has(id));
 }
 
+/** Whether `choice` offers every one of `licences`, a licence of each family, and no other. */
+function offersExactly(
+  choice: ReadonlySet<string>,
+  licences: ReadonlySet<string>,
+  families: ReadonlyArray<LicenseFamily>,
+): boolean {
+  const offered = [...choice];
+
+  return (
+    [...licences].every((licence) => choice.has(licence)) &&
+    families.every((family) => offered.some((licence) => isInFamily(licence, family))) &&
+    offered.every(
+      (licence) => licences.has(licence) || families.some((family) => isInFamily(licence, family)),
+    )
+  );
+}
+
 /**
  * Whether the declared claims, taken together, join exactly the licences of `choice`, each with its
- * exception. A claim that offers that very choice says nothing against it.
+ * exception, and one of each family. A claim that offers that very choice says nothing against it.
  */
 function joinsChoice(
   declared: ReadonlyArray<CanonicalLicense>,
+  families: ReadonlyArray<LicenseFamily>,
   choice: ReadonlyArray<string>,
 ): boolean {
   const offered = new Set(choice);
@@ -144,7 +173,7 @@ function joinsChoice(
     licences.forEach((licence) => joined.add(licence));
   }
 
-  return joined.size === 0 || sameLeaves(joined, offered);
+  return joined.size + families.length === 0 || offersExactly(offered, joined, families);
 }
 
 /**
@@ -167,8 +196,10 @@ function dualLicenseChoice(
 
   const chosen = leavesOf(choice);
   const scanned = leavesOf(preciseMembers(signal.intensive));
+  const scannedFamilies = joinedFamiliesOf(signal.intensive);
+  const isScanned = scanned.size + scannedFamilies.length > 0;
 
-  if (scanned.size > 0 && !sameLeaves(chosen, scanned)) {
+  if (isScanned && !offersExactly(chosen, scanned, scannedFamilies)) {
     return invalid(
       `the in-depth scan reads "${signal.intensive.join(", ")}", not the recorded choice`,
       rule.justification,
@@ -176,9 +207,10 @@ function dualLicenseChoice(
   }
 
   const claims = preciseMembers(signal.registry);
-  const declarationJoins = claims.some((claim) => claim.includes(" AND "));
+  const families = joinedFamiliesOf(signal.registry);
+  const declarationJoins = families.length > 0 || claims.some((claim) => claim.includes(" AND "));
 
-  if ((scanned.size === 0 || declarationJoins) && !joinsChoice(claims, choice)) {
+  if ((!isScanned || declarationJoins) && !joinsChoice(claims, families, choice)) {
     return invalid(
       `the declared claim "${signal.registry.join(", ")}" does not join exactly the licences of ` +
         `the recorded "${rule.expression}"`,
@@ -213,8 +245,11 @@ function scanOverdetection(
   }
 
   const recorded = leavesOf([rule.expression]);
+  const reportsMore =
+    [...scanned].some((id) => !recorded.has(id)) ||
+    joinedFamiliesOf(signal.intensive).some((family) => !coversFamily(rule.expression, family));
 
-  return [...scanned].some((id) => !recorded.has(id))
+  return reportsMore
     ? OK
     : unnecessary(
         "the in-depth scan reports no licence outside the recorded expression",
@@ -224,15 +259,18 @@ function scanOverdetection(
 
 /**
  * The entry adopts the scan's reading, so the recorded expression has to account for every licence
- * the scan reads. One it does not cover disproves the adoption.
+ * the scan reads and every family it joins to one. One it does not cover disproves the adoption.
  */
 function adoptsScanReading(
   rule: JustifiedExpression,
   signal: ObservedSignal,
 ): JustificationValidity {
-  const unaccounted = preciseMembers(signal.intensive).filter(
-    (member) => !accountsFor(rule.expression, member),
-  );
+  const unaccounted = [
+    ...preciseMembers(signal.intensive).filter((member) => !accountsFor(rule.expression, member)),
+    ...joinedFamiliesOf(signal.intensive).filter(
+      (family) => !coversFamily(rule.expression, family),
+    ),
+  ];
 
   return unaccounted.length === 0
     ? OK

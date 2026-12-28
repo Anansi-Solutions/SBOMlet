@@ -3,22 +3,24 @@
  * they are joined. The word `or` offers a choice; the word `and` and the marks `,` `;` `&` `/` say
  * that every license applies, the reading that drops no obligation.
  */
-import { type CanonicalLicense } from "../../model/dependencies";
 import { isWebAddress } from "./licenseAddress";
 import { VERSION_AHEAD } from "./version";
+import type { CanonicalLicense, LicenseFamily } from "../../model/dependencies";
 
 /** The operator that joins two licenses. */
 type Operator = "AND" | "OR";
 
-/** The licenses a label joins, in its order, and the operator that joins them all. */
+/** The licenses and families a label joins, in its order, and the operator that joins them all. */
 export interface JoinedLicenses {
   licenses: readonly CanonicalLicense[];
+  families: readonly LicenseFamily[];
   operator: Operator;
 }
 
-/** What one name says on its own: a null expression is no precise license. */
+/** What one name says on its own: a license, a family, or neither. */
 interface NameReading {
   expression: CanonicalLicense | null;
+  impreciseFamily?: LicenseFamily;
   /** `generator` when the name already is an SPDX expression. */
   source: string;
 }
@@ -121,40 +123,52 @@ function operatorsWithin(run: string, license: CanonicalLicense, source: string)
   return expressionOperators(stated).map(operatorOf);
 }
 
-/** The licenses of a text, and every operator between them. */
+/** The licenses and families of a text, and every operator between them. */
 interface Reading {
   licenses: readonly CanonicalLicense[];
+  families: readonly LicenseFamily[];
   operators: Operator[];
 }
 
-/** The reading of one run of parts as one name, or undefined when it names no precise license. */
+/** The reading of one run of parts as one name, or undefined when it names no license or family. */
 function readingOf(run: string, read: ReadName): Reading | undefined {
   if (!closesParentheses(run)) {
     return undefined;
   }
 
-  const { expression, source } = read(run);
+  const { expression, source, impreciseFamily } = read(run);
 
-  return expression === null
-    ? undefined
-    : { licenses: [expression], operators: operatorsWithin(run, expression, source) };
+  if (expression === null) {
+    return impreciseFamily === undefined
+      ? undefined
+      : { licenses: [], families: [impreciseFamily], operators: [] };
+  }
+
+  return {
+    licenses: [expression],
+    families: [],
+    operators: operatorsWithin(run, expression, source),
+  };
 }
 
 /** `reading` and then `next`, joined by `operator`. */
 function joinedTo(reading: Reading, operator: Operator, next: Reading): Reading {
   return {
     licenses: [...reading.licenses, ...next.licenses],
+    families: [...reading.families, ...next.families],
     operators: [...reading.operators, operator, ...next.operators],
   };
 }
 
-/** Those of `readings` with the fewest licenses, one of each set of licenses and operators. */
+/** Those of `readings` with the fewest names, one of each set of names and operators. */
 function fewestOf(readings: readonly Reading[]): Reading[] {
   const fewest = Math.min(...readings.map(({ operators }) => operators.length));
-  const keyOf = ({ licenses, operators }: Reading): string => {
+  const keyOf = ({ licenses, families, operators }: Reading): string => {
     const ids = licenses.flatMap((license) => license.split(/[()]| (?:AND|OR) /));
 
-    return [ids, operators].map((all: string[]) => [...new Set(all)].sort().join()).join("\0");
+    return [ids, families, operators]
+      .map((all: readonly string[]) => [...new Set(all)].sort().join())
+      .join("\0");
   };
 
   return [
@@ -167,11 +181,11 @@ function fewestOf(readings: readonly Reading[]): Reading[] {
 }
 
 /**
- * The readings of `text` with the fewest licenses, of all ways to put its parts together into
- * names: `Zlib and Libpng License/CC0` is that listed name and CC0, not three licenses. Several
- * when they tie on different licenses, none when some part belongs to no name.
+ * The readings of `text` with the fewest names, of all ways to put its parts together into names:
+ * `Zlib and Libpng License/CC0` is that listed name and CC0, not three licenses. Several when they
+ * tie on different licenses or families, none when some part belongs to no name.
  */
-function fewestLicenses(text: string, read: ReadName): Reading[] {
+function fewestNames(text: string, read: ReadName): Reading[] {
   const cuts = cutsOf(text);
 
   if (cuts.length >= MAX_PARTS) {
@@ -208,15 +222,15 @@ function fewestLicenses(text: string, read: ReadName): Reading[] {
 }
 
 /**
- * The licenses `label` joins, each read by `read`. Undefined when it joins none, joins more than
- * eight, is a list cut off by dots, says both that all apply and that one is chosen, can be grouped
- * into different licenses, or has a part that names no precise license or leaves a parenthesis
- * open.
+ * The licenses and families `label` joins, each read by `read`. Undefined when it joins none, joins
+ * more than eight, is a list cut off by dots, says both that all apply and that one is chosen, can
+ * be grouped into different names, or has a part that names no license or family or leaves a
+ * parenthesis open.
  */
 export function joinedLicenses(label: string, read: ReadName): JoinedLicenses | undefined {
   const [reading, ...tied] = ELLIPSIS.test(label.replace(ADDRESS, ""))
     ? []
-    : fewestLicenses(label, read);
+    : fewestNames(label, read);
   const [operator, ...others] = new Set(reading?.operators);
 
   // Eight names have seven operators between them.
@@ -225,5 +239,5 @@ export function joinedLicenses(label: string, read: ReadName): JoinedLicenses | 
     tied.length + others.length > 0 ||
     reading.operators.length >= MAX_JOINED_NAMES
     ? undefined
-    : { licenses: reading.licenses, operator };
+    : { licenses: reading.licenses, families: reading.families, operator };
 }

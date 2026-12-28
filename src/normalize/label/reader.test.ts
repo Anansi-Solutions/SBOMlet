@@ -10,6 +10,7 @@ import { EXCLUDED_NAMES } from "./excludedLicenseNames";
 import { normalizeRaw, statedTerms, type NormalizeResult } from "./reader";
 import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { registeredExceptionTerms } from "./statedException";
+import type { LicenseFamily } from "../../model/dependencies";
 
 /** The source normalizeRaw reports for a value of this class. */
 const sourceOf = (klass: CorpusClass): NormalizeResult["source"] =>
@@ -372,7 +373,7 @@ describe("normalizeRaw — nothing the label states is lost", () => {
     expect(ids.filter((id) => registeredExceptionTerms(id).words.length === 0)).toEqual([]);
   });
 
-  test.each(["Dual MIT/GPL", "MIT/GPL", "CDDL/GPLv2+CE"])(
+  test.each(["Dual MIT/GPL", "CDDL/GPLv2+CE"])(
     "%p names more than one family, so it is unknown",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
@@ -796,12 +797,7 @@ describe("normalizeRaw — text after a hedged family", () => {
   const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
 
   test.each([
-    "BSD-style and SSPL-1.0",
     "BSD-style or CC0",
-    "BSD-style, SSPL-1.0",
-    "BSD-style; CC0",
-    "BSD-style/SSPL-1.0",
-    "BSD-style & CC0",
     "BSD-style + CC0",
     "BSD-style plus CC0",
     "BSD-style with CC0",
@@ -920,7 +916,6 @@ describe("normalizeRaw — joined license names", () => {
   });
 
   test.each([
-    "MIT and BSD",
     "BSD or Apache License, Version 2.0",
     "Public Domain and MIT",
     "Artistic or GPL",
@@ -1031,15 +1026,9 @@ describe("normalizeRaw — joined license names", () => {
     "CDDL/GPLv2+CE",
     "CDDL v1.1 / GPL v2 dual license",
     "Public Domain, MIT",
-    "MIT/BSD",
-    "Intel, BSD",
-    "Intel; BSD",
-    "LGPL/MIT",
-    "ISC/BSD License",
     "Dual MIT/GPL",
     "MIT/ISC-like",
     "MIT, UNLICENSED",
-    "MIT, BSD, (3)",
     "MIT, see LICENSE",
     "MIT/Apache-2.0 for non-commercial use only",
     "Apache-2.0 (MIT, ISC)",
@@ -1279,6 +1268,67 @@ describe("normalizeRaw — joined license names", () => {
 
     expect(normalizeRaw(asRawLicense(`${four} and ${four}`)).expression).not.toBeNull();
     expect(normalizeRaw(asRawLicense(`${four} and ${four}/CC0`))).toEqual(UNKNOWN);
+  });
+});
+
+describe("normalizeRaw — a family among joined names", () => {
+  const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
+
+  test.each<[string, string | null, LicenseFamily[]]>([
+    ["BSD-style and SSPL-1.0", "SSPL-1.0", ["BSD"]],
+    ["BSD-style, SSPL-1.0", "SSPL-1.0", ["BSD"]],
+    ["BSD-style; CC0", "CC0-1.0", ["BSD"]],
+    ["BSD-style/SSPL-1.0", "SSPL-1.0", ["BSD"]],
+    ["BSD-style & CC0", "CC0-1.0", ["BSD"]],
+    ["MIT and BSD", "MIT", ["BSD"]],
+    ["(MIT and BSD)", "MIT", ["BSD"]],
+    ["License :: OSI Approved :: BSD License, MIT", "MIT", ["BSD"]],
+    ["MIT/BSD", "MIT", ["BSD"]],
+    ["MIT/GPL", "MIT", ["GPL"]],
+    ["LGPL/MIT", "MIT", ["LGPL"]],
+    ["ISC/BSD License", "ISC", ["BSD"]],
+    ["Intel, BSD", "Intel", ["BSD"]],
+    ["MIT, BSD, (3)", "MIT", ["BSD"]],
+    ["MIT, BSD, and Apache 2.0", "Apache-2.0 AND MIT", ["BSD"]],
+    ["GNU Library or Lesser General Public License, MIT", "MIT", ["LGPL"]],
+    ["GPL-3.0 and GPL", "GPL-3.0-only", ["GPL"]],
+    ["BSD and GPL", null, ["BSD", "GPL"]],
+    ["GPL, LGPL, BSD and GPL", null, ["BSD", "GPL", "LGPL"]],
+  ])("%p states %p and the families %p", (raw, expression, families) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      ...UNKNOWN,
+      combination: { expression: expression === null ? null : canon(expression), families },
+    });
+  });
+
+  test("one family stated twice is that family", () => {
+    expect(normalizeRaw(asRawLicense("BSD and BSD License"))).toEqual({
+      ...UNKNOWN,
+      imprecise: true,
+      impreciseFamily: "BSD",
+    });
+  });
+
+  test.each([
+    "MIT and BSD or GPL",
+    "MIT or BSD, GPL",
+    "MIT and/or BSD",
+    "BSD or GPL",
+    "BSD,, MIT",
+    "MIT, BSD, ...",
+    "(MIT and BSD) and (GPL",
+    "BSD with GPL parts",
+    "BSD + MIT",
+  ])("%p stays unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test("a family counts as one of the eight names", () => {
+    const joined = (count: number): NormalizeResult =>
+      normalizeRaw(asRawLicense(["MIT", ...Array<string>(count).fill("BSD")].join(", ")));
+
+    expect(joined(7).combination?.families).toEqual(["BSD"]);
+    expect(joined(8)).toEqual(UNKNOWN);
   });
 });
 

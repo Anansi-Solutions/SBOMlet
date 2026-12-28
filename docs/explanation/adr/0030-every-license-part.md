@@ -51,6 +51,11 @@ another, such as `BSD-3-Clause` beside a registry's "BSD License" tag, would ask
 for a review of a license that no one could name, and an entry accepting
 `GPL-3.0-only` would stop working as soon as a second source said `GPL`.
 
+One label can state several parts too: `MIT and BSD` is MIT and the BSD family
+([ADR-0028](0028-license-names-by-lookup.md)). It gives the finding and the verdict that
+`MIT` and `BSD` give as two claims. A `[[clarify]]` entry still records the label as it
+is written, and has to account for every part of it.
+
 A label that is not recognized as a license is recorded beside the parts, in
 `unrecognizedTokens`. For an application package it makes the license unknown as a
 whole: `expression` is empty and the confidence is `none`, so the package still

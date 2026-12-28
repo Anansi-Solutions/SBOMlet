@@ -106,6 +106,27 @@ describe("a package with a precise license and a family", () => {
   });
 });
 
+describe("a package whose one label joins a license and a family", () => {
+  const claims: LicenseClaim[] = [
+    { raw: asRawLicense("BSD-style and SSPL-1.0"), kind: "name", source: "registry" },
+  ];
+  const joined = annotateFindings(modelWith(undefined, claims), []).model;
+
+  test("the report and the notices show both parts", () => {
+    const report = renderMarkdown(joined);
+
+    expect(report).toContain("| SSPL-1.0 AND BSD (imprecise) |");
+    expect(report.slice(report.indexOf("## Imprecise licenses"))).toContain("two-licenses");
+    expect(renderNotices(joined)).toContain("License: SSPL-1.0 AND BSD (imprecise)\n");
+  });
+
+  test("CycloneDX names the label and states no expression", () => {
+    const [component] = JSON.parse(renderCyclonedx(joined)).components;
+
+    expect(component.licenses).toEqual([{ license: { name: "BSD-style and SSPL-1.0" } }]);
+  });
+});
+
 describe("a package with a known license and an unrecognized label", () => {
   const claimsOf = (...raws: string[]): LicenseClaim[] =>
     raws.map((raw) => ({ raw: asRawLicense(raw), kind: "name", source: "generator" }));

@@ -292,6 +292,12 @@ describe("a justification and the detections it speaks for", () => {
     ).toContain('records "MIT License", which states MIT');
   });
 
+  test("license-not-found rejects a label that joins a licence and a family", () => {
+    expect(
+      expectPolicyError(clarifyWith('{ registry = "MIT and BSD" }', "license-not-found")).message,
+    ).toContain("which states MIT AND BSD (imprecise).");
+  });
+
   test("license-not-found accepts a recorded label that states no licence", () => {
     const policy = parsePolicy(
       clarifyWith('{ registry = "Public Domain", intensive = false }', "license-not-found"),

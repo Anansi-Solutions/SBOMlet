@@ -252,8 +252,8 @@ A value that states an exception is `named` when the license it names before the
 `with` is. When several claims combine, one named claim makes the finding `named`.
 
 A value no list or rule covers is `none`, however close it is to a listed name. So
-is one that names two families (`"MIT/GPL"`) or carries a rider (`"MIT AND
-Commons-Clause"`). A hedged family such as `"BSD-like"` is `imprecise`. A value
+is one that carries a rider (`"MIT AND Commons-Clause"`). A label that joins a license
+and a family (`"MIT/GPL"`) gives what the two would as claims of their own. A hedged family such as `"BSD-like"` is `imprecise`. A value
 with a comparison mark (`<`, `>`, `=`, `≤`, `≥`, `≠`) is `none` too: `"GPL (>=
 2.0)"` states a range of versions, not a
 license, and the tool does not interpret it. An exception the value states is attached only

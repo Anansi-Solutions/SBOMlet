@@ -1,6 +1,7 @@
 import { type } from "arktype";
 
-import { asRawLicense, type CanonicalLicense } from "../../model/dependencies";
+import { asRawLicense, type CanonicalLicense, type RawLicense } from "../../model/dependencies";
+import { conjunctionLabel } from "../../normalize/expression";
 import { recordOf } from "../../validate/record";
 import { readLabel } from "../../normalize/label";
 
@@ -246,6 +247,21 @@ export const JUSTIFICATION_LANES: Readonly<Record<Justification, ReadonlyArray<D
   "scan-overdetection": ["intensive"],
 };
 
+/** The license a recorded label states, with any family beside it; null without a precise one. */
+function statedLicense(label: RawLicense): string | null {
+  const reading = readLabel(label);
+
+  switch (reading.kind) {
+    case "license":
+      return reading.expression;
+    case "combination":
+      return reading.expression === null ? null : conjunctionLabel(reading);
+    case "family":
+    case "unrecognized":
+      return null;
+  }
+}
+
 /**
  * The stated justification against the entry's own `detected` - the self-contained cross-field
  * residue, reported as one accumulated set of entry-relative faults.
@@ -275,11 +291,11 @@ function justificationDetectionProblems(
 
   for (const source of DETECTED_SOURCES) {
     const value = detected[source];
-    const stated = typeof value === "string" ? readLabel(asRawLicense(value)) : undefined;
+    const stated = typeof value === "string" ? statedLicense(asRawLicense(value)) : null;
 
-    if (stated?.kind === "license") {
+    if (stated !== null) {
       problems.push({
-        message: `justification "license-not-found" says no source states a licence, but detected.${source} records "${value}", which states ${stated.expression}. Record the reason the stated licence is wrong instead, or choose the justification that fits.`,
+        message: `justification "license-not-found" says no source states a licence, but detected.${source} records "${value}", which states ${stated}. Record the reason the stated licence is wrong instead, or choose the justification that fits.`,
       });
     }
   }

@@ -336,17 +336,20 @@ parenthetical. Otherwise `readLabel` tries, in order:
    reads as;
 9. for joined names (`normalize/label/joinedNames.ts`), each name on its own by the steps
    above. The word `or` joins them with `OR`; the word `and` and the marks `/`, `,`,
-   `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A mark inside
+   `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A name may be
+   an imprecise family: `MIT/BSD` is MIT and the BSD family, two parts that both
+   apply, and `BSD and GPL` is two families. A mark inside
    a web address, a comma before a version, `or later` or `only`, and the slash of
    `w/` join nothing. A listed name that holds a word or mark of these stays whole,
    whatever stands beside it (`Zlib and Libpng License/CC0` is `CC0-1.0 AND Zlib`):
    of all ways to put the parts together into names, the one with the fewest
-   licenses is taken. One pair of parentheses around the whole label is removed
+   names is taken. One pair of parentheses around the whole label is removed
    first. The label is unknown when it uses `or` beside `and` or a mark between its
-   names, is a list cut off by dots (`MIT, GPL-2.0, ...`), joins more than eight names
-   or holds more than sixteen parts, can be put together into different licenses
-   equally well, or has a part that is unknown, imprecise, or holds only one of a pair
-   of parentheses. The `and` and `or` of a part that is an SPDX expression count too,
+   names or offers a family as a choice (`MIT or BSD`), is a list cut off by dots
+   (`MIT, GPL-2.0, ...`), joins more than eight names or holds more than sixteen parts,
+   can be put together into different names equally well, or has a part that is unknown,
+   has an exception that names no registered one (`GPL 2 with linking exception, CC0`), or
+   holds only one of a pair of parentheses. The `and` and `or` of a part that is an SPDX expression count too,
    also those that simplifying it removes (`ISC/GPL-3.0 and MIT or MIT` is unknown);
 10. otherwise unknown.
 
@@ -373,7 +376,8 @@ it cannot see.
 Combining a package's claims keeps partial knowledge honest. Distinct normalized
 expressions AND-combine, since every asserted obligation applies. A family that
 another claim names is kept beside them, and so is every further family: `MPL-2.0`
-and `GPL` give a finding with both parts, in whichever order they come. The
+and `GPL` give a finding with both parts, in whichever order they come. A label that
+states several parts counts as that many claims: `MPL-2.0 and GPL` gives the same. The
 finding's `expression` is then empty, because it would state less than the whole
 license. A family adds nothing when every alternative of the precise part holds a
 license of it: `GPL-3.0-only` and `GPL` give `GPL-3.0-only`, while

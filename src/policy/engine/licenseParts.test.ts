@@ -6,6 +6,7 @@ import {
   LABEL_PAIRS,
   LABEL_TRIPLES,
   ordersOf,
+  UNKNOWN_LABELS,
 } from "../../../test/generatedClaimSets";
 import { mixedFinding } from "../../../test/mixedFindingSupport";
 import {
@@ -353,6 +354,25 @@ describe("system copyleft tables - a family beside a precise license", () => {
 
     expect(verdict.rule).toBe("compatible[0]");
     expect(acceptedSystemCopyleft(model, policy, verdicts)).toEqual([]);
+  });
+});
+
+describe("evaluate - one label that states a denied license and a family", () => {
+  const verdictUnder = (policy: string): Verdict =>
+    runEngine([multiClaimSpec("demo", ["BSD-style and SSPL-1.0"], [PROJECT])], policy).verdicts[0]!;
+
+  test("fails as the denied license does alone", () => {
+    const verdict = verdictUnder("");
+
+    expect([verdict.status, verdict.rule]).toEqual(["fail", "default:source-available"]);
+    expect(verdict.reason).toContain("SSPL-1.0 AND BSD (imprecise)");
+  });
+
+  test("still warns about the family once the license is exempted", () => {
+    const verdict = verdictUnder(EXEMPT_BUSL.replace("BUSL-1.1", "SSPL-1.0"));
+
+    expect(verdict.status).toBe("warn");
+    expect(verdict.reason).toContain('"BSD (imprecise)" (warn, default:imprecise)');
   });
 });
 
@@ -889,27 +909,51 @@ describe("evaluate - generated claim sets", () => {
     return set.filter((raw) => !isFamilyLabel(raw) || families.includes(raw));
   }
 
-  test.each([
+  const POLICIES = [
     ["no policy", ""],
     ["a license rule", licenseRuleFixture("MPL-2.0")],
     ["a license rule for a copyleft license", licenseRuleFixture("GPL-3.0-only")],
     ["unknown licenses failing", '[unknown]\nhandling = "fail"\n'],
-  ])("a set is judged at least as severely as each of its claims, under %s", (_, policy) => {
-    const sets = [...LABEL_PAIRS, ...LABEL_TRIPLES];
-    const labels = [...new Set(sets.flat())];
-    const alone = new Map(
-      verdictsOf(
-        labels.map((raw) => [raw]),
-        "project",
-        policy,
-      ).map((verdict, index) => [labels[index]!, severityOf(verdict)]),
-    );
-    const together = verdictsOf(sets, "project", policy).map(severityOf);
+  ] as const;
 
-    for (const [index, set] of sets.entries()) {
-      for (const part of partsOf(set)) {
-        expect([set, together[index]! >= alone.get(part)!]).toEqual([set, true]);
+  test.each(POLICIES)(
+    "a joined label is judged as its parts stated separately, under %s",
+    (_, policy) => {
+      const sets = [...LABEL_PAIRS, ...LABEL_TRIPLES].filter((set) =>
+        set.every((raw) => !raw.includes(" OR ") && !UNKNOWN_LABELS.includes(raw)),
+      );
+
+      for (const place of ["project", "container"]) {
+        expect(
+          verdictsOf(
+            sets.map((set) => [set.join(" and ")]),
+            place,
+            policy,
+          ),
+        ).toEqual(verdictsOf(sets, place, policy));
       }
-    }
-  });
+    },
+  );
+
+  test.each(POLICIES)(
+    "a set is judged at least as severely as each of its claims, under %s",
+    (_, policy) => {
+      const sets = [...LABEL_PAIRS, ...LABEL_TRIPLES];
+      const labels = [...new Set(sets.flat())];
+      const alone = new Map(
+        verdictsOf(
+          labels.map((raw) => [raw]),
+          "project",
+          policy,
+        ).map((verdict, index) => [labels[index]!, severityOf(verdict)]),
+      );
+      const together = verdictsOf(sets, "project", policy).map(severityOf);
+
+      for (const [index, set] of sets.entries()) {
+        for (const part of partsOf(set)) {
+          expect([set, together[index]! >= alone.get(part)!]).toEqual([set, true]);
+        }
+      }
+    },
+  );
 });

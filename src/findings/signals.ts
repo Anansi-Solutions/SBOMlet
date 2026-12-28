@@ -16,6 +16,7 @@ import {
 import { coversFamily } from "../normalize/family";
 import { readLabel } from "../normalize/label";
 import { familiesNamedBy } from "./claims";
+import { partsOf } from "./labelParts";
 
 /**
  * What each producing lane reported for a package, as an override records it. The counterpart of
@@ -68,11 +69,9 @@ function rawSignalValues(claims: ReadonlyArray<LicenseClaim>): RawLicense[] {
     .map(asRawLicense);
 }
 
-/** True when this claim on its own normalizes to the family token. */
+/** True when this claim on its own states the family. */
 function yieldsFamily(claim: LicenseClaim, family: LicenseFamily): boolean {
-  const reading = readLabel(claim.raw);
-
-  return reading.kind === "family" && reading.family === family;
+  return familiesNamedBy([readLabel(claim.raw)]).includes(family);
 }
 
 /** One lane's view: its own claims, plus each family token a claim of that lane yields. */
@@ -149,10 +148,10 @@ export function observedExpressions(
   const seen = new Set<CanonicalLicense>();
 
   for (const c of claims) {
-    const reading = readLabel(c.raw);
-
-    if (reading.kind === "license") {
-      seen.add(reading.expression);
+    for (const part of partsOf(readLabel(c.raw))) {
+      if (part.kind === "license") {
+        seen.add(part.expression);
+      }
     }
   }
 

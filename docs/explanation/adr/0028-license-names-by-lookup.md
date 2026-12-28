@@ -101,7 +101,7 @@ cannot be seen: "GPL 2 with Foobar exception" is the GPL family, whatever Foobar
 
 A label no step reads as a whole may join names, such as "MIT and Apache 2.0" or
 "MIT/Apache-2.0". It resolves when it joins at most eight names, and every part
-names a precise license on its own and closes each parenthesis it opens; otherwise
+names a license or a family on its own and closes each parenthesis it opens; otherwise
 it is unknown. One pair of parentheses around the whole label is ignored.
 
 The word "or" is read as `OR`. The word "and" and the marks "/", ",", ";" and "&"
@@ -114,16 +114,24 @@ too for an expression followed by a second name, an address or an exception, as 
 "GPL-3.0 and MIT or MIT (MIT License)". A label that is an SPDX expression as a whole
 is never split; SPDX says how it groups.
 
+A family among the names is kept as a family: "BSD-style and SSPL-1.0" is SSPL-1.0 and
+the BSD family, "BSD and GPL" both families, and neither is written into an SPDX
+expression ([ADR-0030](0030-every-license-part.md)). Leaving the label unknown would
+hide SSPL-1.0 from a deny rule. A license whose exception names no registered one ("GPL 2
+with linking exception, CC0") is not such a name, because its family alone would leave
+out the version and the exception. A family beside "or" ("MIT or BSD") leaves the label
+unknown.
+
 A list cut off by dots ("MIT, GPL-2.0, ...", with "..." or "…", at its end or
 between names) is unknown, because some of its names are missing. Dots after a
 single name ("MIT...") change nothing.
 
 A listed name can hold a word or mark that joins others. Of all ways to put the
-label's parts together into names, the one with the fewest licenses is taken, so a
+label's parts together into names, the one with the fewest names is taken, so a
 listed name stays whole whatever stands beside it. "Zlib and Libpng License/CC0" is
 Zlib and CC0, not Libpng too; "MIT/X11, ISC" is X11 and ISC, as "MIT/X11" is X11;
 "GPL 2 or later/MIT" is GPL-2.0-or-later and MIT. When two such ways name different
-licenses, the label is unknown. So is one of more than sixteen parts.
+licenses or families, the label is unknown. So is one of more than sixteen parts.
 
 A mark inside a web address, a comma before a version, "or later" or "only", and the
 slash of "w/" join nothing.
@@ -131,7 +139,7 @@ slash of "w/" join nothing.
 Some packages write "and" or a mark where they offer a choice, and the label does
 not say which is meant. Reading it as both licenses drops no obligation, and a
 `[[clarify]]` entry justified `dual-license-choice` can state the choice, as long as
-it offers exactly the licenses the label joins
+it offers exactly the licenses the label joins, and for each family a license of it
 ([policy reference](../../reference/policy.md#justification--the-closed-set)). "+"
 is not read this way: after a version it grants later ones.
 
@@ -155,6 +163,11 @@ resolved table is committed, so new data shows as a diff of the names it changes
   detected.registry records "MIT/Apache-2.0", which states Apache-2.0 AND MIT.` Drop
   the entry if the new reading is right. If the label means a choice, change the
   justification to `dual-license-choice` and the expression to that choice.
+- **Bad / cost:** a label that joins a family to other names now has their verdicts, not
+  the one for an unknown license. It can be stricter: "BSD-style and SSPL-1.0" fails a
+  rule that denies SSPL-1.0. It can also be milder: "MIT and BSD" warns as an imprecise
+  BSD where `[unknown] handling = "fail"` failed it. A `license-not-found` entry that records
+  such a label with a precise license in it is rejected as above.
 - **Bad / cost:** two justifications are checked more strictly, and an entry that
   fails is `clarify:invalid[i]`. A `dual-license-choice` entry is invalid when the
   label is a single license or joins others than the recorded ones. A

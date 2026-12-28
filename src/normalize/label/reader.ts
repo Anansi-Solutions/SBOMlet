@@ -1,5 +1,5 @@
 /**
- * Reads one license label: raw text → SPDX expression, license family, or neither.
+ * Reads one license label: raw text → SPDX expression, license family, both, or neither.
  *
  * Steps per label: raw → exact SPDX parse → this project's own names → web address →
  * imprecise-family intercept → literal fixups → SPDX's license names → use-restriction and hedge
@@ -17,6 +17,7 @@ import parse from "spdx-expression-parse";
 
 import {
   asRawLicense,
+  compareCodeUnits,
   type CanonicalLicense,
   type LicenseFamily,
   type RawLicense,
@@ -25,7 +26,7 @@ import { canonicalizeExpression, renderNode, type ExpressionNode } from "../expr
 import { expressionInFamily } from "../family";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense, namesSomethingElse } from "./labelGuards";
-import { expressionOperators, joinedLicenses } from "./joinedNames";
+import { expressionOperators, joinedLicenses, type JoinedLicenses } from "./joinedNames";
 import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licenseAddress";
 import { type LicenseMention, mentionFinder, wordsOf } from "./licenseMentions";
 import {
@@ -343,6 +344,14 @@ function singleLicense(expression: string): { license: string; plus?: true } | u
   return node.plus ? { license: node.license, plus: true } : { license: node.license };
 }
 
+/** The parts of a label that joins names, one of them at least a family; all of them apply. */
+export interface CombinedParts {
+  /** The precise licenses joined by AND; null when every name is a family. */
+  readonly expression: CanonicalLicense | null;
+  /** Distinct and sorted; two at least when `expression` is null. */
+  readonly families: readonly LicenseFamily[];
+}
+
 /**
  * Result of normalizing one raw license string. An imprecise result carries `imprecise: true` +
  * `impreciseFamily` with `expression` null: an ambiguous family label is present-but-imprecise,
@@ -357,6 +366,8 @@ export interface NormalizeResult {
   source: "generator" | "named";
   imprecise?: true;
   impreciseFamily?: LicenseFamily;
+  /** Set for a label that joins a family to other names; `expression` is then null. */
+  combination?: CombinedParts;
 }
 
 const UNKNOWN_RESULT: NormalizeResult = { expression: null, source: "generator" };
@@ -576,22 +587,47 @@ function readWhole(name: string): NormalizeResult {
 }
 
 /**
- * The expression a label of joined license names states: `MIT and Apache 2.0` and `MIT/Apache-2.0`
- * are `Apache-2.0 AND MIT`. Unknown when {@link joinedLicenses} finds none.
+ * The reading of `name` as one of several joined names. A license whose exception names no
+ * registered id is unknown here: its family alone would leave out what the label says of it.
+ */
+function readAmongOthers(name: string): NormalizeResult {
+  const reading = readWhole(name);
+
+  return reading.imprecise && statesException(name) ? UNKNOWN_RESULT : reading;
+}
+
+/** The result for names that are joined by one operator. */
+function joinedResult({ licenses, families, operator }: JoinedLicenses): NormalizeResult {
+  const text = licenses.map((license) => `(${license})`).join(` ${operator} `);
+  const expression = text === "" ? null : canonicalizeExpression(asRawLicense(text));
+
+  if (families.length === 0) {
+    return { expression, source: "named" };
+  }
+
+  if (operator === "OR") {
+    return UNKNOWN_RESULT;
+  }
+
+  const distinct = [...new Set(families)].sort(compareCodeUnits);
+
+  return expression === null && distinct.length === 1
+    ? familyResult(distinct[0])
+    : { ...UNKNOWN_RESULT, combination: { expression, families: distinct } };
+}
+
+/**
+ * What a label of joined names states: `MIT and Apache 2.0` and `MIT/Apache-2.0` are `Apache-2.0
+ * AND MIT`, and `MIT/BSD` is MIT and the BSD family. Unknown when {@link joinedLicenses} finds
+ * none.
  */
 export function readJoinedNames(label: string): NormalizeResult {
   const joined =
     label.length > MAX_LABEL_LENGTH
       ? undefined
-      : joinedLicenses(withoutEnclosingPair(label), readWhole);
+      : joinedLicenses(withoutEnclosingPair(label), readAmongOthers);
 
-  if (joined === undefined) {
-    return UNKNOWN_RESULT;
-  }
-
-  const text = joined.licenses.map((license) => `(${license})`).join(` ${joined.operator} `);
-
-  return { expression: canonicalizeExpression(asRawLicense(text)), source: "named" };
+  return joined === undefined ? UNKNOWN_RESULT : joinedResult(joined);
 }
 
 /**
