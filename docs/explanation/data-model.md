@@ -221,13 +221,13 @@ run; without `--policy` the field is absent.
 
 | Field                  | Type                 | Meaning                                                                                                                                                                              |
 | ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `expression`           | `string \| null`     | Full normalized SPDX expression, the package's whole license. `null` means unknown or imprecise — an [imprecise family](../glossary.md#imprecise-family) is not a valid SPDX expression and is never emitted as one. |
+| `expression`           | `string \| null`     | Full normalized SPDX expression of everything known of the license; only a package of scope `os` can state an unrecognized label beside it. `null` means unknown or imprecise — an [imprecise family](../glossary.md#imprecise-family) is not a valid SPDX expression and is never emitted as one. |
 | `elected`              | `string \| null`     | The elected branch as a rendered canonical string, such as the permissive branch of an `OR`. `null` when unknown or imprecise.                                                       |
 | `source`               | `LicenseClaimSource` | `"generator"` for an exact parse, a name lookup, or unknown, `"scancode"` when a ScanCode assessment became the finding, or `"registry"` or `"override"` for a clarify or builtin. |
 | `confidence`           | `FindingConfidence`  | `"exact" \| "named" \| "none" \| "imprecise"` — see below.                                                                                                                      |
 | `impreciseFamily?`     | `string`             | The faithful ambiguous family label (`"BSD"`, `"Apache"`, `"GPL"`). The leading one when several apply: `"AGPL"`, then one that could be copyleft, then any other. |
 | `impreciseFamilies?`   | `readonly string[]`  | Every family that applies, sorted. Present only when there are several. |
-| `preciseExpression?`   | `string`             | The precise licenses that apply beside a family or an unrecognized label, as one SPDX expression. `expression` is then `null`. |
+| `preciseExpression?`   | `string`             | The precise licenses that apply beside a family, or beside an unrecognized label outside scope `os`, as one SPDX expression. `expression` is then `null`. |
 | `overrideRule?`        | `string`             | The citation for a tool-level builtin override that decided this finding, such as `"override:builtin[3]"`. A project `[[clarify]]` keeps its own citation instead, so this is absent for those. |
 | `staleOverride?`       | `StaleOverride`      | Set when a source no longer reports what an override recorded for it. The override is not applied, and the engine fails the gate loudly.                                             |
 | `observedExpression?`  | `string`             | The pre-override observed expression, set when an override rewrote `expression`. The deny terminal reads it so a denied observed license can never be licensed back in.              |
@@ -264,7 +264,8 @@ names none or several, such as `"GPL-2.0 with GCC exception"`, leaves the
 package's license is unknown as a whole, and `expression` is `null`. Either no
 license could be determined, or the claims also hold a label the tool does not
 recognize: `MIT` beside `Custom License` keeps `MIT` on `preciseExpression` and the
-label on `unrecognizedTokens`. `imprecise` means an ambiguous family label was
+label on `unrecognizedTokens`. A package of scope `os` with the same claims keeps
+`MIT` on `expression` and the confidence of that claim. `imprecise` means an ambiguous family label was
 observed, such as `"BSD"`, `"Apache Software License"`, or a bare `"GPL"`, that
 carries no clause or version. The tool does not guess it into a precise SPDX id.
 `expression` stays `null`, because a bare family is not a valid SPDX expression,

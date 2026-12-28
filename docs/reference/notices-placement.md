@@ -53,7 +53,9 @@ early and forge document structure.
 ## Packages with unknown licenses
 
 Every package whose license is not known, or known only in part, is listed here by
-`name@version`. A package without any known license has a note that no text is
+`name@version`. A system package that states a known license beside a label the
+tool does not recognize is not listed, because its license counts as known. A
+package without any known license has a note that no text is
 included. One that states a known license beside a label the tool does not recognize
 is listed after those, with its license as the report shows it
 (`MIT (+ Custom License)`); the texts of its precise licenses are in the appendix.

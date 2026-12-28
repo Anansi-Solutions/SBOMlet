@@ -162,7 +162,8 @@ family gets the imprecise-family lane, and the unrecognized labels together get
 the unknown lane. The most severe verdict decides (fail, warn, suppressed, ok),
 and the reason names every part with its outcome. When two are equally severe,
 a bare `AGPL` is cited first, then the precise part, then a family that could be
-copyleft, then the unrecognized labels. A license held for internal use
+copyleft, then the unrecognized labels, then a permissive family, then a
+`LicenseRef-` reference beside a copyleft license. A license held for internal use
 (`target:internal-use`) is cited before an `AGPL` that passes too, so the hold
 stays listed.
 

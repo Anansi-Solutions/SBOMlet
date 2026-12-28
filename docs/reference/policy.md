@@ -305,6 +305,11 @@ fixed list. `comment` carries anything the list cannot.
 | `scan-more-precise` | The in-depth scan resolves an under-specified declared label to the exact licence. | the scan reports nothing, or the expression no longer accounts for what it reads |
 | `scan-overdetection` | The in-depth scan reports licences from files that do not govern the package. | the scan reports nothing; otherwise never — it becomes unnecessary instead, below |
 
+Under `declared-more-complete`, an expression that stands for a stated family may
+carry an exception no source names, such as
+`GPL-2.0-only WITH Classpath-exception-2.0` for a declared `GPL`; the tool does
+not check it, so the author of the entry vouches for it.
+
 A declared label that joins names with "and", `/`, `,`, `;` or `&` is read as every
 licence applying. When the author meant a choice, state it:
 
@@ -702,9 +707,13 @@ matrix is keyed by one.
 ## `[unknown]`
 
 A table governing packages whose licence could not be determined, whether from
-no claim at all or a value that neither parses nor corrects. Such a value counts
-also beside a known licence, which is judged as well: `GPL-3.0-only` with
-`Custom License` still fails on the GPL. Absent table: defaults to `warn`.
+no claim at all or a value that neither parses nor corrects. In an application
+package such a value counts also beside a known licence, which is judged as well:
+`GPL-3.0-only` with `Custom License` still fails on the GPL. In a system package
+of a container, a value beside a known licence is shown in the report and gets
+no verdict (see
+[A package with several license parts](./dependency-classification.md#a-package-with-several-license-parts)).
+Absent table: defaults to `warn`.
 
 | Field | Type | Required | Meaning |
 |-------|------|----------|---------|

@@ -298,8 +298,9 @@ export function impreciseFamilyLabel(family: LicenseFamily): string {
  */
 export interface LicenseFinding {
   /**
-   * Full canonical SPDX expression, the package's whole license; null = unknown OR imprecise (an
-   * imprecise family is not a valid SPDX expression and must never be emitted as one - see {@link
+   * Full canonical SPDX expression of everything known of the license, which for an `os`-scope
+   * package can stand beside `unrecognizedTokens`; null = unknown OR imprecise (an imprecise family
+   * is not a valid SPDX expression and must never be emitted as one - see {@link
    * FindingConfidence}).
    */
   expression: CanonicalLicense | null;
@@ -320,9 +321,9 @@ export interface LicenseFinding {
   /** Every family that applies, sorted; present ONLY when there are several. */
   impreciseFamilies?: readonly LicenseFamily[];
   /**
-   * The precise licenses that apply beside a family or an unrecognized label, e.g. MPL-2.0 for the
-   * claims "MPL-2.0" and "GPL". `expression` is then null, since it would state less than the
-   * package's whole license.
+   * The precise licenses that apply beside a family, or beside an unrecognized label outside scope
+   * `os`, e.g. MPL-2.0 for the claims "MPL-2.0" and "GPL". `expression` is then null, since it
+   * would state less than the package's whole license.
    */
   preciseExpression?: CanonicalLicense;
   /**

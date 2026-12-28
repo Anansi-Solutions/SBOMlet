@@ -95,7 +95,9 @@ name when `expression` is empty.
   only. This holds for every license of a family, permissive or copyleft.
 - **Bad / cost:** a license with an exception covers its bare family too:
   `GPL-2.0-only WITH Classpath-exception-2.0` with `GPL` is recorded with the
-  exception, although the source that says `GPL` names none.
+  exception, although the source that says `GPL` names none. A `[[clarify]]`
+  expression under `declared-more-complete` can add one in the same way, and the
+  author of the entry vouches for it.
 
 ## See also
 
