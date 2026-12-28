@@ -121,8 +121,8 @@ highest to lowest:
    ([policy.md](./policy.md#as-dependency-of--whose-use-you-judged)).
 
    A license rule accepts only the license it names. When the finding also
-   names a family, the rule settles the precise part and the family is judged
-   on its own (see [A package with several license parts](#a-package-with-several-license-parts)).
+   names a family or a label that is not recognized, the rule settles the
+   precise part and the rest is judged on its own (see [A package with several license parts](#a-package-with-several-license-parts)).
 6. **The target-compatibility lane** — entered only when a target profile
    governs this occurrence *and* the finding has a precise part. The tree
    below.
@@ -139,28 +139,35 @@ highest to lowest:
    copyleft: the package then takes the exemption's warn at tier 1.
 8. **The imprecise-family lane** — entered once for each family the finding
    names, whether or not a precise license stands beside it.
-9. **The unknown lane** — entered when the finding has no expression and isn't
-   imprecise: follows `[unknown]` handling (`warn` or `fail`).
+9. **The unknown lane** — entered when no license is known, and for the labels
+   an application package states beside a known license that the tool does not
+   recognize: follows `[unknown]` handling (`warn` or `fail`).
 10. **Default: ok.**
 
 ### A package with several license parts
 
 The sources of one package can state a precise license and a family, or
-several families: `MPL-2.0` and a bare `GPL`, for example. All of them apply.
+several families: `MPL-2.0` and a bare `GPL`, for example. They can also state a
+label the tool does not recognize as a license, such as `Custom License`. All of
+them apply.
 A family is not a part of its own when every alternative of the precise part
 holds a license of it: `GPL-3.0-only` and a bare `GPL` are judged as
 `GPL-3.0-only`, but `MIT OR GPL-2.0-only` and a bare `GPL` are two parts.
 Tiers 1 to 4 and a `[[compatible]]` package rule decide for the whole package.
 Otherwise each part gets its own verdict: the precise part walks the license
-rules, the target-compatibility lane, the copyleft lane and the defaults, and
-each family gets the imprecise-family lane. The most severe verdict decides
-(fail, warn, suppressed, ok), and the reason names every part with its
-outcome. When two are equally severe, a bare `AGPL` is cited first, then the
-precise part, then a family that could be copyleft.
+rules, the target-compatibility lane, the copyleft lane and the defaults, each
+family gets the imprecise-family lane, and the unrecognized labels together get
+the unknown lane. The most severe verdict decides (fail, warn, suppressed, ok),
+and the reason names every part with its outcome. When two are equally severe,
+a bare `AGPL` is cited first, then the precise part, then a family that could be
+copyleft, then the unrecognized labels.
+
+A package of scope `os` is judged on what is known of its license. Its
+unrecognized labels are shown in the report and get no verdict.
 
 An `[[allow_source_available]]` exemption at tier 1 settles only the license it
-names, so its warn is weighed against the families too, unless a package rule
-accepts the package.
+names, so its warn is weighed against the families and the unrecognized labels
+too, unless a package rule accepts the package.
 
 ### The target-compatibility lane
 
@@ -257,7 +264,9 @@ still never governs `os`-scope packages.
 ### The unknown lane
 
 Follows `[unknown]` handling; a `fail` result applies the same os/development
-downgrades as the copyleft default does. Also entered when the elected
+downgrades as the copyleft default does. A known license beside an unrecognized
+label is judged too, so `GPL-3.0-only` with `Custom License` fails as
+`default:copyleft`, while `MIT` with `Custom License` ends here. Also entered when the elected
 expression still carries a `LicenseRef-`/`DocumentRef-` leaf after election (a
 bare ref, or an `AND` that keeps one alongside a known license) — an opaque
 reference's content is unknowable to the tool, so it is never silently
@@ -298,7 +307,7 @@ surfacing it on the finding).
 
 ## Path index (verified end to end)
 
-The same 66 paths as
+The same 69 paths as
 [report-placement.md](./report-placement.md#path-index-verified-end-to-end),
 one row each, stating the Stage-1/Stage-2 outcome (scope, verdict status,
 rule) instead of the markdown destination — the two tables share one slug
@@ -341,6 +350,9 @@ tables are about slug coverage, not about every classification being unique.
 | `imprecise-copyleft-family` | bare `GPL` app package | `app · warn · default:imprecise-copyleft` |
 | `imprecise-permissive-family` | bare `BSD` app package | `app · warn · default:imprecise` |
 | `unknown-license-counted` | [unknown] handling = "warn", no license | `app · warn · default:unknown` |
+| `unrecognized-label-beside-copyleft-fails` | npm package that declares GPL-3.0-only and a label the tool does not recognize | `app · fail · default:copyleft` |
+| `unrecognized-label-beside-permissive` | same with MIT instead of GPL-3.0-only | `app · warn · default:unknown` |
+| `unrecognized-label-beside-family` | npm package that declares MIT, a bare `GPL` and a label the tool does not recognize | `app · warn · default:imprecise-copyleft` |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | `app · warn · default:unknown` |
 | `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | `app · fail · default:copyleft` |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | `app · fail · target:incompatible` then `app · ok · target:ok` |

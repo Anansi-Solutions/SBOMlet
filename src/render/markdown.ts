@@ -41,6 +41,7 @@
 import {
   compareCodeUnits,
   comparePackages,
+  conjunctionOf,
   DOCKER_IDENTITY_PREFIX,
   purlEcosystem,
   type CanonicalDependencies,
@@ -176,20 +177,7 @@ export function escapeCell(value: string): string {
 
 /** True when at least one part of the license is a family known without a version. */
 function isImprecise(pkg: PackageEntry): boolean {
-  return pkg.finding?.confidence === "imprecise";
-}
-
-/**
- * License cell: the package's license ({@link licenseLabelOf}), then the labels of an os-scope
- * PARTIAL finding that were not recognized, as in `GPL-2.0-only (+ tok, tok)`, so the known
- * obligation AND the remainder are both visible. The tokens arrive deduped and sorted from
- * normalize.
- */
-function licenseCellOf(pkg: PackageEntry): string {
-  const tokens = pkg.finding?.unrecognizedTokens ?? [];
-  const suffix = tokens.length > 0 ? ` (+ ${tokens.join(", ")})` : "";
-
-  return `${licenseLabelOf(pkg)}${suffix}`;
+  return conjunctionOf(pkg.finding).families.length > 0;
 }
 
 /**
@@ -464,7 +452,7 @@ const CONTAINER_TABLE_HEAD = [
 
 /** One container-subsection row: tableRow's four columns, no Used-in. */
 function containerTableRow(pkg: PackageEntry): string {
-  return `| ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseCellOf(pkg))} |`;
+  return `| ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseLabelOf(pkg))} |`;
 }
 
 /**
@@ -559,7 +547,7 @@ function summarySection(
 }
 
 function tableRow(pkg: PackageEntry, usedIn: string): string {
-  return `| ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseCellOf(pkg))} | ${escapeCell(usedIn)} |`;
+  return `| ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseLabelOf(pkg))} | ${escapeCell(usedIn)} |`;
 }
 
 /**
@@ -850,7 +838,7 @@ function verdictRow(group: VerdictGroup, pkg: PackageEntry): string {
   const shownTargets = new Set(group.targets);
   const targets = [...shownTargets].sort(compareCodeUnits).join(", ");
 
-  return `| ${escapeCell(group.rule)} | ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseCellOf(pkg))} | ${escapeCell(targets)} | ${escapeCell(whyCellOf(pkg, shownTargets))} | ${escapeCell(group.reason)} |`;
+  return `| ${escapeCell(group.rule)} | ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseLabelOf(pkg))} | ${escapeCell(targets)} | ${escapeCell(whyCellOf(pkg, shownTargets))} | ${escapeCell(group.reason)} |`;
 }
 
 /**

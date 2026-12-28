@@ -88,6 +88,7 @@ describe("claims of one package - a family its precise license belongs to", () =
       expect(conjunctionOf(findingOf(order.map((raw) => claim(raw))))).toEqual({
         expression: canon(precise),
         families: [family],
+        unrecognizedLabels: [],
       });
     }
   });
@@ -97,6 +98,7 @@ describe("claims of one package - a family its precise license belongs to", () =
       expect(conjunctionOf(findingOf(order.map((raw) => claim(raw))))).toEqual({
         expression: canon("MIT"),
         families: ["GPL"],
+        unrecognizedLabels: [],
       });
     }
   });
@@ -106,8 +108,54 @@ describe("claims of one package - a family its precise license belongs to", () =
       expect(conjunctionOf(findingOf(order.map((raw) => claim(raw))))).toEqual({
         expression: canon("GPL-3.0-only"),
         families: ["BSD"],
+        unrecognizedLabels: [],
       });
     }
+  });
+});
+
+describe("claims of one package - a known license beside an unrecognized label", () => {
+  test("an application package keeps the license, the family and the label", () => {
+    for (const order of ordersOf(["MIT", "GPL", "Custom License", "Other Terms"])) {
+      const finding = findingOf(order.map((raw) => claim(raw)));
+
+      expect(conjunctionOf(finding)).toEqual({
+        expression: canon("MIT"),
+        families: ["GPL"],
+        unrecognizedLabels: ["Custom License", "Other Terms"],
+      });
+      expect(finding.confidence).toBe("none");
+      expect(finding.expression).toBeNull();
+      expect(finding.elected).toBeNull();
+    }
+  });
+
+  test("a label with no known license beside it is unknown, in every scope", () => {
+    for (const isSystemPackage of [false, true]) {
+      expect(findingOf([claim("Custom License")], isSystemPackage)).toEqual({
+        expression: null,
+        elected: null,
+        source: "generator",
+        confidence: "none",
+      });
+    }
+  });
+
+  test("a clarification still has to account for the label", () => {
+    const clarified = (registry: string): LicenseFinding =>
+      annotateFindings(
+        modelOf(pkg("demo", "1.0.0", [claim("GPL-3.0-only"), claim("Custom License")])),
+        [
+          {
+            name: "demo",
+            detected: { registry: asRawLicense(registry) },
+            expression: canon("GPL-3.0-only"),
+          },
+        ],
+      ).model.packages[0]!.finding!;
+
+    expect(clarified("GPL-3.0-only").staleOverride?.unaccounted).toBe("Custom License");
+    expect(widen(clarified("Custom License").expression)).toBe("GPL-3.0-only");
   });
 });
 
@@ -167,17 +215,16 @@ describe("claims of one package - generated sets", () => {
     }
   });
 
-  test("an application package's finding holds the same parts unless a claim is unknown", () => {
+  test("an application package's finding holds the same parts as a system package's", () => {
     for (const set of SETS) {
-      const finding = findingOf(set.map((raw) => claim(raw)));
-      const { expression, families } = conjunctionOf(finding);
+      const claims = set.map((raw) => claim(raw));
+      const finding = findingOf(claims);
+
+      expect(conjunctionOf(finding)).toEqual(conjunctionOf(findingOf(claims, true)));
 
       if (set.some((raw) => UNKNOWN_LABELS.includes(raw))) {
         expect(finding.confidence).toBe("none");
-        expect({ expression, families }).toEqual({ expression: null, families: [] });
-      } else {
-        expect(leavesOf(expression)).toEqual(statedLicenses(set));
-        expect([...families]).toEqual(uncoveredFamiliesIn(set));
+        expect(finding.expression).toBeNull();
       }
 
       expect((finding.observedExpressions ?? []).flatMap(leavesOf).sort()).toEqual(
@@ -290,6 +337,10 @@ describe("a source scan beside a mixed quick check", () => {
     const finding = findingOf([claim("MIT"), scanned("BSD")]);
 
     expect(finding.conflict).toBeUndefined();
-    expect(conjunctionOf(finding)).toEqual({ expression: canon("MIT"), families: ["BSD"] });
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("MIT"),
+      families: ["BSD"],
+      unrecognizedLabels: [],
+    });
   });
 });

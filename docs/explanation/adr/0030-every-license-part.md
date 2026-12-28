@@ -11,7 +11,9 @@ license, the second only a family. A license finding could hold one or the other
 so combining the claims dropped a part. `MPL-2.0` with `GPL` became `MPL-2.0`,
 and a policy entry accepting MPL-2.0 then passed the package although nobody had
 looked at the GPL. `GPL-2.0-only` with `AGPL` lost the AGPL, and with two
-families the one kept depended on the order of the claims.
+families the one kept depended on the order of the claims. A label that no list
+recognizes hid everything beside it: `GPL-3.0-only` with `Custom License` was
+unknown, a warning by default, although `GPL-3.0-only` alone fails.
 
 ## Decision drivers
 
@@ -49,14 +51,21 @@ another, such as `BSD-3-Clause` beside a registry's "BSD License" tag, would ask
 for a review of a license that no one could name, and an entry accepting
 `GPL-3.0-only` would stop working as soon as a second source said `GPL`.
 
+A label that is not recognized as a license is recorded beside the parts, in
+`unrecognizedTokens`. For an application package it makes the license unknown as a
+whole: `expression` is empty and the confidence is `none`, so the package still
+counts as unknown. A system package keeps the `expression` of what is known, as
+before, and its labels are only shown.
+
 Each part gets its own verdict: the precise licenses as before, each family in
-the lane for imprecise families. The most severe one decides, and its reason
-names every part. A `[[compatible]]` entry for a license accepts that license
+the lane for imprecise families, and the unrecognized labels of an application
+package in the lane for unknown licenses. The most severe one decides, and its
+reason names every part. A `[[compatible]]` entry for a license accepts that license
 only; an entry for the package accepts the whole package. Deny rules, stale or
 invalid `[[clarify]]` entries and conflicts still decide for the package.
 
 The report and the notices show every part, as in `MPL-2.0 AND GPL
-(imprecise)`. CycloneDX lists the claims by name instead of an expression.
+(imprecise)` or `GPL-3.0-only (+ Custom License)`. CycloneDX lists the claims by name instead of an expression.
 
 ## Consequences
 
@@ -66,7 +75,7 @@ The report and the notices show every part, as in `MPL-2.0 AND GPL
 - **Neutral:** a package whose claims do not mix keeps its verdict and rows.
 - **Neutral:** a permissive license beside its own family, such as `BSD-3-Clause`
   and `BSD`, used to warn as an imprecise BSD and now passes as `BSD-3-Clause`.
-- **Bad / cost:** some packages that passed now warn or fail until a
+- **Bad / cost:** some packages that passed or warned now warn or fail until a
   `[[clarify]]` entry states their license. A copyleft system package with a
   family beside its license leaves the system copyleft summary for a row of its
   own.

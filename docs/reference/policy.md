@@ -695,8 +695,9 @@ matrix is keyed by one.
 ## `[unknown]`
 
 A table governing packages whose licence could not be determined, whether from
-no claim at all or a value that neither parses nor corrects. Absent table:
-defaults to `warn`.
+no claim at all or a value that neither parses nor corrects. Such a value counts
+also beside a known licence, which is judged as well: `GPL-3.0-only` with
+`Custom License` still fails on the GPL. Absent table: defaults to `warn`.
 
 | Field | Type | Required | Meaning |
 |-------|------|----------|---------|

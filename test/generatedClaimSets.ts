@@ -17,6 +17,10 @@ export const PRECISE_LABELS = [
 
 export const FAMILY_LABELS: LicenseFamily[] = ["AGPL", "Apache", "BSD", "EUPL", "GPL", "LGPL"];
 
+export function isFamilyLabel(label: string): label is LicenseFamily {
+  return FAMILY_LABELS.some((family) => family === label);
+}
+
 export const UNKNOWN_LABELS = ["custom-token-a", "custom-token-b"];
 
 const POOL = [...PRECISE_LABELS, ...FAMILY_LABELS, ...UNKNOWN_LABELS];

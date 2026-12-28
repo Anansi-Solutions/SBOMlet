@@ -3108,10 +3108,9 @@ describe("evaluate — os-scope partial finding", () => {
     expect(verdicts[0].rule).toBe("default:copyleft");
   });
 
-  test("INVARIANT: app-scope [GPL-2.0-only, custom] stays UNKNOWN (no partial, no gate weakening)", () => {
-    // The same mixed claim set in app scope: still unknown. Under unknown=fail it
-    // FAILS as unknown — a partial finding never licenses an app row to a clean
-    // expression.
+  test("app-scope [GPL-2.0-only, custom] fails on the GPL, and its reason names the label", () => {
+    // In app scope the label is judged as well: both parts fail under
+    // unknown=fail, and the known license is the one cited.
     const appMixed: PackageSpec = {
       purl: asPurl("pkg:npm/app-mixed@1.0.0"),
       name: "app-mixed",
@@ -3122,7 +3121,8 @@ describe("evaluate — os-scope partial finding", () => {
     const { verdicts } = runEngine([appMixed], '[unknown]\nhandling = "fail"');
 
     expect(verdicts[0].status).toBe("fail");
-    expect(verdicts[0].rule).toBe("default:unknown");
+    expect(verdicts[0].rule).toBe("default:copyleft");
+    expect(verdicts[0].reason).toContain('"custom (unrecognized)" (fail, default:unknown)');
   });
 });
 

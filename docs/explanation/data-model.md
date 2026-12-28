@@ -225,15 +225,15 @@ run; without `--policy` the field is absent.
 | `elected`              | `string \| null`     | The elected branch as a rendered canonical string, such as the permissive branch of an `OR`. `null` when unknown or imprecise.                                                       |
 | `source`               | `LicenseClaimSource` | `"generator"` for an exact parse, a name lookup, or unknown, `"scancode"` when a ScanCode assessment became the finding, or `"registry"` or `"override"` for a clarify or builtin. |
 | `confidence`           | `FindingConfidence`  | `"exact" \| "named" \| "none" \| "imprecise"` — see below.                                                                                                                      |
-| `impreciseFamily?`     | `string`             | The faithful ambiguous family label (`"BSD"`, `"Apache"`, `"GPL"`). Present only when `confidence` is `"imprecise"`. The leading one when several apply: `"AGPL"`, then one that could be copyleft, then any other. |
+| `impreciseFamily?`     | `string`             | The faithful ambiguous family label (`"BSD"`, `"Apache"`, `"GPL"`). The leading one when several apply: `"AGPL"`, then one that could be copyleft, then any other. |
 | `impreciseFamilies?`   | `readonly string[]`  | Every family that applies, sorted. Present only when there are several. |
-| `preciseExpression?`   | `string`             | The precise licenses that apply beside a family, as one SPDX expression. Present only when `confidence` is `"imprecise"`. |
+| `preciseExpression?`   | `string`             | The precise licenses that apply beside a family or an unrecognized label, as one SPDX expression. `expression` is then `null`. |
 | `overrideRule?`        | `string`             | The citation for a tool-level builtin override that decided this finding, such as `"override:builtin[3]"`. A project `[[clarify]]` keeps its own citation instead, so this is absent for those. |
 | `staleOverride?`       | `StaleOverride`      | Set when a source no longer reports what an override recorded for it. The override is not applied, and the engine fails the gate loudly.                                             |
 | `observedExpression?`  | `string`             | The pre-override observed expression, set when an override rewrote `expression`. The deny terminal reads it so a denied observed license can never be licensed back in.              |
-| `observedExpressions?` | `readonly string[]`  | The set of every observed per-claim precise expression, deduped and sorted. The deny terminal also reads this so a denied member is seen even when an unknown claim made the whole finding unknown. |
+| `observedExpressions?` | `readonly string[]`  | The set of every observed per-claim precise expression, deduped and sorted. The deny terminal also reads this so a denied claim is seen however the claims combine. |
 | `conflict?`            | `AssessmentConflict` | Set when the in-depth ScanCode assessment disagrees with a quick-check claim. Carries the assessed expression and the disagreeing members, and drives a `conflict:scancode` fail. Absent when no ScanCode claim exists or the assessment agrees. |
-| `unrecognizedTokens?`  | `readonly string[]`  | Non-normalizable tokens surfaced for a non-gating `os`-scope partial finding only. Advisory: never enters `expression`, never gates.                                                |
+| `unrecognizedTokens?`  | `readonly string[]`  | The labels not recognized as a license, beside at least one known part. They never enter `expression`. A policy judges them as an unknown license, except for a package of scope `os`. |
 
 ### Why `imprecise` is not `none`
 
@@ -260,9 +260,11 @@ license, and the tool does not interpret it. An exception the value states is at
 when it names exactly one registered SPDX exception id, so `"GPLv2 with
 Classpath Exception"` is `GPL-2.0-only WITH Classpath-exception-2.0`; one that
 names none or several, such as `"GPL-2.0 with GCC exception"`, leaves the
-`imprecise` family of the license, or `none`. `none` means genuinely
-unknown: no license could be determined, `expression` is `null`, and
-`impreciseFamily` is absent. `imprecise` means an ambiguous family label was
+`imprecise` family of the license, or `none`. `none` means the
+package's license is unknown as a whole, and `expression` is `null`. Either no
+license could be determined, or the claims also hold a label the tool does not
+recognize: `MIT` beside `Custom License` keeps `MIT` on `preciseExpression` and the
+label on `unrecognizedTokens`. `imprecise` means an ambiguous family label was
 observed, such as `"BSD"`, `"Apache Software License"`, or a bare `"GPL"`, that
 carries no clause or version. The tool does not guess it into a precise SPDX id.
 `expression` stays `null`, because a bare family is not a valid SPDX expression,
@@ -272,11 +274,12 @@ needs every part reads `conjunctionOf(finding)`.
 
 `imprecise` is its own value, separate from `none`, because an imprecise finding
 is a license, an under-specified one that a `[[clarify]]`
-[override](../glossary.md#policy-lanes) can disambiguate, whereas `none` is the
-absence of any license signal at all. The policy engine routes them differently.
+[override](../glossary.md#policy-lanes) can disambiguate, whereas `none` says
+that at least part of the license is not known at all. The policy engine routes them differently.
 An imprecise family is checked against the `COULD_BE_COPYLEFT_FAMILIES` token set
 and surfaced as a warn, so a [copyleft](../glossary.md#copyleft)-looking family is
-not silently passed; a `none` finding goes to the unknown-handling lane. The tool
+not silently passed; a `none` finding goes to the unknown-handling lane, and
+whatever is known beside it to its own. The tool
 never guesses an id, because reading a bare `"GPL"` as `GPL-3.0-or-later` would
 state a version the package never named. See
 [design-principles](design-principles.md).
@@ -292,13 +295,12 @@ when an override rewrote `expression`, for example a builtin clarify mapping
 `BUSL-1.1` to `MIT`. Without it, an override could license a denied observed
 license back in.
 
-`observedExpressions` carries the full set of per-claim precise expressions. It
-exists because combination makes the whole finding unknown when an unknown claim
-co-exists with a precise denied member such as `BUSL-1.1` or `Elastic-2.0` (both
-[source-available](../glossary.md#source-available), not copyleft). The combined
-`expression` then never shows the denied member, but the deny terminal also walks
-this set, so deny fires no matter how combination rendered the finding, in every
-scope.
+`observedExpressions` carries the full set of per-claim precise expressions, each
+as its claim stated it. Combination simplifies the claims and an override replaces
+the result, so the deny terminal also walks this set. Deny then fires on a denied
+claim such as `BUSL-1.1` or `Elastic-2.0` (both
+[source-available](../glossary.md#source-available), not copyleft) no matter how
+combination rendered the finding, in every scope.
 
 Both fields are only about what deny can see, not about what combination renders,
 so deny stays terminal.

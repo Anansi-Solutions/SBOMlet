@@ -153,6 +153,7 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     expect(conjunctionOf(finding)).toEqual({
       expression: canon("LGPL-2.1-only"),
       families: ["GPL"],
+      unrecognizedLabels: [],
     });
     expect(finding.conflict).toEqual({
       kind: "scancode",
@@ -308,6 +309,7 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     expect(conjunctionOf(finding)).toEqual({
       expression: canon("GPL-3.0-only"),
       families: ["Apache"],
+      unrecognizedLabels: [],
     });
     expect(finding.conflict).toEqual({
       kind: "scancode",

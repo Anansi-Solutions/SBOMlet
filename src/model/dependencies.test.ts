@@ -20,13 +20,18 @@ describe("conjunctionOf", () => {
       confidence: "exact",
     };
 
-    expect(conjunctionOf(finding)).toEqual({ expression: canon("MIT"), families: [] });
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("MIT"),
+      families: [],
+      unrecognizedLabels: [],
+    });
   });
 
   test("a finding known only by its family is that family", () => {
     expect(conjunctionOf(imprecise({ impreciseFamily: "BSD" }))).toEqual({
       expression: null,
       families: ["BSD"],
+      unrecognizedLabels: [],
     });
   });
 
@@ -40,14 +45,23 @@ describe("conjunctionOf", () => {
     expect(conjunctionOf(finding)).toEqual({
       expression: canon("MPL-2.0"),
       families: ["AGPL", "BSD"],
+      unrecognizedLabels: [],
     });
   });
 
   test("an unknown or absent finding has no part", () => {
     const unknown = imprecise({ confidence: "none" });
 
-    expect(conjunctionOf(unknown)).toEqual({ expression: null, families: [] });
-    expect(conjunctionOf(undefined)).toEqual({ expression: null, families: [] });
+    expect(conjunctionOf(unknown)).toEqual({
+      expression: null,
+      families: [],
+      unrecognizedLabels: [],
+    });
+    expect(conjunctionOf(undefined)).toEqual({
+      expression: null,
+      families: [],
+      unrecognizedLabels: [],
+    });
   });
 });
 

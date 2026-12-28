@@ -189,8 +189,8 @@ export const PRECISE_LABEL_FIXUP: ReadonlyMap<string, string> = new Map([
  * Bare SPDX CONNECTIVE tokens. syft tokenizes a compound license ("GPL-2.0-only AND MIT") into
  * SEPARATE component license entries - INCLUDING the bare connective words "AND"/"OR"/"WITH". Those
  * are SYNTAX artifacts, not licenses: they neither normalize nor identify anything, so they must be
- * dropped before claim processing (never an unrecognized token, never forcing the all-or-nothing
- * unknown collapse). Case-insensitive, exact-token only (a real license like "AND-1.0"
+ * dropped before claim processing (never an unrecognized token, never leaving the license unknown
+ * as a whole). Case-insensitive, exact-token only (a real license like "AND-1.0"
  * - hypothetical - would not be a bare "AND"). (Full OR/AND expression RECONSTRUCTION is out of
  * scope; we only drop the bare connectives so they stop polluting the OS render.)
  */
@@ -672,16 +672,11 @@ const UNKNOWN_FINDING: LicenseFinding = {
 /**
  * Combine a package's claims into one finding. Claims are deduped by (kind, raw) - duplicates
  * within one component's licenses[] array (e.g. ["MIT","MIT"]) must not become "MIT AND MIT".
- * Distinct normalized expressions AND-combine (conservative: all asserted obligations apply); any
- * non-normalizable claim makes the whole finding unknown - partial knowledge must not hide an
- * obligation.
+ * Distinct normalized expressions AND-combine (conservative: all asserted obligations apply).
  *
- * SCOPE-AWARE EXCEPTION: for the NON-GATING `os` scope ONLY, a claim set that mixes ≥1 normalizable
- * SPDX member with ≥1 genuinely-unknown ("none") token is NOT forced to unknown. Instead the
- * finding is built from the normalizable members and the unparseable tokens are surfaced on
- * `unrecognizedTokens` for review/rendering - the known GPL/BSD obligation is shown rather than
- * hidden, and the os scope is non-gating so this is safe. Every NON-os scope keeps the strict
- * all-or-nothing → unknown invariant.
+ * A claim that is not recognized as a license leaves the package's license unknown as a whole, with
+ * the known parts kept and the label recorded beside them. A system package (scope `os`) keeps the
+ * finding of its known parts, and its labels are only shown.
  */
 function findingFromClaims(
   claims: ReadonlyArray<LicenseClaim>,
@@ -712,35 +707,37 @@ function findingFromClaims(
   const results = distinct.map((c) => normalizeRaw(c.raw));
   // A genuinely-unknown claim is expression null AND not imprecise (an imprecise family is its own
   // present-but-needs-clarify lane, never an "unrecognized token"). Pair each genuinely-unknown
-  // result with its trimmed raw so the os-partial path can surface the faithful token.
+  // result with its trimmed raw so the finding can surface the faithful token.
   const unknownTokens = distinct
     .map((c, i) => ({ raw: c.raw.trim(), result: results[i]! }))
     .filter(({ result }) => result.expression === null && result.imprecise !== true)
     .map(({ raw }) => raw)
     .filter((raw) => raw !== "");
 
-  if (unknownTokens.length > 0) {
-    const hasNormalizable = results.some((r) => r.expression !== null);
-    const hasImprecise = results.some((r) => r.imprecise === true);
+  const known = combineKnown(results);
 
-    // os-scope partial: build the KNOWN signal (precise OR imprecise) and surface the rest.
-    // Requires ≥1 KNOWN member - a precise license OR an imprecise copyleft/permissive family, so
-    // the could-be-copyleft review hint survives rather than flattening to plain unknown. An os
-    // package with ZERO known members (only public-domain/custom/hash) stays unknown (nothing to
-    // stand on) - exactly the app-scope behavior.
-    if (scope === "os" && (hasNormalizable || hasImprecise)) {
-      const surfaced = [...new Set(unknownTokens)].sort(compareCodeUnits);
-
-      return { ...combineKnown(results), unrecognizedTokens: surfaced };
-    }
-
-    // Every non-os scope (and os with zero known members): conservative all-or-nothing - a
-    // genuinely-unknown claim makes the whole finding unknown so partial knowledge can never hide
-    // an obligation.
-    return UNKNOWN_FINDING;
+  if (unknownTokens.length === 0 || known === UNKNOWN_FINDING) {
+    return known;
   }
 
-  return combineKnown(results);
+  const unrecognizedTokens = [...new Set(unknownTokens)].sort(compareCodeUnits);
+
+  return scope === "os"
+    ? { ...known, unrecognizedTokens }
+    : { ...unknownAsAWhole(known), unrecognizedTokens };
+}
+
+/** The finding of a package whose license is more than what `known` holds. */
+function unknownAsAWhole(known: LicenseFinding): LicenseFinding {
+  const { expression } = conjunctionOf(known);
+
+  return {
+    ...known,
+    expression: null,
+    elected: null,
+    confidence: "none",
+    ...(expression === null ? {} : { preciseExpression: expression }),
+  };
 }
 
 /** The distinct families the labels name without a version, sorted. */
@@ -752,8 +749,8 @@ function familiesNamedBy(results: ReadonlyArray<NormalizeResult>): LicenseFamily
  * Combine every KNOWN part of a result set into one finding: the precise expressions joined by AND,
  * plus each imprecise family they do not cover. A bare `GPL` beside `GPL-3.0-only` states the same
  * license less precisely. The result is the same for every claim order. Genuinely-unknown results
- * (expression null AND not imprecise) are skipped, so the set may still contain the tokens an
- * os-scope partial surfaces.
+ * (expression null AND not imprecise) are skipped; without a known part the result is
+ * UNKNOWN_FINDING itself.
  */
 function combineKnown(results: ReadonlyArray<NormalizeResult>): LicenseFinding {
   const preciseExpressions = results
@@ -993,8 +990,8 @@ export function observedSignalBySource(
  * Every observed per-claim normalized PRECISE expression. Runs normalizeRaw over each claim and
  * collects the non-null precise results, deduped and sorted by compareCodeUnits. Genuinely-unknown
  * and imprecise-family claims contribute nothing (no precise license to deny). The deny terminal
- * consults this set so a denied member is seen even when an unknown claim makes the whole finding
- * unknown. Empty → caller omits the field.
+ * consults this set so a denied claim is seen however the claims combine. Empty → caller omits the
+ * field.
  */
 function observedExpressions(claims: ReadonlyArray<LicenseClaim>): readonly CanonicalLicense[] {
   const seen = new Set<CanonicalLicense>();
@@ -1061,8 +1058,8 @@ function signalMatchesCanonical(signal: ReadonlyArray<RawLicense>, recorded: Raw
  * check above. A member the normalizer reads as no license AND no family - a proprietary/UNLICENSED
  * marker, or any other genuinely-unknown claim - is unaccounted too: it is not one of the recorded
  * values, and it names an obligation a permissive assertion answers for nowhere, so licensing it
- * out would mask exactly the kind of claim the base combiner poisons the whole finding to unknown
- * on.
+ * out would mask exactly the kind of claim that leaves the un-overridden finding unknown as a
+ * whole.
  */
 function unaccountedMember(
   signal: ReadonlyArray<RawLicense>,
@@ -1657,8 +1654,8 @@ export function annotateFindings(
       observedPart !== null &&
       conjunctionOf(overridden).expression !== observedPart;
 
-    // Deny needs every observed claim, also when an unknown one makes the whole finding unknown
-    // - independent of observedExpression above; both feed deny.
+    // Deny needs every claim as it was stated - independent of observedExpression above; both feed
+    // deny.
     const observed = observedExpressions(entry.licenseClaims);
 
     return {

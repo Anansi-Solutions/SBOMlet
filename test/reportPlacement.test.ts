@@ -93,6 +93,9 @@ const PLACEMENT_PATHS = [
   "imprecise-copyleft-family",
   "imprecise-permissive-family",
   "unknown-license-counted",
+  "unrecognized-label-beside-copyleft-fails",
+  "unrecognized-label-beside-permissive",
+  "unrecognized-label-beside-family",
   "licenseref-only-unknown",
   "opaque-alternative-copyleft-fails",
   "opaque-alternative-follows-target",
@@ -2031,6 +2034,138 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       appTableOnly(doc, "## Production dependencies").includes("unknown-lib"),
       slug,
       "it still keeps its inventory row in the Production dependencies app table",
+    );
+  },
+
+  "unrecognized-label-beside-copyleft-fails": () => {
+    const slug = "unrecognized-label-beside-copyleft-fails";
+    const purl = asPurl("pkg:npm/custom-gpl-lib@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            {
+              name: "custom-gpl-lib",
+              purl,
+              license: "GPL-3.0-only",
+              extraLabels: ["Custom License"],
+            },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "fail",
+      "default:copyleft",
+    );
+    assertPlacement(
+      doc.includes("- Unknown license: 1") && !doc.includes("## Imprecise licenses"),
+      slug,
+      "a copyleft license beside a label that is not recognized still counts under Unknown license, and never rows in Imprecise licenses",
+    );
+    assertPlacement(
+      verdictRows(doc, "Blocking", "custom-gpl-lib").some(
+        (cells) => cells[4] === "GPL-3.0-only (+ Custom License)",
+      ) &&
+        appTableOnly(doc, "## Production dependencies").includes("GPL-3.0-only (+ Custom License)"),
+      slug,
+      "its Blocking row and its inventory row name the known license and the label",
+    );
+  },
+
+  "unrecognized-label-beside-permissive": () => {
+    const slug = "unrecognized-label-beside-permissive";
+    const purl = asPurl("pkg:npm/custom-mit-lib@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            { name: "custom-mit-lib", purl, license: "MIT", extraLabels: ["Custom License"] },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "warn",
+      "default:unknown",
+    );
+    assertPlacement(
+      doc.includes("- Unknown license: 1") && !doc.includes("## Imprecise licenses"),
+      slug,
+      "a permissive license beside a label that is not recognized counts under Unknown license, and never rows in Imprecise licenses",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "custom-mit-lib").some(
+        (cells) => cells[4] === "MIT (+ Custom License)",
+      ) && appTableOnly(doc, "## Production dependencies").includes("MIT (+ Custom License)"),
+      slug,
+      "its Warnings row and its inventory row name the known license and the label",
+    );
+  },
+
+  "unrecognized-label-beside-family": () => {
+    const slug = "unrecognized-label-beside-family";
+    const purl = asPurl("pkg:npm/custom-family-lib@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            {
+              name: "custom-family-lib",
+              purl,
+              license: "MIT",
+              extraLabels: ["GPL", "Custom License"],
+            },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "warn",
+      "default:imprecise-copyleft",
+    );
+    assertPlacement(
+      doc.includes("- Unknown license: 1") &&
+        section(doc, "## Imprecise licenses").includes("custom-family-lib"),
+      slug,
+      "a package that also names a family counts under Unknown license and rows in Imprecise licenses",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "custom-family-lib").some(
+        (cells) => cells[4] === "MIT AND GPL (imprecise) (+ Custom License)",
+      ) &&
+        appTableOnly(doc, "## Production dependencies").includes(
+          "MIT AND GPL (imprecise) (+ Custom License)",
+        ),
+      slug,
+      "its Warnings row and its inventory row name the known license and the label",
     );
   },
 

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { asPurl, asRawLicense } from "../../../test/brandTestSupport";
-import { LABEL_PAIRS, LABEL_TRIPLES, ordersOf } from "../../../test/generatedClaimSets";
+import {
+  isFamilyLabel,
+  LABEL_PAIRS,
+  LABEL_TRIPLES,
+  ordersOf,
+} from "../../../test/generatedClaimSets";
 import { mixedFinding } from "../../../test/mixedFindingSupport";
 import {
   licenseRuleFixture,
@@ -14,10 +19,21 @@ import {
   WITHOUT_DEPENDENCY_GRAPHS,
 } from "../../../test/policyTestSupport";
 import { canonicalizeExpression } from "../../normalize/expression";
+import { annotateFindings } from "../../normalize/normalize";
 import { parsePolicy } from "../parse/parse";
-import { acceptedContainerNotices, evaluate, unusedRuleIds } from "./evaluate";
+import {
+  conjunctionOf,
+  type CanonicalDependencies,
+  type LicenseFamily,
+  type Verdict,
+} from "../../model/dependencies";
+import {
+  acceptedContainerNotices,
+  DEV_DOWNGRADE_REASON_SUFFIX,
+  evaluate,
+  unusedRuleIds,
+} from "./evaluate";
 import { acceptedSystemCopyleft, systemCopyleftSummaries } from "./systemCopyleft";
-import type { CanonicalDependencies, LicenseFamily, Verdict } from "../../model/dependencies";
 import type { Policy } from "../schema";
 
 const CONTAINER = "docker:services/api/Dockerfile";
@@ -335,6 +351,73 @@ describe("evaluate - a family the package's precise license belongs to", () => {
   });
 });
 
+describe("evaluate - a known license beside an unrecognized label", () => {
+  const FAIL_ON_UNKNOWN = '[unknown]\nhandling = "fail"\n';
+
+  function verdictOf(claims: string[], policy = "", isDevDependency = false): Verdict {
+    const target = { target: PROJECT, dev: isDevDependency };
+
+    return runEngine([multiClaimSpec("demo", claims, [target])], policy).verdicts[0]!;
+  }
+
+  test.each([
+    [["GPL-3.0-only", "Custom License"], "", "fail", "default:copyleft"],
+    [["AGPL-3.0-only", "SEE LICENSE IN LICENSE.txt"], "", "fail", "default:copyleft"],
+    [["MIT", "Custom License"], "", "warn", "default:unknown"],
+    [["MIT", "Custom License"], FAIL_ON_UNKNOWN, "fail", "default:unknown"],
+    [["MIT", "GPL", "Custom License"], "", "warn", "default:imprecise-copyleft"],
+    [["BSD", "Custom License"], "", "warn", "default:unknown"],
+    [["BUSL-1.1", "Custom License"], "", "fail", "default:source-available"],
+    [["BUSL-1.1", "Custom License"], EXEMPT_BUSL, "warn", "allow_source_available[0]"],
+    [
+      ["GPL-3.0-only", "Custom License"],
+      licenseRuleFixture("GPL-3.0-only"),
+      "warn",
+      "default:unknown",
+    ],
+    [["GPL-3.0-only", "Custom License"], ACCEPT_PACKAGE, "ok", "compatible[0]"],
+    [["LicenseRef-Vendor", "Custom License"], "", "warn", "default:unknown"],
+  ])("%j under %j: %s %s", (claims, policy, status, rule) => {
+    for (const order of ordersOf(claims)) {
+      const verdict = verdictOf(order, policy);
+
+      expect([verdict.status, verdict.rule]).toEqual([status, rule]);
+      expect(verdict.reason).toContain(claims.at(-1)!);
+    }
+  });
+
+  test("an exemption does not lift the failure an unrecognized label asks for", () => {
+    const verdict = verdictOf(["BUSL-1.1", "Custom License"], `${FAIL_ON_UNKNOWN}\n${EXEMPT_BUSL}`);
+
+    expect([verdict.status, verdict.rule]).toEqual(["fail", "default:unknown"]);
+  });
+
+  test("a development dependency's failure is lowered, and the reason still ends with why", () => {
+    const verdict = verdictOf(["MIT", "Custom License"], FAIL_ON_UNKNOWN, true);
+
+    expect(verdict.status).toBe("warn");
+    expect(verdict.reason).toEndWith(DEV_DOWNGRADE_REASON_SUFFIX);
+  });
+
+  test("a system package is judged on what is known", () => {
+    const { verdicts } = runEngine(
+      [osMultiSpec("demo", ["MIT", "Custom License"])],
+      FAIL_ON_UNKNOWN,
+    );
+
+    expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual(["ok", "default:ok"]);
+  });
+
+  test("a license rule that accepts the known license is in use", () => {
+    const { model, policy, verdicts } = runEngine(
+      [multiClaimSpec("demo", ["GPL-3.0-only", "Custom License"], [PROJECT])],
+      licenseRuleFixture("GPL-3.0-only"),
+    );
+
+    expect(unusedRuleIds(policy, model, verdicts, new Set())).toEqual([]);
+  });
+});
+
 describe("evaluate - generated claim sets", () => {
   /** One verdict per claim list, all judged in a single run, with the same package name in each. */
   function verdictsOf(claimLists: readonly string[][], place: string, policy: string): Verdict[] {
@@ -376,4 +459,42 @@ describe("evaluate - generated claim sets", () => {
       }
     },
   );
+
+  const SEVERITY: Verdict["status"][] = ["ok", "suppressed", "warn", "fail"];
+  const severityOf = (verdict: Verdict): number => SEVERITY.indexOf(verdict.status);
+
+  /** The claims of a set, without a bare family that a precise license of the set belongs to. */
+  function partsOf(set: readonly string[]): string[] {
+    const { model } = annotateFindings(
+      makeModel([multiClaimSpec("demo", [...set], [PROJECT])]),
+      [],
+    );
+    const { families } = conjunctionOf(model.packages[0]!.finding);
+
+    return set.filter((raw) => !isFamilyLabel(raw) || families.includes(raw));
+  }
+
+  test.each([
+    ["no policy", ""],
+    ["a license rule", licenseRuleFixture("MPL-2.0")],
+    ["a license rule for a copyleft license", licenseRuleFixture("GPL-3.0-only")],
+    ["unknown licenses failing", '[unknown]\nhandling = "fail"\n'],
+  ])("a set is judged at least as severely as each of its claims, under %s", (_, policy) => {
+    const sets = [...LABEL_PAIRS, ...LABEL_TRIPLES];
+    const labels = [...new Set(sets.flat())];
+    const alone = new Map(
+      verdictsOf(
+        labels.map((raw) => [raw]),
+        "project",
+        policy,
+      ).map((verdict, index) => [labels[index]!, severityOf(verdict)]),
+    );
+    const together = verdictsOf(sets, "project", policy).map(severityOf);
+
+    for (const [index, set] of sets.entries()) {
+      for (const part of partsOf(set)) {
+        expect([set, together[index]! >= alone.get(part)!]).toEqual([set, true]);
+      }
+    }
+  });
 });

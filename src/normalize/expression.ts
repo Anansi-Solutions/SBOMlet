@@ -253,20 +253,26 @@ function asConjunct(text: string): string {
 
 /**
  * A license as a reader sees it, all its parts joined: `MPL-2.0 AND GPL (imprecise)`, or "unknown"
- * without any. Not an SPDX expression as soon as it names a family.
+ * without any. Labels that were not recognized follow, as in `GPL-2.0-only (+ tok, tok)`. Not an
+ * SPDX expression as soon as it names a family or a label.
  */
 export function conjunctionLabel(license: {
   readonly expression: string | null;
   readonly families: readonly LicenseFamily[];
+  readonly unrecognizedLabels?: readonly string[];
 }): string {
-  const { expression, families } = license;
+  const { expression, families, unrecognizedLabels = [] } = license;
   const labels = families.map(impreciseFamilyLabel);
+  const suffix = unrecognizedLabels.length > 0 ? ` (+ ${unrecognizedLabels.join(", ")})` : "";
 
   if (expression === null) {
-    return labels.length === 0 ? "unknown" : labels.join(" AND ");
+    return `${labels.length === 0 ? "unknown" : labels.join(" AND ")}${suffix}`;
   }
 
-  return labels.length === 0 ? expression : [asConjunct(expression), ...labels].join(" AND ");
+  const known =
+    labels.length === 0 ? expression : [asConjunct(expression), ...labels].join(" AND ");
+
+  return `${known}${suffix}`;
 }
 
 /**

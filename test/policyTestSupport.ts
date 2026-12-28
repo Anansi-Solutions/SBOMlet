@@ -507,11 +507,11 @@ export const denyNameFixture = (pattern: string): string =>
 
 // ===========================================================================
 // Deny must see EVERY observed per-claim license, not just the combined finding.
-// In gating (app) scope one unrecognized claim makes the whole finding unknown:
-//   [BUSL-1.1, <custom>] → unknown → a null expression no deny entry can match.
-// So the deny terminal evaluates the SET of all observed per-claim normalized
-// licenses (finding.observedExpressions), and a denied member is seen whether
-// the finding is precise, imprecise or unknown.
+// In gating (app) scope one unrecognized claim leaves the finding unknown as a
+// whole: [BUSL-1.1, <custom>] has a null expression. The deny terminal reads the
+// known part, and the SET of all observed per-claim normalized licenses
+// (finding.observedExpressions), so a denied member is seen whether the finding
+// is precise, imprecise or unknown.
 // ===========================================================================
 
 /** A multi-claim spec (pkgSpec only takes one claim). */
@@ -553,8 +553,8 @@ export const OS_UNKNOWN = osPkgSpec("pkg:apk/alpine/mystery@1.0.0", "mystery", n
 // The os-scope PARTIAL finding evaluates on its KNOWN-member expression.
 // A known copyleft member → applyOsScope → warn (non-gating); a known denied
 // member STAYS terminal (deny is checked before applyOsScope). The
-// unrecognizedTokens themselves never gate (os non-gating). No change to
-// app-scope verdicts (the all-or-nothing → unknown invariant holds there).
+// unrecognizedTokens themselves never gate (os non-gating). In app scope they
+// are judged as an unknown license beside the known members.
 // ===========================================================================
 
 /** A multi-claim os-scope spec (the partial-finding shape). */

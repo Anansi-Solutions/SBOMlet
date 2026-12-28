@@ -9,8 +9,8 @@
  *
  * Honesty rules: every canonical appendix entry carries the exact marker "(canonical SPDX text -
  * package-specific copyright not located)" so fallback gaps are auditable, never silent;
- * unknown-license packages are listed with no text and flagged; an author is rendered as "Author:"
- * attribution, never as a fabricated copyright claim.
+ * unknown-license packages are listed and flagged; an author is rendered as "Author:" attribution,
+ * never as a fabricated copyright claim.
  *
  * Injection posture: every multi-line untrusted block (NOTICE contents, verbatim texts, canonical
  * texts) renders inside a fenced block whose fence is computed longer than the longest backtick run
@@ -28,6 +28,7 @@ import {
   compareCodeUnits,
   comparePackages,
   conjunctionOf,
+  labelsJudgedUnknown,
   type CanonicalDependencies,
   type PackageEntry,
 } from "../model/dependencies";
@@ -160,32 +161,56 @@ function renderPackageSections(sorted: readonly PackageEntry[]): string[] {
   return lines;
 }
 
-/**
- * Unknown-license packages - listed with no text, flagged; the section is omitted entirely when
- * empty.
- */
-function renderUnknownSection(sorted: readonly PackageEntry[]): string[] {
-  const unknown = sorted.filter(isUnknownLicense);
+/** The packages known only in part, each with its known license and the unrecognized labels. */
+function partlyKnownLines(partlyKnown: readonly PackageEntry[]): string[] {
+  if (partlyKnown.length === 0) {
+    return [];
+  }
 
+  return [
+    "These packages state a license, and beside it a label that is not a recognized license, shown after the plus sign. Text is included only for the licenses known precisely:",
+    "",
+    ...partlyKnown.map(
+      (pkg) =>
+        `- ${escapeCell(pkg.name)}@${escapeCell(pkg.version)} — ${escapeCell(licenseLabelOf(pkg))}`,
+    ),
+    "",
+  ];
+}
+
+/** The packages without any known license, flagged as having no text. */
+function whollyUnknownLines(unknown: readonly PackageEntry[]): string[] {
   if (unknown.length === 0) {
     return [];
   }
 
-  const lines: string[] = [
-    "## Packages with unknown licenses",
-    "",
+  return [
     "No license could be determined for these packages; no license text is included:",
     "",
+    ...unknown.map(
+      (pkg) =>
+        `- ${escapeCell(pkg.name)}@${escapeCell(pkg.version)} — unknown license, no text included`,
+    ),
+    "",
   ];
+}
 
-  for (const pkg of unknown) {
-    lines.push(
-      `- ${escapeCell(pkg.name)}@${escapeCell(pkg.version)} — unknown license, no text included`,
-    );
+/** Unknown-license packages; the section is omitted entirely when empty. */
+function renderUnknownSection(sorted: readonly PackageEntry[]): string[] {
+  const listed = sorted.filter(isUnknownLicense);
+
+  if (listed.length === 0) {
+    return [];
   }
 
-  lines.push("");
-  return lines;
+  const isPartlyKnown = (pkg: PackageEntry): boolean => labelsJudgedUnknown(pkg.finding).length > 0;
+
+  return [
+    "## Packages with unknown licenses",
+    "",
+    ...whollyUnknownLines(listed.filter((pkg) => !isPartlyKnown(pkg))),
+    ...partlyKnownLines(listed.filter(isPartlyKnown)),
+  ];
 }
 
 /** SPDX ids + exceptions referenced by the precise part of any finding. */

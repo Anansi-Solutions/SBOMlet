@@ -203,7 +203,8 @@ The tool's conclusion about a package's licence after normalising and combining
 its [claims](#license-claim): a precise SPDX expression, one or more
 [imprecise families](#imprecise-family), both together, or unknown. When claims
 differ, every part they state is kept, shown as `MPL-2.0 AND GPL (imprecise)`,
-and the strictest one decides the [verdict](#verdict).
+and the strictest one decides the [verdict](#verdict). A label that is not
+recognized as a licence is kept too, shown as `MIT (+ Custom License)`.
 
 ### merge
 

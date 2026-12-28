@@ -377,12 +377,12 @@ and `GPL` give a finding with both parts, in whichever order they come. The
 finding's `expression` is then empty, because it would state less than the whole
 license. A family adds nothing when every alternative of the precise part holds a
 license of it: `GPL-3.0-only` and `GPL` give `GPL-3.0-only`, while
-`MIT OR GPL-2.0-only` and `GPL` stay two parts. Any genuinely-unknown claim
-collapses the whole finding to unknown, so a known claim can never paper over an
-unknown one and hide an obligation. The one exception is the non-gating `os`
-scope: there a mix of known and unknown tokens surfaces the known signal alongside
-the unparseable remainder rather than hiding it. There is no gate to protect in
-that scope, and the extra detail helps a reviewer.
+`MIT OR GPL-2.0-only` and `GPL` stay two parts. A claim that is not recognized as a
+license hides nothing that is known, and nothing that is known hides it: the known
+parts are kept and the label is recorded beside them. The finding as a whole is then
+unknown, with an empty `expression`, and the label is judged as an unknown license.
+In the non-gating `os` scope the finding keeps the confidence and the `expression`
+of its known parts, and the label is only shown.
 
 The same pass applies the override chain — project
 [`[[clarify]]`](../glossary.md#policy-lanes) entries first, then the shipped
@@ -391,8 +391,7 @@ precondition applies only while the package's observed signal still matches it; 
 mismatch marks the finding stale so the engine fails loudly rather than silently
 masking a relicense. The finding also records the pre-override expression and the
 full set of per-claim expressions, which the deny lane consults so a denied
-license can never be licensed back in by an override or lost when an unknown
-claim makes the whole finding unknown.
+license can never be licensed back in by an override.
 
 Each `PackageEntry` now carries a finding of confidence `exact`, `named`,
 `imprecise`, or `none`.

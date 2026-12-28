@@ -40,7 +40,7 @@ whatever it has to attribute:
 
 | Field | Source |
 | --- | --- |
-| `License:` | The package's [license finding](../glossary.md#license-finding): the full expression when exact, canonicalized (same boolean-algebra simplification as `THIRD_PARTY_LICENSES.md`'s License column, so the two documents never disagree on spelling); `<family> (imprecise)` for an imprecise finding, after the precise license when there is one (`MPL-2.0 AND GPL (imprecise)`); `unknown` for a null, non-imprecise finding; before annotation, the deduplicated raw [license claims](../glossary.md#license-claim) joined by comma, as-declared. |
+| `License:` | The package's [license finding](../glossary.md#license-finding): the full expression when exact, canonicalized (same boolean-algebra simplification as `THIRD_PARTY_LICENSES.md`'s License column, so the two documents never disagree on spelling); `<family> (imprecise)` for an imprecise finding, after the precise license when there is one (`MPL-2.0 AND GPL (imprecise)`); then the labels that are not recognized as a license (`MIT (+ Custom License)`); `unknown` when no license is known; before annotation, the deduplicated raw [license claims](../glossary.md#license-claim) joined by comma, as-declared. |
 | Copyright lines | Extracted copyright statements, one per bullet. |
 | `Author:` | Rendered only when no copyright line was extracted — an attribution, never a copyright claim the tool didn't find. |
 | `NOTICE:` | Every extracted `NOTICE` file's contents, each in its own fenced block. |
@@ -52,17 +52,22 @@ early and forge document structure.
 
 ## Packages with unknown licenses
 
-Every package for which no license could be determined is listed here by
-`name@version`, with no text and a note saying so. Membership is decided by
+Every package whose license is not known, or known only in part, is listed here by
+`name@version`. A package without any known license has a note that no text is
+included. One that states a known license beside a label the tool does not recognize
+is listed after those, with its license as the report shows it
+(`MIT (+ Custom License)`); the texts of its precise licenses are in the appendix.
+Membership is decided by
 the SAME `isUnknownLicense` predicate (`src/render/unknownLicense.ts`) that
 `THIRD_PARTY_LICENSES.md`'s package-counts block uses for its Unknown license
 subtotal. The predicate is a single shared function, not two implementations
 kept in sync by hand, precisely so the two documents can never disagree about
-which packages are unknown: a package with a null-expression finding, a
-finding whose expression is composed entirely of `LicenseRef-`/
+which packages are unknown: a package with a null-expression finding that is not
+imprecise, a finding whose expression is composed entirely of `LicenseRef-`/
 `DocumentRef-` leaves, or — before annotation — a package with zero license
 claims, all count as unknown. An imprecise finding (a bare family like `BSD`
-with no clause count) is present, not unknown, and never appears here.
+with no clause count) is present, not unknown, and never appears here unless an
+unrecognized label stands beside it.
 
 ## License texts
 

@@ -119,8 +119,8 @@ page states only where a package lands.
   `default:ok`); a `target:boundary`, `target:unknown-pair`, or
   `target:incompatible` verdict, `warn` or `fail`, rows in Policy verdicts
   instead.
-- **Imprecise licenses** — every package whose finding is imprecise, also when a
-  precise license stands beside the family, unconditionally, independent of its
+- **Imprecise licenses** — every package whose license holds an imprecise family,
+  also when a precise license or an unrecognized label stands beside it, unconditionally, independent of its
   verdict. This overlaps Policy verdicts by design: a bare-`AGPL` system package that fails
   `default:agpl-container`, or a bare-`GPL` package that warns
   `default:imprecise-copyleft`, rows in both.
@@ -172,7 +172,8 @@ page states only where a package lands.
 - Container packages (any docker occurrence) and Unknown license are
   cross-cutting subtotals, not a third slice of the partition — a package can
   be counted in either in addition to its Production or Development-only
-  bucket.
+  bucket. An application package counts under Unknown license when one of its
+  labels is not recognized, also when another names a known license.
 
 Source: `src/render/markdown.ts` (`renderMarkdown` and its section-lines
 helpers).
@@ -199,8 +200,8 @@ helpers).
   is in Policy verdicts when `[os_dependencies]` leaves it a `warn` or `fail`.
 - A `target:internal-use` row always renders in Target compatibility's held
   list — never silently absorbed into a bare inventory row. A held license with
-  an imprecise family beside it takes the family's more severe verdict instead,
-  and the reason of that row in Policy verdicts names the hold.
+  an imprecise family or an unrecognized label beside it takes the more severe
+  verdict of that part instead, and the reason of that row in Policy verdicts names the hold.
 - Absent a `[target]` table, the Target compatibility section never renders
   at all, and every other section's bytes are identical to the same run with
   no `[target]` table.
@@ -209,7 +210,7 @@ helpers).
 
 ## Path index (verified end to end)
 
-The same 66 paths as
+The same 69 paths as
 [dependency-classification.md](./dependency-classification.md#path-index-verified-end-to-end),
 one row each, stating where the package lands in the markdown report instead
 of its Stage-1/Stage-2 outcome — the two tables share one slug set, verified
@@ -252,6 +253,9 @@ named where a package counts there instead.
 | `imprecise-copyleft-family` | bare `GPL` app package | Warnings + Imprecise licenses; never Copyleft |
 | `imprecise-permissive-family` | bare `BSD` app package | Warnings + Imprecise licenses |
 | `unknown-license-counted` | [unknown] handling = "warn", no license | counted under Unknown license; Warnings; inventory row (app table) |
+| `unrecognized-label-beside-copyleft-fails` | npm package that declares GPL-3.0-only and a label the tool does not recognize | Blocking, the License cell naming the license and the label; counted under Unknown license; Production dependencies (app table); not Imprecise licenses |
+| `unrecognized-label-beside-permissive` | same with MIT instead of GPL-3.0-only | Warnings, the License cell naming the license and the label; counted under Unknown license; Production dependencies (app table); not Imprecise licenses |
+| `unrecognized-label-beside-family` | npm package that declares MIT, a bare `GPL` and a label the tool does not recognize | Warnings + Imprecise licenses, the License cell naming all three; counted under Unknown license; Production dependencies (app table) |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | counted under Unknown license; Warnings; inventory row; never Copyleft or Imprecise |
 | `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | Blocking, the reason naming `LicenseRef-Commercial` as not assessed; Production dependencies (app table); not counted under Unknown license |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | Blocking, then Production dependencies (app table) only |

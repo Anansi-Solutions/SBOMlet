@@ -5,6 +5,7 @@
  */
 
 import {
+  conjunctionOf,
   statesSeveralParts,
   type CanonicalDependencies,
   type Verdict,
@@ -115,7 +116,11 @@ export function writePolicySummary(
   // mirrors the counts-line above so the denominator is unambiguous and never read as a package
   // count.
   const mixed = new Set(
-    model.packages.filter(({ finding }) => statesSeveralParts(finding)).map(({ purl }) => purl),
+    model.packages
+      .filter(
+        ({ finding }) => statesSeveralParts(finding) && conjunctionOf(finding).families.length > 0,
+      )
+      .map(({ purl }) => purl),
   );
   const impreciseCount = verdicts.filter(
     ({ purl, rule }) => rule.startsWith("default:imprecise") || mixed.has(purl),

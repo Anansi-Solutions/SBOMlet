@@ -264,8 +264,9 @@ export interface LicenseClaim {
  * - "exact": the raw value parsed as a valid SPDX expression verbatim.
  * - "named": the raw value is a known name of the license, looked up in a table ("Apache License,
  *   Version 2.0" → Apache-2.0, Debian's "Expat" → MIT).
- * - "none": genuinely unknown - no license could be determined (expression null, impreciseFamily
- *   absent).
+ * - "none": the package's license is unknown as a whole (expression null): no license could be
+ *   determined, or a claim beside the known ones is not recognized as a license. What is known is
+ *   then kept on `preciseExpression` and `impreciseFamily`.
  * - "imprecise": an ambiguous license FAMILY label was observed ("BSD", "BSD License", "Apache
  *   Software License") that carries no clause/version, so it stands for no precise SPDX id. It is
  *   present-but-needs-clarify: `expression` stays null because a bare family is not a valid SPDX
@@ -311,18 +312,17 @@ export interface LicenseFinding {
   source: LicenseClaimSource;
   confidence: FindingConfidence;
   /**
-   * The faithful ambiguous family label (e.g. "BSD", "Apache") - present ONLY when confidence is
-   * "imprecise". It is what the render layer surfaces and what the policy could-be-copyleft check
-   * matches against the literal COULD_BE_COPYLEFT_FAMILIES token set. The leading one when several
-   * families apply.
+   * The faithful ambiguous family label (e.g. "BSD", "Apache"). It is what the render layer
+   * surfaces and what the policy could-be-copyleft check matches against the literal
+   * COULD_BE_COPYLEFT_FAMILIES token set. The leading one when several families apply.
    */
   impreciseFamily?: LicenseFamily;
   /** Every family that applies, sorted; present ONLY when there are several. */
   impreciseFamilies?: readonly LicenseFamily[];
   /**
-   * The precise licenses that apply beside a family, e.g. MPL-2.0 for the claims "MPL-2.0" and
-   * "GPL". Present ONLY when confidence is "imprecise"; `expression` is then null, since it would
-   * state less than the package's whole license.
+   * The precise licenses that apply beside a family or an unrecognized label, e.g. MPL-2.0 for the
+   * claims "MPL-2.0" and "GPL". `expression` is then null, since it would state less than the
+   * package's whole license.
    */
   preciseExpression?: CanonicalLicense;
   /**
@@ -364,27 +364,23 @@ export interface LicenseFinding {
    * sorted by {@link compareCodeUnits}). Genuinely-unknown and imprecise-family claims contribute
    * nothing (they carry no precise license to deny).
    *
-   * WHY: an unknown claim beside a precise DENIED one (BUSL-1.1, Elastic-2.0) makes the whole
-   * finding unknown, so the finding alone no longer holds the denied license. The deny terminal
-   * also consults THIS set: if ANY observed precise expression is denied, deny fires regardless of
-   * how the claims were combined (precise / imprecise / unknown), in every scope. Deny stays
-   * terminal-0; this only changes what deny CAN SEE, never what the finding states.
+   * WHY: combining simplifies the claims, and an override replaces the result. The deny terminal
+   * also consults THIS set, which keeps each claim as stated: if ANY observed precise expression is
+   * denied, deny fires regardless of how the claims were combined (precise / imprecise / unknown),
+   * in every scope. Deny stays terminal-0; this only changes what deny CAN SEE, never what the
+   * finding states.
    *
    * Absent when no claim normalized to a precise expression (nothing to carry).
    */
   observedExpressions?: readonly CanonicalLicense[];
   /**
-   * Surfaced non-normalizable raw claim tokens for a NON-GATING `os`-scope PARTIAL finding. Set
-   * ONLY when an os-scope package's claim set mixes ≥1 normalizable SPDX member with ≥1
-   * genuinely-unknown ("none") token: the finding is built from the normalizable members (so the
-   * KNOWN GPL/BSD obligations are not hidden by the all-or-nothing → unknown rule) AND the
-   * remaining unparseable tokens are surfaced here - deduped, sorted by {@link compareCodeUnits},
-   * raw-but-trimmed - for review and rendering rather than silently dropped.
+   * The raw claims, trimmed, that state no license the tool recognizes, beside at least one it
+   * knows; deduped and sorted by {@link compareCodeUnits}. They never enter `expression`. Absent
+   * when no claim is known, since the finding is then unknown altogether.
    *
-   * SAFETY: this is os-scope ONLY. App/dev/prod (gating) scopes keep the strict all-or-nothing →
-   * unknown invariant and NEVER carry this field. The surfaced tokens are advisory: they never
-   * enter `expression` and never gate the policy verdict (os is non-gating; deny stays terminal
-   * over the KNOWN member). Absent for every finding that is not an os-scope partial.
+   * @privateRemarks
+   * An `os`-scope package keeps the confidence of what is known and only shows its labels. In every
+   * other scope the confidence is "none", so the labels are judged as an unknown license.
    */
   unrecognizedTokens?: readonly string[];
 }
@@ -395,6 +391,8 @@ export interface LicenseConjunction {
   readonly expression: CanonicalLicense | null;
   /** The families known without a version, sorted. */
   readonly families: readonly LicenseFamily[];
+  /** The labels beside them that are not recognized as a license, sorted. */
+  readonly unrecognizedLabels: readonly string[];
 }
 
 /** The parts of a finding; an unknown or absent finding has none. */
@@ -404,14 +402,23 @@ export function conjunctionOf(finding: LicenseFinding | undefined): LicenseConju
   return {
     expression: finding?.expression ?? finding?.preciseExpression ?? null,
     families: finding?.impreciseFamilies ?? (leading === undefined ? [] : [leading]),
+    unrecognizedLabels: finding?.unrecognizedTokens ?? [],
   };
 }
 
-/** True when a finding holds more than one part, so at least one family beside something else. */
+/**
+ * The unrecognized labels judged as an unknown license, which those of a system package are not.
+ */
+export function labelsJudgedUnknown(finding: LicenseFinding | undefined): readonly string[] {
+  return finding?.confidence === "none" ? conjunctionOf(finding).unrecognizedLabels : [];
+}
+
+/** True when a finding holds more than one part that gets a verdict of its own. */
 export function statesSeveralParts(finding: LicenseFinding | undefined): boolean {
   const { expression, families } = conjunctionOf(finding);
+  const unknownParts = labelsJudgedUnknown(finding).length > 0 ? 1 : 0;
 
-  return families.length + (expression === null ? 0 : 1) > 1;
+  return families.length + unknownParts + (expression === null ? 0 : 1) > 1;
 }
 
 /** A stale-override condition surfaced to the policy engine. */

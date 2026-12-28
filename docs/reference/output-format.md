@@ -136,7 +136,9 @@ per-container subsections show. Unknown license counts packages whose
 [finding](../glossary.md#license-finding) resolved to no expression, or to one
 made only of `LicenseRef-`/`DocumentRef-` references. An
 [imprecise](../glossary.md#imprecise-family) finding is present, not unknown,
-so it is excluded from this count.
+so it is excluded from this count. An application package that states a known
+license beside a label the tool does not recognize is counted, because its whole
+license is not known.
 
 ### The summary tables
 
@@ -169,10 +171,9 @@ comparisons. The variations:
 - A finding with several parts renders all of them joined by `AND`, the precise
   one first: `MPL-2.0 AND GPL (imprecise)`. A precise part that offers a choice
   keeps its parentheses, as in `(Apache-2.0 OR MIT) AND BSD (imprecise)`.
-- An OS-scope partial finding that recognized part of its license but not all of
-  it appends the surfaced remainder to the canonicalized expression, for example
-  `MIT (+ tok, tok)`, so both the known obligation and the unrecognized tokens
-  stay visible.
+- A finding that recognized part of the license but not all of it appends the
+  remainder to what is known, for example `MIT (+ tok, tok)`, so both the known
+  obligation and the unrecognized labels stay visible.
 - A package with no finding renders `unknown`, or, before annotation, the
   deduplicated raw [license claims](../glossary.md#license-claim) joined with
   commas, as-declared — there is no finding yet to canonicalize.
@@ -182,6 +183,7 @@ The raw, as-declared expression survives unchanged in the
 [CycloneDX export](#the-cyclonedx-export) carries the same canonical expression
 as the License column whenever that is the package's whole license, and lists
 the raw claims as named licenses when a family is part of it or none is known.
+An application package with an unrecognized label is listed by its raw claims too.
 
 Which packages row in these two tables versus a container's own subsection —
 including a package that ships both ways — is placement, normatively defined
@@ -537,7 +539,9 @@ is computed long enough that the content cannot close it early.
 
 **Packages with unknown licenses** (`## Packages with unknown licenses`) — a
 list of every package whose licence could not be determined, each with no text
-and a note saying so. Omitted when there are none.
+and a note saying so, then of every package known only in part, each with its
+known licence and the labels that were not recognized. Omitted when there are
+none.
 
 **License texts** (`## License texts`) — the canonical appendix: one `###` entry
 per SPDX identifier referenced by any normalized expression in the inventory,
@@ -568,13 +572,14 @@ Each component is a `library` with `type`, `name`, `version`, `purl`, and a
 `licenses` carries the finding. A normalized expression emits a single
 expression entry, `[{ "expression": "MIT OR Apache-2.0" }]`. When there is no
 expression for the package's whole license, as with an
-[imprecise family](../glossary.md#imprecise-family), the raw
+[imprecise family](../glossary.md#imprecise-family) or an application package
+with an unrecognized label, the raw
 [license claims](../glossary.md#license-claim) emit named entries, `{ "license": { "name": "Public Domain" } }`. A package with neither
 omits the key. CycloneDX 1.6 allows either named entries or one expression entry,
-never both, so OS-scope unrecognized tokens (the Markdown's `(+ …)` suffix) are
-carried by the form that fits: beside an expression, each token becomes a
-`licenses-tool:unrecognized-license` property; without one, each becomes a named
-entry. A name is emitted once even when a token repeats a raw claim.
+never both, so the unrecognized labels (the Markdown's `(+ …)` suffix) are
+carried by the form that fits: beside the expression of a system package, each
+becomes a `licenses-tool:unrecognized-license` property; without an expression, each
+is a named entry like every other claim. A name is emitted once.
 
 `properties` carries provenance and verdicts as `{name, value}` pairs. CycloneDX
 allows duplicate property names, which is how one package records several
@@ -584,7 +589,7 @@ occurrences cleanly. The per-component property names:
 | --- | --- | --- |
 | `licenses-tool:used-in` | a target | once per [occurrence](../glossary.md#occurrence) |
 | `licenses-tool:scope:<target>` | `dev` or `prod` | once per occurrence |
-| `licenses-tool:unrecognized-license` | an OS-scope token no SPDX id covers | once per token, only beside an expression |
+| `licenses-tool:unrecognized-license` | a system package's label that is not recognized as a license | once per token, only beside an expression |
 | `licenses-tool:verdict:<target>` | the verdict status (`ok`, `warn`, `fail`, `suppressed`) | once per matching verdict, policy runs only |
 | `licenses-tool:rule:<target>` | the [policy lane](../glossary.md#policy-lanes) rule | once per matching verdict, policy runs only |
 

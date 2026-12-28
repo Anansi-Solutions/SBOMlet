@@ -12,8 +12,9 @@ import type { PackageEntry } from "../model/dependencies";
 /**
  * Unknown-license predicate: a finding with a null expression, an expression composed entirely of
  * LicenseRef-/DocumentRef- leaves, or - pre-annotation - no finding and zero claims. An imprecise
- * finding is present, not unknown, so it is excluded. Which OR branch was elected plays no part:
- * one known license anywhere in the expression makes the package known.
+ * finding is present, not unknown, so it is excluded. A known license beside an unrecognized label
+ * leaves the package's license unknown as a whole, so that package counts. Which OR branch was
+ * elected plays no part: one known license anywhere in the expression makes the package known.
  */
 export function isUnknownLicense(pkg: PackageEntry): boolean {
   const finding = pkg.finding;
