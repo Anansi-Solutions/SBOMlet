@@ -79,7 +79,8 @@ reports, chosen from a fixed list so the tool can check the claim. Pick it from
 what the two sources actually did: the scan resolving a vague declared label is
 `scan-more-precise`, the scan reading files that do not govern the package is
 `scan-overdetection`, metadata naming licences the scan cannot see is
-`declared-more-complete`. When the two genuinely contradict each other and
+`declared-more-complete`, a label such as `MIT/Apache-2.0` that means a choice is
+`dual-license-choice`. When the two genuinely contradict each other and
 neither reading is wrong, `contradictory-claims-recorded` is the sanctioned
 fallback. All seven values, and what each one asserts, are in
 [policy.md#justification](../reference/policy.md#justification--the-closed-set).

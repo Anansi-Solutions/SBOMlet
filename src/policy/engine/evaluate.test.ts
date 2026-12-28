@@ -3918,6 +3918,86 @@ describe("evaluate — a clarify entry the current signal disproves", () => {
   });
 });
 
+describe("evaluate — a declared label that joins licences but means a choice", () => {
+  const evaluateLabel = (label: string, recorded: string, expression: string): Verdict => {
+    const policyText = [
+      "[[clarify]]",
+      'name = "choice-lib"',
+      'version = "1.0.0"',
+      `detected = { registry = ${JSON.stringify(recorded)} }`,
+      'justification = "dual-license-choice"',
+      `expression = ${JSON.stringify(expression)}`,
+    ].join("\n");
+    const { verdicts } = runEngine([pkgSpec("choice-lib", label, ["backend"])], policyText);
+
+    return verdicts[0]!;
+  };
+
+  test("without an entry, the label is judged as both licences", () => {
+    const { verdicts } = runEngine([pkgSpec("choice-lib", "MIT/GPL-3.0", ["backend"])], "");
+
+    expect(verdicts[0]?.status).toBe("fail");
+    expect(verdicts[0]?.rule).toBe("default:copyleft");
+  });
+
+  test.each([
+    ["MIT/Apache-2.0", "Apache-2.0 OR MIT"],
+    ["MIT/GPL-3.0", "MIT OR GPL-3.0-only"],
+    ["MIT, BSD-3-Clause and Apache 2.0", "Apache-2.0 OR BSD-3-Clause OR MIT"],
+    ["GPL 2 with Classpath Exception, CC0", "CC0-1.0 OR GPL-2.0-only WITH Classpath-exception-2.0"],
+  ])("%p is judged on the choice %p the entry states", (label, expression) => {
+    const verdict = evaluateLabel(label, label, expression);
+
+    expect(verdict.status).toBe("ok");
+    expect(verdict.rule).toBe("clarify[0]");
+  });
+
+  test("a denied licence in the label still fails beside a stated choice", () => {
+    const { verdicts } = runEngine(
+      [pkgSpec("choice-lib", "MIT/GPL-3.0", ["backend"])],
+      [
+        denyLicenseFixture("GPL-3.0-only"),
+        "[[clarify]]",
+        'name = "choice-lib"',
+        'version = "1.0.0"',
+        'detected = { registry = "MIT/GPL-3.0" }',
+        'justification = "dual-license-choice"',
+        'expression = "MIT OR GPL-3.0-only"',
+      ].join("\n"),
+    );
+
+    expect(verdicts[0]?.status).toBe("fail");
+    expect(verdicts[0]?.rule).toBe("denied[0]");
+  });
+
+  test.each(["GPL-3.0-only", "MIT/ISC", "MIT/Apache-2.0/GPL-3.0", "MIT", "MIT/Apache-2.0 or ISC"])(
+    "the entry is stale once the label is %p",
+    (label) => {
+      const verdict = evaluateLabel(label, "MIT/Apache-2.0", "Apache-2.0 OR MIT");
+
+      expect(verdict.status).toBe("fail");
+      expect(verdict.rule).toBe("override:stale[clarify]");
+    },
+  );
+
+  test.each([
+    ["MIT/Apache-2.0", "Apache-2.0 OR ISC OR MIT"],
+    ["MIT/Apache-2.0", "ISC OR MIT"],
+    ["MIT/Apache-2.0", "MIT"],
+    ["MIT/Apache-2.0/GPL-3.0", "Apache-2.0 OR MIT"],
+    ["GPL 2 with Classpath Exception, CC0", "CC0-1.0 OR GPL-2.0-only"],
+    ["GPL-2.0/CC0", "CC0-1.0 OR GPL-2.0-only WITH Classpath-exception-2.0"],
+    ["GPL-2.0+/MIT", "GPL-2.0-only OR MIT"],
+    ["MIT", "Apache-2.0 OR MIT"],
+  ])("%p does not join the licences of %p, so the entry is invalid", (label, expression) => {
+    const verdict = evaluateLabel(label, label, expression);
+
+    expect(verdict.status).toBe("fail");
+    expect(verdict.rule).toBe("clarify:invalid[0]");
+    expect(verdict.reason).toContain(label);
+  });
+});
+
 // ===========================================================================
 // Entries imported from the clarifications file are cited in their OWN id
 // space, indexed within that file. No combined-array position may reach a

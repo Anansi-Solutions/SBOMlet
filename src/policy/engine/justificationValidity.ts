@@ -15,7 +15,7 @@
 import parseSpdx from "spdx-expression-parse";
 
 import { type CanonicalLicense, type RawLicense } from "../../model/dependencies";
-import { leafIds, orLeaves, type ExpressionNode } from "../../normalize/expression";
+import { andLeaves, leafIds, orLeaves, type ExpressionNode } from "../../normalize/expression";
 import { accountsFor, type ObservedSignal } from "../../normalize/normalize";
 import { statedLicense } from "../statedLicense";
 import { JUSTIFICATION_LANES, type DetectedSource, type Justification } from "../schema/clarify";
@@ -98,10 +98,42 @@ function sameLeaves(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 }
 
 /**
- * The entry records a choice the package offers, which the scan then joined with AND. It is
- * disproved when the scan's leaves are not the recorded choice - nothing was joined, so there was
- * no choice to record - or when the declared side has stopped offering any of the recorded
- * licences.
+ * Whether the declared claims, taken together, join exactly the licences of `choice`, each with its
+ * exception. A claim that offers that very choice says nothing against it.
+ */
+function joinsChoice(
+  declared: ReadonlyArray<CanonicalLicense>,
+  choice: ReadonlyArray<string>,
+): boolean {
+  const offered = new Set(choice);
+  const joined = new Set<string>();
+
+  for (const claim of declared) {
+    const node = parseNode(claim);
+    const alternatives = node === null ? null : orLeaves(node);
+
+    if (alternatives !== null && sameLeaves(new Set(alternatives), offered)) {
+      continue;
+    }
+
+    const licences = node === null ? null : andLeaves(node);
+
+    if (licences === null) {
+      return false;
+    }
+
+    licences.forEach((licence) => joined.add(licence));
+  }
+
+  return joined.size === 0 || sameLeaves(joined, offered);
+}
+
+/**
+ * The entry records a choice the package offers, which a source joined with AND: the scan, or a
+ * declared label such as `MIT/Apache-2.0`. It is disproved when the scan's leaves are not the
+ * recorded choice, or when the declared side offers none of the recorded licences. Where the
+ * declared side is the one that joins, or the only one that states a licence, it has to join
+ * exactly the recorded ones.
  */
 function dualLicenseChoice(
   rule: JustifiedExpression,
@@ -124,7 +156,18 @@ function dualLicenseChoice(
     );
   }
 
-  const declared = leavesOf(preciseMembers(signal.registry));
+  const claims = preciseMembers(signal.registry);
+  const declarationJoins = claims.some((claim) => claim.includes(" AND "));
+
+  if ((scanned.size === 0 || declarationJoins) && !joinsChoice(claims, choice)) {
+    return invalid(
+      `the declared claim "${signal.registry.join(", ")}" does not join exactly the licences of ` +
+        `the recorded "${rule.expression}"`,
+      rule.justification,
+    );
+  }
+
+  const declared = leavesOf(claims);
 
   if (declared.size > 0 && ![...chosen].some((id) => declared.has(id))) {
     return invalid(

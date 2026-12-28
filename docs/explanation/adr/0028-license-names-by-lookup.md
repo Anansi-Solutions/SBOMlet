@@ -111,8 +111,10 @@ the slash of "w/" join nothing.
 
 Some packages write "and" or a mark where they offer a choice, and the label does
 not say which is meant. Reading it as both licenses drops no obligation, and a
-`[[clarify]]` entry can state the choice. "+" is not read this way: after a
-version it grants later ones.
+`[[clarify]]` entry justified `dual-license-choice` can state the choice, as long as
+it offers exactly the licenses the label joins
+([policy reference](../../reference/policy.md#justification--the-closed-set)). "+"
+is not read this way: after a version it grants later ones.
 
 A listed name that could mean two licenses, or states a term its license does not
 carry, is left out by hand, with a reason. Tests find most such names. The

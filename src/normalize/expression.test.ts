@@ -9,6 +9,7 @@ import { COPYLEFT_IDS } from "../policy/engine/copyleft";
 import { denyRuleFor } from "../policy/engine/deny";
 import { asRawLicense, leaf, widen } from "../../test/brandTestSupport";
 import {
+  andLeaves,
   canonicalizeExpression,
   elect,
   isCopyleft,
@@ -166,6 +167,20 @@ describe("orLeaves — satisfies-allowlist decomposition primitive", () => {
   test("any AND anywhere yields null", () => {
     expect(orLeaves(p("MIT AND Apache-2.0"))).toBeNull();
     expect(orLeaves(p("(MIT OR Apache-2.0) AND BSD-2-Clause"))).toBeNull();
+  });
+});
+
+describe("andLeaves — the licences that all apply", () => {
+  test("a pure AND tree yields its sorted leaves, each with its exception and later versions", () => {
+    expect(
+      widen(andLeaves(p("MIT AND GPL-2.0-only WITH Classpath-exception-2.0 AND Apache-2.0+"))),
+    ).toEqual(["Apache-2.0+", "GPL-2.0-only WITH Classpath-exception-2.0", "MIT"]);
+    expect(widen(andLeaves(p("MIT")))).toEqual(["MIT"]);
+  });
+
+  test("any OR anywhere yields null", () => {
+    expect(andLeaves(p("MIT OR Apache-2.0"))).toBeNull();
+    expect(andLeaves(p("(MIT OR Apache-2.0) AND BSD-2-Clause"))).toBeNull();
   });
 });
 
