@@ -19,6 +19,7 @@ describe("distributionSources", () => {
     ],
     ["pkg:deb/debian/bash@5.2?distro=debian%2D13#usr", "Debian 13 https://snapshot.debian.org/"],
     ["pkg:deb/debian/bash@5.2?distro=debian", "Debian https://snapshot.debian.org/"],
+    ["pkg:deb/ubuntu/bash@5.2?distro=ubuntu", "Ubuntu https://launchpad.net/ubuntu"],
     ["pkg:deb/ubuntu/bash@5.2?distro=ubuntu-24.04", "Ubuntu 24.04 https://launchpad.net/ubuntu"],
     [
       "pkg:apk/alpine/busybox@1.37?distro=alpine-3.22.8&upstream=busybox",
@@ -37,6 +38,8 @@ describe("distributionSources", () => {
     ["no qualifiers", "pkg:deb/debian/bash@5.2"],
     ["no distro qualifier", "pkg:apk/alpine/busybox@1.37?arch=x86_64"],
     ["a distro that contradicts the namespace", "pkg:deb/debian/bash@5.2?distro=ubuntu-24.04"],
+    ["a Debian release that is not a number", "pkg:deb/debian/bash@5.2?distro=debian-sid"],
+    ["Alpine without a release", "pkg:apk/alpine/busybox@1?distro=alpine"],
     ["an Alpine release without a minor version", "pkg:apk/alpine/busybox@1?distro=alpine-3"],
     ["no namespace", "pkg:deb/bash@5.2?distro=debian-13"],
     ["an inherited object key as namespace", "pkg:deb/constructor/x@1?distro=constructor-1"],

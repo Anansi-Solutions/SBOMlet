@@ -1015,7 +1015,7 @@ function systemCopyleftSummaryLines(policyView: PolicyView): string[] {
       (row) => `| ${countedPackagesCells(row, policyView)} | ${sourceCell(row.purls)} |`,
     ),
     "",
-    "One row per container: its system packages warned only by `default:copyleft`, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.",
+    "One row per container: its system packages warned only by `default:copyleft` and without a row of their own under Warnings, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.",
     "",
     ...sourceDutyLines(summaries),
     SYSTEM_COPYLEFT_NOT_CHECKED,
@@ -1044,7 +1044,7 @@ function acceptedSystemCopyleftLines(policyView: PolicyView): string[] {
       return `| ${countedPackagesCells(row, policyView)} | ${rationales} | ${sourceCell(row.purls)} |`;
     }),
     "",
-    "One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.",
+    "One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Not counted: accepted packages with an AGPL obligation, which have their own notice in this section unless they fail in another container, and accepted packages whose license requires, or offers as an alternative, a license reference the tool cannot assess. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.",
     "",
     ...sourceDutyLines(accepted),
     SYSTEM_COPYLEFT_NOT_CHECKED,

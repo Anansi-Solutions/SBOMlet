@@ -41,7 +41,7 @@ Copyleft notice rules are configured in policy.toml.
 | ------------------------------ | -------------- | --------------- | ------------------------------------------- | ------------------- | --------------------------------------- |
 | docker:services/api/Dockerfile | production     | 2               | GPL-3.0-or-later (1), LGPL-2.1-or-later (1) | 0                   | Debian 12: https://snapshot.debian.org/ |
 
-One row per container: its system packages warned only by `default:copyleft`, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.
+One row per container: its system packages warned only by `default:copyleft` and without a row of their own under Warnings, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.
 
 If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
 
@@ -62,7 +62,7 @@ A container system package's AGPL network-copyleft obligation was accepted by po
 | ------------------------------ | -------------- | --------------- | -------------------- | ------------------- | ------------------------- | --------------------------------------- |
 | docker:services/api/Dockerfile | production     | 1               | GPL-3.0-or-later (1) | 0                   | os-package-unmodified (1) | Debian 12: https://snapshot.debian.org/ |
 
-One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.
+One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Not counted: accepted packages with an AGPL obligation, which have their own notice in this section unless they fail in another container, and accepted packages whose license requires, or offers as an alternative, a license reference the tool cannot assess. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.
 
 If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
 

@@ -48,7 +48,7 @@ _Non-blocking: 10 target warning(s). Detailed under Warnings._
 | -------------------------------------- | -------------- | --------------- | --------------------------------------------------- | ------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
 | docker:examples/docker-scan/Dockerfile | development    | 11              | GPL-2.0-only (8), GPL-2.0-or-later (1), MPL-2.0 (2) | 0                   | license-reviewed (2), os-package-unmodified (9) | Alpine 3.22: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable |
 
-One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.
+One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Not counted: accepted packages with an AGPL obligation, which have their own notice in this section unless they fail in another container, and accepted packages whose license requires, or offers as an alternative, a license reference the tool cannot assess. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.
 
 If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
 

@@ -327,10 +327,18 @@ which keep a row is placement, normatively defined in
 | Alpine | the release's branch of `https://gitlab.alpinelinux.org/alpine/aports`; the repository itself for an edge release |
 | any other, or none recorded | none |
 
-`—` means that no address is known for the distribution of any counted package:
-an RPM-based distribution, one the table does not list, or none recorded. When
-only some of the packages have no known address, the cell ends with their number,
-as in `Debian 12: https://snapshot.debian.org/, none known for 3`.
+`—` means that no counted package has a known address. A package has none when:
+
+- its distribution is not in the table, as with every RPM-based one;
+- the scan recorded no distribution, or one that contradicts the package's own;
+- the recorded release is not a version number, as in `debian-sid`; Alpine edge
+  releases are the exception;
+- it is an Alpine package and the release is missing or has no minor version,
+  because the address contains both numbers. Debian and Ubuntu have one address
+  for all releases, so theirs is given even when no release is recorded.
+
+When only some of the packages have no known address, the cell ends with their
+number, as in `Debian 12: https://snapshot.debian.org/, none known for 3`.
 
 The Alpine repository holds build recipes and patches. Each recipe names the
 upstream archive it builds from.
@@ -382,8 +390,10 @@ the packages per [`rationale`](policy.md#compatible) of the entry that accepts
 them. An acceptance is not a warning, so nothing here is in the non-blocking
 summary. It does not remove the source duty either, so the same paragraph follows
 the table, and so does the line on what is not checked. Only packages under a
-precisely known license are counted, on the same conditions as in the summary. An
-accepted package under a bare `GPL`, for example, is only in its container's
+precisely known license are counted, on the same conditions as in the summary: an
+AGPL package has its own notice instead, and a package whose license requires, or
+offers as an alternative, a license reference the tool cannot assess is left out.
+An accepted package under a bare `GPL`, for example, is only in its container's
 System packages table.
 
 Which packages land in each part is placement, normatively defined in
