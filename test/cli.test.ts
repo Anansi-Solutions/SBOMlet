@@ -525,6 +525,19 @@ describe("writePolicySummary — imprecise count line", () => {
     );
   });
 
+  test("a license beside an unrecognized label, without a family, does not count", async () => {
+    const { model, policy, verdicts } = runEngine(
+      [multiClaimSpec("demo", ["MIT", "Custom License"], ["proj"])],
+      "",
+    );
+    const stderr = await withCapturedStderr(async () => {
+      writePolicySummary(policy, model, verdicts, new Set());
+    });
+
+    expect(stderr).toContain("policy: 0 fail, 1 warn,");
+    expect(stderr).not.toContain("imprecise");
+  });
+
   test("no imprecise line is printed when there are no imprecise verdicts", async () => {
     const verdicts: Verdict[] = [
       {
