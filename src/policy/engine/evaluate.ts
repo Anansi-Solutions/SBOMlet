@@ -55,8 +55,12 @@
  *      still carries a LicenseRef-/DocumentRef- leaf after election (a bare ref, or an AND that
  *      keeps one alongside a known conjunct) → same default:unknown handling, never default:ok
  *      - its content is unknowable to the tool; otherwise ok (default:ok).
- *   Clarify sits above all of these by having already replaced the finding in annotateFindings; a
- *   clarified package whose verdict falls through to
+ *   A package that states several license parts, a precise one and one or more families known
+ *   without a version, gets tiers 2 to 5 for its precise part and the imprecise lane for each
+ *   family. The most severe verdict decides (fail, warn, suppressed, ok) and its reason names every
+ *   part, so a license rule accepts only the license it names. Deny, stale, conflict and tier 1
+ *   decide for the package. Clarify sits above all of these by having already replaced the finding
+ *   in annotateFindings; a clarified package whose verdict falls through to
  *   default:ok cites clarify[i] instead, so usage stays visible. An entry whose recorded detections
  *   still hold but whose stated justification the current signal disproves fails as
  *   clarify:invalid[i], directly below the stale lane and above everything numbered here.
@@ -75,9 +79,13 @@ import satisfies from "spdx-satisfies";
 
 import {
   compareCodeUnits,
+  conjunctionOf,
+  impreciseFamilyLabel,
   matchesIdentityPrefix,
+  statesSeveralParts,
   type AssessmentConflict,
   type LicenseFamily,
+  type LicenseFinding,
   type CanonicalDependencies,
   type DependencyIntroduction,
   type Occurrence,
@@ -88,6 +96,7 @@ import {
   type Verdict,
 } from "../../model/dependencies";
 import {
+  conjunctionLabel,
   copyleftLeafIds,
   elect,
   hasRefLeaf,
@@ -142,9 +151,9 @@ import type { Policy } from "../schema";
 
 /** Per-package facts computed once before the per-occurrence walk. */
 export interface Assessment {
-  /** Full normalized expression; null = unknown OR imprecise (incl. defensive parse failure). */
+  /** The precise part's normalized expression; null = none is known (or it does not parse). */
   expression: string | null;
-  /** Rendered elected branch; null when unknown/imprecise. */
+  /** Rendered elected branch of `expression`; null with it. */
   elected: string | null;
   /**
    * Elected AST node (suppression walks its copyleft leaves; the verdict walk also checks it for a
@@ -166,11 +175,10 @@ export interface Assessment {
   /** The unassessable OR branches a known one was elected over, which the verdict reason names. */
   opaqueAlternatives: readonly string[];
   /**
-   * The imprecise family token when the finding is imprecise, else undefined. An imprecise finding
-   * has expression null so it never reaches satisfies(); this field routes it to the
-   * present-but-needs-clarify lane.
+   * Every family known without a version. They apply beside `expression` when both are present, and
+   * never reach satisfies(); each is judged in the present-but-needs-clarify lane.
    */
-  impreciseFamily?: LicenseFamily;
+  impreciseFamilies: readonly LicenseFamily[];
 }
 
 const UNKNOWN_ASSESSMENT: Assessment = {
@@ -180,10 +188,11 @@ const UNKNOWN_ASSESSMENT: Assessment = {
   rawNode: null,
   copyleft: false,
   opaqueAlternatives: [],
+  impreciseFamilies: [],
 };
 
 /**
- * Parse the finding's expression once and derive election + copyleft flag. Election ranks each OR
+ * Parse the finding's precise part once and derive election + copyleft flag. Election ranks each OR
  * branch clean, exempted, copyleft, opaque, then denied ({@link BranchRank}) and takes the
  * best-ranked one, so `GPL-3.0-only OR BUSL-1.1` is judged on its GPL branch unless the policy
  * exempts BUSL-1.1, and `GPL-3.0-only OR LicenseRef-Commercial` always is;
@@ -191,21 +200,14 @@ const UNKNOWN_ASSESSMENT: Assessment = {
  * normalizer (or validated policy schema via clarify), so it parses by construction; the defensive
  * catch keeps the never-throws posture by degrading to unknown instead of crashing the run.
  *
- * An imprecise finding (confidence "imprecise", expression null) branches out before the
- * null-expression unknown fallback so its family is carried to the present-but-needs-clarify lane
- * - it must never be conflated with genuine unknown and never reach satisfies() (it has no valid
- * expression).
+ * The families of an imprecise finding are carried beside it: they are never conflated with a
+ * genuine unknown, and never part of the expression.
  */
 export function assessPackage(entry: PackageEntry, rankers: BranchRankers): Assessment {
-  const finding = entry.finding;
+  const { expression, families } = conjunctionOf(entry.finding);
+  const precise = expression === null ? UNKNOWN_ASSESSMENT : assessExpression(expression, rankers);
 
-  if (finding?.confidence === "imprecise") {
-    return { ...UNKNOWN_ASSESSMENT, impreciseFamily: finding.impreciseFamily };
-  }
-
-  const expression = finding?.expression ?? null;
-
-  return expression === null ? UNKNOWN_ASSESSMENT : assessExpression(expression, rankers);
+  return { ...precise, impreciseFamilies: families };
 }
 
 /** Assesses one expression; an unparseable one is unknown. */
@@ -221,6 +223,7 @@ export function assessExpression(expression: string, rankers: BranchRankers): As
       rawNode: withBestRankedBranches(parsed, rankers.targetLane),
       copyleft: isCopyleft(electedNode),
       opaqueAlternatives: passedOverOpaqueBranches(parsed, rankers.election),
+      impreciseFamilies: [],
     };
   } catch {
     return UNKNOWN_ASSESSMENT;
@@ -1344,50 +1347,42 @@ function voidedReason(rule: CompatiblePackageRule, voided: VoidedEntry, target: 
   return `${voided.chain.join(" → ")} introduces "${voided.name}" in "${target}" past everything this acceptance was judged under (${judged}): "as-dependency-of" does not cover how it arrives, so the entry accepts nothing here. Name the introducer, or split the entry so each acceptance covers one way in.`;
 }
 
+/** Tier 1: the package-form entry accepts the package, or fails it when its judgment is voided. */
+function packageRuleVerdict(
+  base: { purl: Purl; occurrenceTarget: TargetIdentity },
+  { index, rule, voidedBy }: JudgedPackageRule,
+): Verdict {
+  if (voidedBy !== undefined) {
+    return {
+      ...base,
+      status: "fail",
+      rule: `compatible:voided[${index}]`,
+      reason: voidedReason(rule, voidedBy, base.occurrenceTarget),
+    };
+  }
+
+  return {
+    ...base,
+    status: "ok",
+    rule: `compatible[${index}]`,
+    reason: `package ${packageRuleSubject(rule)} accepted by compatible package rule: ${ruleReason(rule.rationale, rule.comment)}`,
+  };
+}
+
 /**
- * Tier 1/2 compatible-rule verdict (package form pinned before license form, mirroring the caller's
- * own selection order), split out of verdictFor to keep the precedence walk within the complexity
- * budget. Returns undefined when neither rule matched, so the caller falls through to the lanes
- * below.
+ * Tier 2: the license-form entry accepts the precise part of the license, and nothing beside it.
  */
-function compatibleRuleVerdict(
+function licenseRuleVerdict(
   base: { purl: Purl; occurrenceTarget: TargetIdentity },
   assessment: Assessment,
-  packageRule: JudgedPackageRule | undefined,
-  licenseRule: IndexedRule<CompatibleLicenseRule> | undefined,
-): Verdict | undefined {
-  if (packageRule !== undefined) {
-    const { index, rule, voidedBy } = packageRule;
-
-    if (voidedBy !== undefined) {
-      return {
-        ...base,
-        status: "fail",
-        rule: `compatible:voided[${index}]`,
-        reason: voidedReason(rule, voidedBy, base.occurrenceTarget),
-      };
-    }
-
-    return {
-      ...base,
-      status: "ok",
-      rule: `compatible[${index}]`,
-      reason: `package ${packageRuleSubject(rule)} accepted by compatible package rule: ${ruleReason(rule.rationale, rule.comment)}`,
-    };
-  }
-
-  if (licenseRule !== undefined) {
-    const { index, rule } = licenseRule;
-
-    return {
-      ...base,
-      status: "ok",
-      rule: `compatible[${index}]`,
-      reason: `"${assessment.expression}" satisfies compatible license pattern "${rule.pattern}": ${ruleReason(rule.rationale, rule.comment)}`,
-    };
-  }
-
-  return undefined;
+  { index, rule }: IndexedRule<CompatibleLicenseRule>,
+): Verdict {
+  return {
+    ...base,
+    status: "ok",
+    rule: `compatible[${index}]`,
+    reason: `"${assessment.expression}" satisfies compatible license pattern "${rule.pattern}": ${ruleReason(rule.rationale, rule.comment)}`,
+  };
 }
 
 /**
@@ -1417,61 +1412,92 @@ function targetLaneVerdict(
   return targetVerdict(base, entry, occurrence, assessment, profile, policy);
 }
 
-/** Walk the precedence chain for one (package × occurrence). */
-function verdictFor(
+/** The verdict one license part gets on its own, with the name a reason gives the part. */
+interface PartVerdict {
+  readonly part: string;
+  readonly verdict: Verdict;
+}
+
+/** How much a verdict asks of the reader; the highest one decides for the package. */
+const SEVERITY: Readonly<Record<Verdict["status"], number>> = {
+  ok: 0,
+  suppressed: 1,
+  warn: 2,
+  fail: 3,
+};
+
+/** Adds the package's whole license to a verdict reached without judging each part. */
+function namingEveryPart(verdict: Verdict, finding: LicenseFinding | undefined): Verdict {
+  return statesSeveralParts(finding)
+    ? {
+        ...verdict,
+        reason: `${verdict.reason} The package states "${conjunctionLabel(conjunctionOf(finding))}".`,
+      }
+    : verdict;
+}
+
+/**
+ * The most severe of the verdicts, its reason naming every part; the first one decides a tie. The
+ * deciding reason comes last, because a scope downgrade is recognized by how the reason ends.
+ */
+function strictestVerdict(parts: readonly PartVerdict[]): Verdict {
+  const deciding = parts.reduce((strictest, candidate) =>
+    SEVERITY[candidate.verdict.status] > SEVERITY[strictest.verdict.status] ? candidate : strictest,
+  ).verdict;
+
+  if (parts.length === 1) {
+    return deciding;
+  }
+
+  const named = parts.map(({ part, verdict }) => `"${part}" (${verdict.status}, ${verdict.rule})`);
+
+  return { ...deciding, reason: `strictest of ${named.join(" and ")}: ${deciding.reason}` };
+}
+
+/**
+ * The strictest of the precise part's verdict, when there is one, and one verdict per family. A
+ * bare AGPL comes first, so its obligation is the one cited when the policy lets every part pass.
+ */
+function strictestPartVerdict(
+  base: { purl: Purl; occurrenceTarget: TargetIdentity },
   entry: PackageEntry,
   occurrence: Occurrence,
   assessment: Assessment,
-  packageRule: JudgedPackageRule | undefined,
+  precise: Verdict | undefined,
+  policy: Policy,
+): Verdict {
+  const { expression, impreciseFamilies } = assessment;
+  const judged = (families: readonly LicenseFamily[]): PartVerdict[] =>
+    families.map((family) => ({
+      part: impreciseFamilyLabel(family),
+      verdict: impreciseVerdict(base, entry, occurrence, family, policy),
+    }));
+
+  return strictestVerdict([
+    ...judged(impreciseFamilies.filter((family) => family === "AGPL")),
+    ...(precise === undefined ? [] : [{ part: `${expression}`, verdict: precise }]),
+    ...judged(impreciseFamilies.filter((family) => family !== "AGPL")),
+  ]);
+}
+
+/** Tiers 2 to 5 for the precise part of the license, whose expression is known. */
+function preciseVerdict(
+  base: { purl: Purl; occurrenceTarget: TargetIdentity },
+  entry: PackageEntry,
+  occurrence: Occurrence,
+  assessment: Assessment,
   licenseRule: IndexedRule<CompatibleLicenseRule> | undefined,
-  denied: DenyDecision | undefined,
-  clarifyDecided: ClarifyDecision | undefined,
   policy: Policy,
 ): Verdict {
   const target = occurrence.target;
-  const base = { purl: entry.purl, occurrenceTarget: target };
 
-  // Terminal-0: a denied license/rider can never be licensed back in - unless the matched deny is a
-  // shipped source-available default the consumer exempted via [[allow_source_available]]
-  // (ADR-0013), which surfaces as a warn instead.
-  if (denied !== undefined) {
-    return denyOrExemptVerdict(base, policy, denied);
+  if (licenseRule !== undefined) {
+    return licenseRuleVerdict(base, assessment, licenseRule);
   }
 
-  const stale = entry.finding?.staleOverride;
-
-  if (stale !== undefined) {
-    return staleVerdict(base, entry, stale, clarifyDecided);
-  }
-
-  // Directly below stale, and never reached by an entry that failed it: the recorded detections
-  // hold, and what the entry concluded from them no longer does.
-  const disproved = invalidJustificationVerdict(base, entry, clarifyDecided);
-
-  if (disproved !== undefined) {
-    return disproved;
-  }
-
-  // conflict:scancode sits directly below stale and above compatible - a fail, not a warn, because
-  // human involvement is necessary and a warn is ignorable (rationale on conflictVerdict). A stale
-  // override is strictly more urgent so it fires first; no compatible rule may auto-absorb a
-  // disputed answer, so this precedes the compatible lanes.
-  const conflict = entry.finding?.conflict;
-
-  if (conflict !== undefined) {
-    return conflictVerdict(base, entry, conflict);
-  }
-
-  const compatibleDecided = compatibleRuleVerdict(base, assessment, packageRule, licenseRule);
-
-  if (compatibleDecided !== undefined) {
-    return compatibleDecided;
-  }
-
-  // The target-compatibility lane: below deny/stale/conflict/compatible, above copyleft/imprecise/
-  // unknown. targetLaneVerdict returns undefined when the lane should not decide (no governing
-  // profile, an imprecise/null finding, os-scope, or a ref-carrying elected branch), so the walk
-  // falls through to the unchanged copyleft/imprecise/unknown lanes below.
+  // The target-compatibility lane: below deny/stale/conflict/compatible, above copyleft/unknown.
+  // targetLaneVerdict returns undefined when the lane should not decide (no governing profile,
+  // os-scope, or a ref-carrying elected branch), so the walk falls through to the lanes below.
   const targetDecided = targetLaneVerdict(base, entry, occurrence, assessment, policy);
 
   if (targetDecided !== undefined) {
@@ -1482,14 +1508,6 @@ function verdictFor(
     return copyleftVerdict(base, entry, occurrence, assessment, policy);
   }
 
-  if (assessment.impreciseFamily !== undefined) {
-    return impreciseVerdict(base, entry, occurrence, assessment.impreciseFamily, policy);
-  }
-
-  if (assessment.expression === null) {
-    return unknownVerdict(base, entry, occurrence, policy);
-  }
-
   const citation = overrideCitation(entry, base, target, assessment.expression, policy);
 
   if (citation !== undefined) {
@@ -1498,10 +1516,9 @@ function verdictFor(
 
   // A LicenseRef-/DocumentRef- leaf that survived election is unassessed content, not a clean
   // permissive finding - route it through the same [unknown] handling as a genuine unknown rather
-  // than a confident
-  // default:ok. Election already moved a known branch out from under a sibling ref when one was
-  // electable, so anything reaching here either is the ref or is an AND that keeps one alongside a
-  // known conjunct.
+  // than a confident default:ok. Election already moved a known branch out from under a sibling ref
+  // when one was electable, so anything reaching here either is the ref or is an AND that keeps one
+  // alongside a known conjunct.
   if (assessment.electedNode !== null && hasRefLeaf(assessment.electedNode)) {
     return refUnknownVerdict(base, entry, occurrence, assessment, policy);
   }
@@ -1515,6 +1532,73 @@ function verdictFor(
     },
     assessment,
   );
+}
+
+/** Walk the precedence chain for one (package × occurrence). */
+function verdictFor(
+  entry: PackageEntry,
+  occurrence: Occurrence,
+  assessment: Assessment,
+  packageRule: JudgedPackageRule | undefined,
+  licenseRule: IndexedRule<CompatibleLicenseRule> | undefined,
+  denied: DenyDecision | undefined,
+  clarifyDecided: ClarifyDecision | undefined,
+  policy: Policy,
+): Verdict {
+  const { finding } = entry;
+  const base = { purl: entry.purl, occurrenceTarget: occurrence.target };
+
+  // Terminal-0: a denied license/rider can never be licensed back in - unless the matched deny is a
+  // shipped source-available default the consumer exempted via [[allow_source_available]]
+  // (ADR-0013), which surfaces as a warn instead.
+  if (denied !== undefined) {
+    const deniedOrExempted = denyOrExemptVerdict(base, policy, denied);
+    const isAccepted = packageRule !== undefined && packageRule.voidedBy === undefined;
+
+    // An exemption lifts the denial of the license it names and settles no family beside it.
+    return deniedOrExempted.status === "fail" || isAccepted || !statesSeveralParts(finding)
+      ? namingEveryPart(deniedOrExempted, finding)
+      : strictestPartVerdict(base, entry, occurrence, assessment, deniedOrExempted, policy);
+  }
+
+  const stale = finding?.staleOverride;
+
+  if (stale !== undefined) {
+    return namingEveryPart(staleVerdict(base, entry, stale, clarifyDecided), finding);
+  }
+
+  // Directly below stale, and never reached by an entry that failed it: the recorded detections
+  // hold, and what the entry concluded from them no longer does.
+  const disproved = invalidJustificationVerdict(base, entry, clarifyDecided);
+
+  if (disproved !== undefined) {
+    return namingEveryPart(disproved, finding);
+  }
+
+  // conflict:scancode sits directly below stale and above compatible - a fail, not a warn, because
+  // human involvement is necessary and a warn is ignorable (rationale on conflictVerdict). A stale
+  // override is strictly more urgent so it fires first; no compatible rule may auto-absorb a
+  // disputed answer, so this precedes the compatible lanes.
+  const conflict = finding?.conflict;
+
+  if (conflict !== undefined) {
+    return namingEveryPart(conflictVerdict(base, entry, conflict), finding);
+  }
+
+  if (packageRule !== undefined) {
+    return namingEveryPart(packageRuleVerdict(base, packageRule), finding);
+  }
+
+  if (assessment.expression === null && assessment.impreciseFamilies.length === 0) {
+    return unknownVerdict(base, entry, occurrence, policy);
+  }
+
+  const precise =
+    assessment.expression === null
+      ? undefined
+      : preciseVerdict(base, entry, occurrence, assessment, licenseRule, policy);
+
+  return strictestPartVerdict(base, entry, occurrence, assessment, precise, policy);
 }
 
 /**
@@ -1613,7 +1697,7 @@ export interface AcceptedContainerNotice {
   readonly purl: Purl;
   readonly name: string;
   readonly version: string;
-  /** Elected SPDX id for a precise finding; the bare "AGPL" family token otherwise. */
+  /** Elected SPDX expression, the bare "AGPL" family token, or every part joined. */
   readonly license: string;
   /** Deduped, compareCodeUnits-sorted occurrence targets accepted at. */
   readonly targets: ReadonlyArray<string>;
@@ -1637,7 +1721,7 @@ export function carriesAgplObligation(assessment: Assessment): boolean {
     return true;
   }
 
-  return assessment.impreciseFamily === "AGPL";
+  return assessment.impreciseFamilies.includes("AGPL");
 }
 
 /**
@@ -1715,7 +1799,12 @@ export function acceptedContainerNotices(
       purl: entry.purl,
       name: entry.name,
       version: entry.version,
-      license: assessment.elected ?? "AGPL",
+      license: statesSeveralParts(entry.finding)
+        ? conjunctionLabel({
+            expression: assessment.elected,
+            families: assessment.impreciseFamilies,
+          })
+        : (assessment.elected ?? "AGPL"),
       targets: [...new Set(targets)].sort(compareCodeUnits),
       rule,
       reason,
@@ -1743,8 +1832,9 @@ function denyingRuleIds(model: CanonicalDependencies, policy: Policy): Set<strin
 }
 
 /**
- * Indices of license-form compatible rules that matched an occurrence a package-form rule decided
- * first: they would have accepted it, so they are not unused.
+ * Indices of license-form compatible rules that matched an occurrence something else decided: a
+ * package-form rule consulted first, or a family beside the license they accept. They are not
+ * unused.
  */
 function outrankedLicenseRules(
   model: CanonicalDependencies,
@@ -1757,18 +1847,24 @@ function outrankedLicenseRules(
   const outranked = new Set<number>();
 
   for (const entry of model.packages) {
-    const expression = assessPackage(entry, rankers).expression;
+    const assessment = assessPackage(entry, rankers);
+    const { expression } = assessment;
 
     if (expression === null) {
       continue;
     }
 
     for (const occurrence of entry.occurrences) {
-      const decided = packageDecided.exec(
-        decidedBy.get(`${entry.purl}\u0000${occurrence.target}`) ?? "",
-      );
+      const rule = decidedBy.get(`${entry.purl}\u0000${occurrence.target}`) ?? "";
+      const decided = packageDecided.exec(rule);
+      const byPackageRule =
+        decided !== null && policy.compatible[Number(decided[1])]?.match === "package";
+      const byFamily =
+        statesSeveralParts(entry.finding) &&
+        rule.startsWith("default:") &&
+        rule !== BUILTIN_DENY_RULE_ID;
 
-      if (decided === null || policy.compatible[Number(decided[1])]?.match !== "package") {
+      if (!byPackageRule && !byFamily) {
         continue;
       }
 

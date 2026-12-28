@@ -11,6 +11,7 @@ import { asRawLicense, leaf, widen } from "../../test/brandTestSupport";
 import {
   andLeaves,
   canonicalizeExpression,
+  conjunctionLabel,
   elect,
   isCopyleft,
   orLeaves,
@@ -605,5 +606,19 @@ describe("canonicalizeExpression — deprecated SPDX ids read in their current s
     ["eCos-2.0", "eCos-2.0"],
   ])("%p reads as %p", (declared, current) => {
     expect(widen(canonicalizeExpression(asRawLicense(declared)))).toBe(current);
+  });
+});
+
+describe("conjunctionLabel", () => {
+  test.each([
+    ["MPL-2.0", ["GPL"], "MPL-2.0 AND GPL (imprecise)"],
+    ["MIT AND MPL-2.0", ["GPL"], "MIT AND MPL-2.0 AND GPL (imprecise)"],
+    ["Apache-2.0 OR MIT", ["BSD"], "(Apache-2.0 OR MIT) AND BSD (imprecise)"],
+    ["Apache-2.0 OR MIT", [], "Apache-2.0 OR MIT"],
+    [null, ["AGPL", "GPL"], "AGPL (imprecise) AND GPL (imprecise)"],
+    [null, [], "unknown"],
+    ["not an expression", ["BSD"], "not an expression AND BSD (imprecise)"],
+  ] as const)("%p with %j reads %s", (expression, families, label) => {
+    expect(conjunctionLabel({ expression, families })).toBe(label);
   });
 });

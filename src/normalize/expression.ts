@@ -18,7 +18,9 @@ import parseSpdx from "spdx-expression-parse";
 import {
   asSpdxLicenseLeaf,
   compareCodeUnits,
+  impreciseFamilyLabel,
   type CanonicalLicense,
+  type LicenseFamily,
   type RawLicense,
   type SpdxLicenseLeaf,
 } from "../model/dependencies";
@@ -227,6 +229,35 @@ export function isCompoundClaim(text: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** `text` in parentheses when it offers a choice at its top level, so an AND can follow it. */
+function asConjunct(text: string): string {
+  try {
+    const node = parseSpdx(text) as ExpressionNode;
+
+    return "conjunction" in node && node.conjunction === "or" ? `(${text})` : text;
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * A license as a reader sees it, all its parts joined: `MPL-2.0 AND GPL (imprecise)`, or "unknown"
+ * without any. Not an SPDX expression as soon as it names a family.
+ */
+export function conjunctionLabel(license: {
+  readonly expression: string | null;
+  readonly families: readonly LicenseFamily[];
+}): string {
+  const { expression, families } = license;
+  const labels = families.map(impreciseFamilyLabel);
+
+  if (expression === null) {
+    return labels.length === 0 ? "unknown" : labels.join(" AND ");
+  }
+
+  return labels.length === 0 ? expression : [asConjunct(expression), ...labels].join(" AND ");
 }
 
 /**

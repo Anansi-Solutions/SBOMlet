@@ -1,0 +1,274 @@
+import { describe, expect, test } from "bun:test";
+
+import { mixedFinding } from "../../../test/mixedFindingSupport";
+import {
+  licenseRuleFixture,
+  makeModel,
+  osPkgSpec,
+  pkgSpec,
+  WITHOUT_DEPENDENCY_GRAPHS,
+} from "../../../test/policyTestSupport";
+import { parsePolicy } from "../parse/parse";
+import { acceptedContainerNotices, evaluate, unusedRuleIds } from "./evaluate";
+import { acceptedSystemCopyleft, systemCopyleftSummaries } from "./systemCopyleft";
+import type { CanonicalDependencies, LicenseFamily, Verdict } from "../../model/dependencies";
+import type { Policy } from "../schema";
+
+const CONTAINER = "docker:services/api/Dockerfile";
+const PROJECT = "apps/web";
+
+const ACCEPT_PACKAGE = [
+  "[[compatible]]",
+  'match = "package"',
+  'name = "demo"',
+  'version = "1.0.0"',
+  'as-dependency-of = ["self"]',
+  'rationale = "license-reviewed"',
+  'where = ["/"]',
+].join("\n");
+
+const EXEMPT_BUSL = [
+  "[[allow_source_available]]",
+  'license = "BUSL-1.1"',
+  'reason = "internal use only"',
+].join("\n");
+
+const NOT_NETWORK_DEPLOYED = [
+  "[target]",
+  'license = "MIT"',
+  "network = false",
+  'distribution = "external"',
+].join("\n");
+
+interface MixedPackage {
+  precise: string;
+  families: readonly LicenseFamily[];
+  isInContainer?: boolean;
+  isDevDependency?: boolean;
+}
+
+function modelWith(mixed: MixedPackage): CanonicalDependencies {
+  const occurrence = {
+    target: mixed.isInContainer ? CONTAINER : PROJECT,
+    dev: mixed.isDevDependency ?? false,
+  };
+  const spec = mixed.isInContainer
+    ? osPkgSpec("pkg:deb/debian/demo@1.0.0", "demo", null, [occurrence])
+    : pkgSpec("demo", null, [occurrence]);
+  const { packages } = makeModel([spec]);
+
+  return {
+    packages: packages.map((entry) => ({
+      ...entry,
+      finding: mixedFinding(mixed.precise, mixed.families),
+    })),
+  };
+}
+
+function judge(
+  mixed: MixedPackage,
+  policyText: string,
+): { model: CanonicalDependencies; policy: Policy; verdicts: Verdict[]; verdict: Verdict } {
+  const model = modelWith(mixed);
+  const policy = parsePolicy(policyText);
+  const verdicts = evaluate(model, policy, WITHOUT_DEPENDENCY_GRAPHS);
+
+  return { model, policy, verdicts, verdict: verdicts[0]! };
+}
+
+describe("evaluate - a package with a precise license and a family", () => {
+  const PRECISE = {
+    ok: { precise: "MIT", policy: "" },
+    warn: { precise: "BUSL-1.1", policy: EXEMPT_BUSL },
+    fail: { precise: "GPL-3.0-only", policy: "" },
+    denied: { precise: "SSPL-1.0", policy: "" },
+    "accepted by license": { precise: "MPL-2.0", policy: licenseRuleFixture("MPL-2.0") },
+    "accepted by package": { precise: "MPL-2.0", policy: ACCEPT_PACKAGE },
+  } as const;
+  const FAMILY = {
+    permissive: { family: "BSD", isInContainer: false },
+    "could be copyleft": { family: "GPL", isInContainer: false },
+    "AGPL in a container": { family: "AGPL", isInContainer: true },
+    "AGPL outside a container": { family: "AGPL", isInContainer: false },
+  } as const;
+
+  type Row = [keyof typeof PRECISE, keyof typeof FAMILY, Verdict["status"], string];
+
+  const TABLE: Row[] = [
+    ["ok", "permissive", "warn", "default:imprecise"],
+    ["ok", "could be copyleft", "warn", "default:imprecise-copyleft"],
+    ["ok", "AGPL in a container", "fail", "default:agpl-container"],
+    ["ok", "AGPL outside a container", "warn", "default:imprecise-copyleft"],
+    ["warn", "permissive", "warn", "allow_source_available[0]"],
+    ["warn", "could be copyleft", "warn", "allow_source_available[0]"],
+    ["warn", "AGPL in a container", "fail", "default:agpl-container"],
+    ["warn", "AGPL outside a container", "warn", "default:imprecise-copyleft"],
+    ["fail", "permissive", "fail", "default:copyleft"],
+    ["fail", "could be copyleft", "fail", "default:copyleft"],
+    ["fail", "AGPL in a container", "fail", "default:agpl-container"],
+    ["fail", "AGPL outside a container", "fail", "default:copyleft"],
+    ["denied", "permissive", "fail", "default:source-available"],
+    ["denied", "could be copyleft", "fail", "default:source-available"],
+    ["denied", "AGPL in a container", "fail", "default:source-available"],
+    ["denied", "AGPL outside a container", "fail", "default:source-available"],
+    ["accepted by license", "permissive", "warn", "default:imprecise"],
+    ["accepted by license", "could be copyleft", "warn", "default:imprecise-copyleft"],
+    ["accepted by license", "AGPL in a container", "fail", "default:agpl-container"],
+    ["accepted by license", "AGPL outside a container", "warn", "default:imprecise-copyleft"],
+    ["accepted by package", "permissive", "ok", "compatible[0]"],
+    ["accepted by package", "could be copyleft", "ok", "compatible[0]"],
+    ["accepted by package", "AGPL in a container", "ok", "compatible[0]"],
+    ["accepted by package", "AGPL outside a container", "ok", "compatible[0]"],
+  ];
+
+  const HANDLING = '[unknown]\nhandling = "warn"\n\n[os_dependencies]\nhandling = "fail"';
+
+  test.each(TABLE)("%s, %s → %s %s", (preciseKey, familyKey, status, rule) => {
+    const { precise, policy } = PRECISE[preciseKey];
+    const { family, isInContainer } = FAMILY[familyKey];
+    const { verdict } = judge(
+      { precise, families: [family], isInContainer },
+      `${policy}\n\n${HANDLING}`,
+    );
+
+    expect({ status: verdict.status, rule: verdict.rule }).toEqual({ status, rule });
+    expect(verdict.reason).toContain(precise);
+    expect(verdict.reason).toContain(`${family} (imprecise)`);
+  });
+});
+
+describe("evaluate - how the parts of one package are weighed", () => {
+  test("the reason gives the outcome of every part before the deciding reason", () => {
+    const { verdict } = judge(
+      { precise: "MPL-2.0", families: ["BSD", "GPL"] },
+      `${licenseRuleFixture("MPL-2.0")}\n[unknown]\nhandling = "fail"`,
+    );
+
+    expect(verdict.status).toBe("fail");
+    expect(verdict.reason).toStartWith(
+      'strictest of "MPL-2.0" (ok, compatible[0]) and "BSD (imprecise)" (warn, default:imprecise) ' +
+        'and "GPL (imprecise)" (fail, default:imprecise-copyleft): imprecise license family "GPL"',
+    );
+  });
+
+  test("two families are weighed without a precise part", () => {
+    const { model, policy } = judge({ precise: "MIT", families: ["AGPL", "BSD"] }, "");
+    const {
+      preciseExpression: _,
+      observedExpressions: __,
+      ...finding
+    } = model.packages[0]!.finding!;
+    const families = { packages: [{ ...model.packages[0]!, finding }] };
+    const verdict = evaluate(families, policy, WITHOUT_DEPENDENCY_GRAPHS)[0]!;
+
+    expect(verdict.rule).toBe("default:imprecise-copyleft");
+    expect(verdict.reason).toStartWith('strictest of "AGPL (imprecise)" (');
+    expect(verdict.reason).toContain('and "BSD (imprecise)" (warn, default:imprecise)');
+  });
+
+  test("a scope downgrade still ends the reason", () => {
+    const { verdict } = judge(
+      { precise: "GPL-3.0-only", families: ["BSD"], isDevDependency: true },
+      '[dev_dependencies]\nhandling = "warn"',
+    );
+
+    expect(verdict.status).toBe("warn");
+    expect(verdict.rule).toBe("default:copyleft");
+    expect(verdict.reason).toEndWith("dev-only occurrence (dev_dependencies=warn)");
+  });
+
+  test("a suppressed copyleft license does not hide the family beside it", () => {
+    const suppressed = [
+      "[[workspace.copyleft_suppressed]]",
+      `path = "${PROJECT}"`,
+      'license = "GPL-3.0-only"',
+      'description = "the project is under GPL-3.0"',
+    ].join("\n");
+    const { verdict } = judge({ precise: "GPL-3.0-only", families: ["BSD"] }, suppressed);
+
+    expect(verdict.status).toBe("warn");
+    expect(verdict.reason).toContain(
+      '"GPL-3.0-only" (suppressed, workspace.copyleft_suppressed[0])',
+    );
+  });
+
+  test("a package entry accepts an exempted license and the family beside it", () => {
+    const { verdict } = judge(
+      { precise: "BUSL-1.1", families: ["AGPL"], isInContainer: true },
+      `${EXEMPT_BUSL}\n\n${ACCEPT_PACKAGE}`,
+    );
+
+    expect(verdict.status).toBe("warn");
+    expect(verdict.rule).toBe("allow_source_available[0]");
+    expect(verdict.reason).toEndWith('The package states "BUSL-1.1 AND AGPL (imprecise)".');
+  });
+
+  test("a license entry whose license a family outweighs is not unused", () => {
+    const { model, policy, verdicts } = judge(
+      { precise: "MPL-2.0", families: ["GPL"] },
+      licenseRuleFixture("MPL-2.0"),
+    );
+
+    expect(unusedRuleIds(policy, model, verdicts, new Set())).toEqual([]);
+  });
+
+  test("a license entry that accepts no part stays unused", () => {
+    const { model, policy, verdicts } = judge(
+      { precise: "MIT", families: ["GPL"] },
+      licenseRuleFixture("MPL-2.0"),
+    );
+
+    expect(unusedRuleIds(policy, model, verdicts, new Set())).toEqual(["compatible[0]"]);
+  });
+});
+
+describe("AGPL notices - a bare AGPL beside another license", () => {
+  test("an accepted package is listed with every part", () => {
+    const { model, policy, verdicts } = judge(
+      { precise: "MIT", families: ["AGPL", "BSD"], isInContainer: true },
+      ACCEPT_PACKAGE,
+    );
+    const notices = acceptedContainerNotices(model, policy, verdicts);
+
+    expect(notices.map(({ license }) => license)).toEqual([
+      "MIT AND AGPL (imprecise) AND BSD (imprecise)",
+    ]);
+  });
+
+  test("an obligation the policy ignores is still listed", () => {
+    const { model, policy, verdicts, verdict } = judge(
+      { precise: "MIT", families: ["AGPL"], isInContainer: true },
+      `${NOT_NETWORK_DEPLOYED}\n\n[os_dependencies]\nhandling = "ignore"`,
+    );
+
+    expect(verdict.status).toBe("ok");
+    expect(verdict.rule).toBe("default:copyleft");
+    expect(acceptedContainerNotices(model, policy, verdicts)).toHaveLength(1);
+  });
+});
+
+describe("system copyleft tables - a family beside a precise license", () => {
+  test("a warned package is not counted, so it keeps its own row", () => {
+    const { model, policy, verdicts, verdict } = judge(
+      { precise: "GPL-2.0-only", families: ["BSD"], isInContainer: true },
+      "",
+    );
+
+    expect(verdict.rule).toBe("default:copyleft");
+    expect(verdict.status).toBe("warn");
+    expect(systemCopyleftSummaries(model, policy, verdicts)).toEqual([]);
+  });
+
+  test("an accepted package counts under its copyleft license and its copyleft family", () => {
+    const { model, policy, verdicts } = judge(
+      { precise: "GPL-2.0-only", families: ["BSD", "LGPL"], isInContainer: true },
+      ACCEPT_PACKAGE,
+    );
+    const [container] = acceptedSystemCopyleft(model, policy, verdicts);
+
+    expect(container?.licenses).toEqual([
+      { license: "GPL-2.0-only", packages: 1 },
+      { license: "LGPL (imprecise)", packages: 1 },
+    ]);
+  });
+});

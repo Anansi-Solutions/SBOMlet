@@ -60,8 +60,10 @@ export interface AcceptedSystemCopyleft extends SystemCopyleftSummary {
 
 /** What a copyleft system package counts as in the tables. */
 interface CopyleftObligation {
-  /** Its distinct copyleft SPDX ids, or the label of its imprecise family. */
+  /** Its distinct copyleft SPDX ids, then the label of each family that could be copyleft. */
   readonly licenses: ReadonlyArray<string>;
+  /** True when no part of the license is a family known without a version. */
+  readonly isPrecise: boolean;
   /** True when the license requires a `LicenseRef-`, or offers one that is not denied. */
   readonly hasUnassessedReference: boolean;
 }
@@ -83,32 +85,34 @@ function copyleftObligation(
   rankers: BranchRankers,
 ): CopyleftObligation | undefined {
   const assessment = assessPackage(entry, rankers);
-  const { copyleft, electedNode, impreciseFamily } = assessment;
+  const { copyleft, electedNode, impreciseFamilies } = assessment;
 
   if (carriesAgplObligation(assessment)) {
     return undefined;
   }
 
-  if (impreciseFamily !== undefined && COULD_BE_COPYLEFT_FAMILIES.has(impreciseFamily)) {
-    // The family replaces the whole statement, so a reference beside it is only in the observed
-    // set.
-    const observed = entry.finding?.observedExpressions ?? [];
+  const preciseLicenses = copyleft && electedNode !== null ? copyleftLeafTexts(electedNode) : [];
+  const familyLabels = impreciseFamilies
+    .filter((family) => COULD_BE_COPYLEFT_FAMILIES.has(family))
+    .map(impreciseFamilyLabel);
+  const licenses = [...new Set(preciseLicenses), ...familyLabels];
 
-    return {
-      licenses: [impreciseFamilyLabel(impreciseFamily)],
-      hasUnassessedReference: observed.some((expression) =>
-        holdsUnassessedReference(assessExpression(expression, rankers)),
-      ),
-    };
-  }
-
-  if (!copyleft || electedNode === null) {
+  if (licenses.length === 0) {
     return undefined;
   }
 
+  const isPrecise = impreciseFamilies.length === 0;
+  // A reference beside a family can be missing from the precise part, so the observed set is read.
+  const observed = isPrecise ? [] : (entry.finding?.observedExpressions ?? []);
+
   return {
-    licenses: [...new Set(copyleftLeafTexts(electedNode))],
-    hasUnassessedReference: holdsUnassessedReference(assessment),
+    licenses,
+    isPrecise,
+    hasUnassessedReference:
+      holdsUnassessedReference(assessment) ||
+      observed.some((expression) =>
+        holdsUnassessedReference(assessExpression(expression, rankers)),
+      ),
   };
 }
 
@@ -181,7 +185,8 @@ function summaryOf(
  * One summary per container with a routine copyleft warning, sorted by container.
  *
  * A package with an unassessed reference is excluded: those terms may be the ones that matter, so
- * its warning needs reading on its own.
+ * its warning needs reading on its own. So does the warning of a package with an imprecise family
+ * beside its license, whose version is still to be settled.
  */
 export function systemCopyleftSummaries(
   model: CanonicalDependencies,
@@ -192,8 +197,11 @@ export function systemCopyleftSummaries(
     model,
     policy,
     verdicts,
-    ({ verdict, hasUnassessedReference }) =>
-      verdict.status === "warn" && verdict.rule === "default:copyleft" && !hasUnassessedReference,
+    ({ verdict, isPrecise, hasUnassessedReference }) =>
+      verdict.status === "warn" &&
+      verdict.rule === "default:copyleft" &&
+      isPrecise &&
+      !hasUnassessedReference,
   ).map(([target, occurrences]) => summaryOf(target, occurrences));
 }
 
