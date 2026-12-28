@@ -3,13 +3,13 @@
  * the SSPL of `BSD-like [SSPL]`. A mention shows that a text is about another license; it never
  * resolves a label.
  */
-import { asRawLicense, type CanonicalLicense, type LicenseFamily } from "../model/dependencies";
+import { asRawLicense, type CanonicalLicense, type LicenseFamily } from "../../model/dependencies";
+import { canonicalizeExpression } from "../expression";
+import { CANONICAL_LICENSE_ID } from "../spdxCasing";
 import { EXCLUDED_NAMES } from "./excludedLicenseNames";
-import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { isWebAddress } from "./licenseAddress";
 import { LICENSE_NAME_TABLE, OWN_NAMES } from "./licenseNames";
-import { CANONICAL_LICENSE_ID } from "./spdxCasing";
 import { withoutTrailingZeros } from "./version";
 
 /** What a mentioned name stands for; neither field is set when the name leaves that open. */

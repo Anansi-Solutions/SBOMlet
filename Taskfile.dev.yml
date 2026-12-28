@@ -57,14 +57,15 @@ tasks:
 
   quality:
     summary: |
-      The quality gate — lint (formatting included), typecheck, then the
-      comment-density budget. Lint and typecheck are fingerprinted, so a
-      clean re-run is a no-op. Run it, with the test suite, before every
-      commit.
+      The quality gate — lint (formatting included), typecheck, the
+      comment-density budget, then the architecture rules. Lint and typecheck
+      are fingerprinted, so a clean re-run skips them. Run it, with the test
+      suite, before every commit.
     cmds:
       - task: lint
       - task: typecheck
       - task: metrics:comments:check
+      - task: arch:check
 
   test:
     # The label keys the fingerprint per CLI_ARGS value, so a filtered run
@@ -154,12 +155,12 @@ tasks:
 
   license-names:update:
     summary: |
-      Update src/policy/compat/scancode-license-names.json, the names ScanCode
-      LicenseDB records for each registered SPDX license, and
+      Update src/normalize/label/data/scancode-license-names.json, the names
+      ScanCode LicenseDB records for each registered SPDX license, and
       ort-license-names.json, the names the OSS Review Toolkit maps to a
-      license, with their sections of PROVENANCE.md. Reads the committed
-      LicenseDB index to know which licenses to look up, so run it after
-      compat:data:update when updating both. Makes one small request per
+      license, with their sections of src/policy/compat/PROVENANCE.md. Reads
+      the committed LicenseDB index to know which licenses to look up, so run
+      it after compat:data:update when updating both. Makes one small request per
       license (about 700, four at a time) and reads the OSS Review Toolkit's
       files at the commit pinned in scripts/ort-license-names.ts. Writes
       nothing until every response validates, then rewrites
@@ -172,8 +173,8 @@ tasks:
 
   license-names:table:
     summary: |
-      Rewrite src/policy/compat/license-name-table.json, the expression every
-      license name resolves to, from the committed names and the installed
+      Rewrite src/normalize/label/data/license-name-table.json, the expression
+      every license name resolves to, from the committed names and the installed
       SPDX license list. Run it after changing either, the excluded names, or
       how a name is folded, and review the diff: it is what the change does to
       declared licenses. A test fails while the file is out of date. Offline.
@@ -197,20 +198,26 @@ tasks:
       Validate the tool's own source against the architecture rules in
       .dependency-cruiser.cjs: no dependency cycles, no orphan modules, no
       import from test/ into src/, and the layering invariants (a
-      dependency-free model/validate foundation, collectors that stay below
-      policy and render, render that never reaches back into data production).
-      Proposed governance only — NOT wired into `task check` or CI; adopt it by
-      raising the rules to error severity and adding it to the gate once the
-      tree passes clean. dependency-cruiser is run through bunx at a pinned
-      version and is deliberately kept out of package.json so its transitive
-      tree never enters the tool's own dependency inventory; it borrows the
-      typescript already installed for typecheck via NODE_PATH. Exit code is the
-      number of error-level violations (cycles are surfaced as warnings today).
+      dependency-free model/validate foundation, license code that imports only
+      lower layers, license labels read only through their index.ts, collectors
+      that stay below policy and render, render that never reaches back into
+      data production). `task quality` runs it, locally and in CI.
+      dependency-cruiser is pinned in mise.toml and comes with
+      `mise install`. It is deliberately kept out of package.json so its
+      transitive tree never enters the tool's own dependency inventory; it
+      borrows the typescript already installed for typecheck via NODE_PATH.
+      It runs under the pinned bun (`bun run --bun`), not under whatever
+      Node.js the machine has: the two find slightly different import graphs.
+      Exit code is the number of error-level violations; only orphan modules
+      are warnings.
     deps: [install]
+    preconditions:
+      - sh: '[ "$(mise x -- bun run --bun depcruise --version)" = "$(mise current npm:dependency-cruiser)" ]'
+        msg: depcruise is not the version pinned in mise.toml; run `mise install`
     env:
       NODE_PATH: '{{.ROOT_DIR}}/node_modules'
     cmds:
-      - mise x -- bunx dependency-cruiser@18.2.0 --config .dependency-cruiser.cjs --output-type err src
+      - mise x -- bun run --bun depcruise --config .dependency-cruiser.cjs --output-type err src
 
   arch:graph:
     summary: |
@@ -218,10 +225,10 @@ tasks:
       stdout — own code only, collapsed to one node per top-level folder. Paste
       it into any Mermaid viewer, or into a Markdown file where it renders on
       GitHub without graphviz. A regenerable snapshot lives in
-      docs/explanation/module-dependencies.md. Same pinned-bunx / NODE_PATH
-      setup as arch:check; writes nothing.
+      docs/explanation/module-dependencies.md. Same pinned tool and
+      NODE_PATH setup as arch:check; writes nothing.
     deps: [install]
     env:
       NODE_PATH: '{{.ROOT_DIR}}/node_modules'
     cmds:
-      - mise x -- bunx dependency-cruiser@18.2.0 --config .dependency-cruiser.cjs --include-only "^src" --collapse "^src/[^/]+" --output-type mermaid src
+      - mise x -- bun run --bun depcruise --config .dependency-cruiser.cjs --include-only "^src" --collapse "^src/[^/]+" --output-type mermaid src

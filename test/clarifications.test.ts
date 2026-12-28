@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
-import { annotateFindings } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { writePolicySummary } from "../src/pipeline/summary";
 import { buildOutputs, resolveCacheDir } from "../src/pipeline/pipeline";
 import {

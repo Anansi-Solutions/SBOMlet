@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { asRawLicense, canon } from "../../test/brandTestSupport";
-import { observedSignalBySource, type ObservedSignal } from "./normalize";
+import { observedSignalBySource, type ObservedSignal } from "./signals";
 import type {
   LicenseClaim,
   LicenseClaimSource,

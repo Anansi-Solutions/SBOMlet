@@ -45,7 +45,7 @@ flowchart TD
         S3["3. MERGE purl-keyed<br/>src/merge/merge.ts → CanonicalDependencies"]
         S4["4. ENRICH unknowns<br/>src/enrich/enrich.ts (cache; fetch only in generate)"]
         S4a["5. ASSESS with ScanCode<br/>src/enrich/assess.ts (replay memo; scan only on generate --intensive)"]
-        S5["6. NORMALIZE + annotate<br/>src/normalize/normalize.ts → finding per package"]
+        S5["6. NORMALIZE + annotate<br/>src/findings/annotate.ts → finding per package"]
         S6["7. EVALUATE policy<br/>src/policy/engine/evaluate.ts → Verdict[]"]
         S7["8. RENDER in memory<br/>markdown.ts + notices.ts + cyclonedx.ts"]
         S1 --> S2 --> S2b --> S3 --> S4 --> S4a --> S5 --> S6 --> S7
@@ -76,7 +76,7 @@ lists the stages; the sections after it walk each row.
 | Merge | `CollectedSbom[]` | `CanonicalDependencies` | `merge/merge.ts` |
 | Enrich | model + committed cache | model with registry claims appended | `enrich/enrich.ts` |
 | Assess | model + committed ScanCode memo | model with ScanCode claims appended | `enrich/assess.ts` |
-| Normalize | claims per package | a `LicenseFinding` per package | `normalize/normalize.ts` |
+| Normalize | claims per package | a `LicenseFinding` per package | `findings/annotate.ts`, `normalize/label/` |
 | Evaluate | annotated model + policy | `Verdict[]` (per package × occurrence) | `policy/engine/evaluate.ts` |
 | Render | annotated model + verdicts | Markdown / notices / CycloneDX bytes | `render/` |
 
@@ -293,7 +293,7 @@ Source: `enrich/assess.ts` (`assessPackages`, `scanFullSet`, `replayMemo`),
 `annotateFindings` runs unconditionally, even with no policy loaded, and attaches
 one [`LicenseFinding`](../glossary.md#license-finding) to every package,
 including the packages with no claims at all. For each package it runs every raw
-claim string through `normalizeRaw`. A string over 500 characters is license text
+claim string through `readLabel`. A string over 500 characters is license text
 rather than a name: it is unknown unless it is an SPDX expression, which may have
 up to 5,000. A registry key in front of the name (`License :: OSI Approved ::`,
 `license:`, `license=`, `SPDX-License-Identifier:`) is dropped. A label
@@ -304,11 +304,11 @@ that family. A parenthetical that only qualifies the name (`GPL 2.0 (or later)`,
 `BSD (3 clause)`) is read with it, if need be without a `license` that ends the
 name (`BSD License (3-clause)`). A name followed by a web address (`MIT License:
 https://opensource.org/licenses/MIT`) is read like a name and its
-parenthetical. Otherwise `normalizeRaw` tries, in order:
+parenthetical. Otherwise `readLabel` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
 2. an exact lookup in the few names this project adds
-   (`normalize/ownLicenseNames.ts`), for labels no other step resolves;
+   (`normalize/label/ownLicenseNames.ts`), for labels no other step resolves;
 3. for a web address, the SPDX id or expression in its path on spdx.org,
    opensource.org or licenses.nuget.org, else the license of a listed page: the
    versioned Apache, Creative Commons and Eclipse pages in the names of the OSS
@@ -332,9 +332,9 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
 8. the same lookup in the names ScanCode LicenseDB publishes, then in SPDX's names
    without their version (`CC0`) where 1.0 is the only one registered, then in the
    names ORT lists; a name the table leaves out on purpose
-   (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
+   (`normalize/label/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
-9. for joined names (`normalize/joinedNames.ts`), each name on its own by the steps
+9. for joined names (`normalize/label/joinedNames.ts`), each name on its own by the steps
    above. The word `or` joins them with `OR`; the word `and` and the marks `/`, `,`,
    `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A mark inside
    a web address, a comma before a version, `or later` or `only`, and the slash of
@@ -396,8 +396,8 @@ license can never be licensed back in by an override.
 Each `PackageEntry` now carries a finding of confidence `exact`, `named`,
 `imprecise`, or `none`.
 
-Source: `normalize/normalize.ts` (`annotateFindings`, `findingFromClaims`,
-`normalizeRaw`), `normalize/licenseNames.ts`,
+Source: `findings/annotate.ts` (`annotateFindings`), `findings/claims.ts`
+(`findingFromClaims`), `findings/overrides.ts`, `normalize/label/`,
 `policy/engine/builtinOverrides.ts`.
 
 ### Evaluate

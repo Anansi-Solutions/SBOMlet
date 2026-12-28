@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { asRawLicense, canon } from "../../../test/brandTestSupport";
 import { justificationValidity, type JustificationValidity } from "./justificationValidity";
-import type { ObservedSignal } from "../../normalize/normalize";
+import type { ObservedSignal } from "../../findings/signals";
 
 // Per-value predicates over a partitioned signal. A stale entry - one whose
 // recorded detection its lane no longer reports - is a different lane's

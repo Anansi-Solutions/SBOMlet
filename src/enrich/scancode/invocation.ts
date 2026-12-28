@@ -7,9 +7,9 @@
  *
  * This module NEVER performs SPDX correction or interpretation - the raw expression string is
  * returned verbatim (`{raw, via, copyrights} | null`, the same shape the registry resolvers return
- * at enrich.ts's resolveFromDocument), and `normalizeRaw` stays the single SPDX authority
- * downstream. It never spawns outside `execTool`, and it never writes the cache itself - the single
- * write site stays in enrich.ts.
+ * at enrich.ts's resolveFromDocument), and `readLabel` stays the single SPDX authority downstream.
+ * It never spawns outside `execTool`, and it never writes the cache itself - the single write site
+ * stays in enrich.ts.
  *
  * Failures split into two classes for the assessment stage (assess.ts) that calls this module in a
  * loop: a {@link ScancodeEnvironmentError} means the LOCAL TOOL is broken (missing binary, or a

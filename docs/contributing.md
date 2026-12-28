@@ -28,9 +28,10 @@ host tools.
 | [Task](https://taskfile.dev) | `3.51.1` | `mise.toml` | running every task below |
 | [syft](https://github.com/anchore/syft) | `1.45.1` | `mise.toml` | the docker scan (`task generate DOCKER=1`) only |
 | [scancode-toolkit](https://github.com/aboutcode-org/scancode-toolkit) | `32.5.0` | `mise.toml` | the intensive scan (`task generate INTENSIVE=1`) only |
+| [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) | `18.2.0` | `mise.toml` | the architecture rules (`task arch:check`, part of `task quality`) |
 
 `mise.toml` in this directory pins the whole toolchain: bun (the runtime), Task,
-syft, and scancode-toolkit. syft runs only on the docker scan lane and
+syft, scancode-toolkit, and dependency-cruiser. syft runs only on the docker scan lane and
 scancode-toolkit only on the intensive scan; `generate`, `check`, the tests, and
 the quality gates never touch either. The syft and scancode pins must stay equal
 to the versions the tool's collectors read, and the comments in `mise.toml`
@@ -71,9 +72,10 @@ task test --summary  # any task's documentation and variables
 
 | Task | What it does |
 | ---- | ------------ |
-| `task quality` | Lint (formatting included) then typecheck. |
+| `task quality` | Lint (formatting included), typecheck, the comment budget, then the architecture rules. |
 | `task lint` / `task lint:fix` | ESLint; `lint:fix` rewrites what is auto-fixable. |
 | `task typecheck` | `tsc --noEmit`. |
+| `task arch:check` | The import rules between the folders of `src/`; see [module dependencies](./explanation/module-dependencies.md). |
 | `task test` / `task test:watch` | The test suite; `--` forwards args (see below). |
 | `task adr:new` | Scaffold a decision record (see below). |
 | `task canary:dotnet` | Probe the `packages.lock.json` format against the local .NET SDK; CI runs it monthly with the newest GA SDK. |
@@ -102,9 +104,11 @@ Source: `model/dependencies.ts`.
 | `src/collectors/` | The [collector](./glossary.md#collector) registry and one collector per source, plus generator selection and the npm/poetry provenance derivers. |
 | `src/merge/` | The [purl](./glossary.md#purl)-keyed [merge](./glossary.md#merge) of every collected document into one model. |
 | `src/enrich/` | The [enrichment](./glossary.md#enrichment-and-the-enrichment-cache) stage: filling unknown licences from PyPI/npm and persisting them to the committed cache. |
-| `src/normalize/` | [License-claim](./glossary.md#license-claim) → SPDX [normalization](./glossary.md#normalization) and SPDX expression parsing. |
+| `src/normalize/` | [License-claim](./glossary.md#license-claim) → SPDX [normalization](./glossary.md#normalization): SPDX expressions, license families and copyleft sets; `label/` reads a license label. |
+| `src/findings/` | One [license finding](./glossary.md#license-finding) per package: combining its claims, weighing the in-depth scan, applying license overrides. |
+| `src/selectors/` | The package matcher: which packages and [occurrences](./glossary.md#occurrence) a policy entry covers, and the name-pattern syntax. |
 | `src/extract/` | Copyright-line extraction for the notices document. |
-| `src/policy/` | The policy engine: TOML parse and validation, [verdict](./glossary.md#verdict) evaluation, the deny list, copyleft families, shipped overrides. |
+| `src/policy/` | The policy engine: TOML parse and validation, [verdict](./glossary.md#verdict) evaluation, the deny list, shipped overrides. |
 | `src/render/` | The three pure renderers — `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_NOTICES.md`, and the [CycloneDX](./glossary.md#cyclonedx) export. |
 | `src/pipeline/` | The write-free orchestration core that runs the stages in order. |
 | `src/gate/` | The [check](./glossary.md#the-gate-check) gate: re-run the pipeline, byte-compare against committed files, map to exit codes. |
@@ -141,7 +145,8 @@ Without `RUN_E2E=1` those tests are skipped.
 
 ## Quality gates
 
-Two checks gate every change: lint and typecheck. Run them together:
+Four checks gate every change: lint, typecheck, a comment budget, and the
+architecture rules. Run them together:
 
 ```sh
 task quality
@@ -158,7 +163,7 @@ typescript-eslint rule sets plus project rules (an explicit return type and no
 guard-claused functions); and Prettier with double quotes and trailing commas.
 A custom rule also errors on process shorthand in `src/` comments — comments
 are written in plain words a reader of the code understands. Goldens and
-fixtures are excluded from both.
+fixtures are excluded from lint and typecheck.
 
 Comments in `src/` carry four further gates: `eslint-plugin-tsdoc` checks
 TSDoc syntax, `eslint-plugin-comment-length` auto-wraps any comment line past
@@ -166,6 +171,10 @@ TSDoc syntax, `eslint-plugin-comment-length` auto-wraps any comment line past
 "there is/are" verbiage, and cliches, and a comment-density budget
 (`task metrics:comments:check`, run by `task quality`) caps comment lines and
 words as a share of the source.
+
+The architecture rules (`task arch:check`) say which folder of `src/` may import
+which. [Module dependencies](./explanation/module-dependencies.md) lists them.
+They run in dependency-cruiser, which `mise install` installs.
 
 Run `task test` and `task quality` before you commit.
 

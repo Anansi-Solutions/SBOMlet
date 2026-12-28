@@ -1,6 +1,6 @@
 /**
- * Maintainer-only: write src/policy/compat/license-name-table.json, the expression every folded
- * license name resolves to. Run via `task license-names:table` after a change to the published
+ * Maintainer-only: write src/normalize/label/data/license-name-table.json, the expression every
+ * folded license name resolves to. Run via `task license-names:table` after a change to the published
  * names, the exclusions, the guards, or the folding; the diff is what the change does to labels.
  */
 import { writeFileSync } from "node:fs";
@@ -11,15 +11,16 @@ import {
   LICENSE_NAME_TABLE,
   type LicenseNameTable,
   OWN_NAMES,
-} from "../src/normalize/licenseNames";
-import { NAME_SOURCES, type NameSource } from "../src/normalize/nameSources";
+} from "../src/normalize/label/licenseNames";
+import { NAME_SOURCES, type NameSource } from "../src/normalize/label/nameSources";
 
 export const LICENSE_NAME_TABLE_PATH = join(
   import.meta.dir,
   "..",
   "src",
-  "policy",
-  "compat",
+  "normalize",
+  "label",
+  "data",
   "license-name-table.json",
 );
 
@@ -54,5 +55,5 @@ export function renderLicenseNameTable(
 
 if (import.meta.main) {
   writeFileSync(LICENSE_NAME_TABLE_PATH, renderLicenseNameTable(LICENSE_NAME_TABLE, OWN_NAMES));
-  console.log("wrote src/policy/compat/license-name-table.json");
+  console.log("wrote src/normalize/label/data/license-name-table.json");
 }

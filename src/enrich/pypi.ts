@@ -5,16 +5,15 @@
  * It resolves in the measured order:
  *
  *   1. `info.license_expression` (PEP 639, authoritative SPDX) - HIGH.
- *   2. `info.license` free-text field, GUARDED - HIGH. The guard mirrors normalize.ts's full-text
- *      trap exactly: a multi-line OR >=60-char value is full license TEXT (the `comm` package put
- *      the whole BSD-3 text here), never an id, so it is rejected and falls through to the next
- *      layer.
+ *   2. `info.license` free-text field, GUARDED - HIGH. A multi-line OR >=60-char value is full
+ *      license TEXT (the `comm` package put the whole BSD-3 text here), never an id, so it is
+ *      rejected and falls through to the next layer.
  *   3. `info.classifiers` "License :: OSI Approved :: X" - a precise trove mapping is HIGH; an
  *      ambiguous classifier (BSD, Apache, LGPL) yields the label text as raw, tagged LOW for
  *      optional `[[clarify]]` pinning.
  *
- * The resolver returns ONLY the raw string - it never calls parse/correct. normalizeRaw downstream
- * is the single SPDX resolution authority (locked decision). Returns null when no layer yields a
+ * The resolver returns ONLY the raw string - it never calls parse/correct. readLabel downstream is
+ * the single SPDX resolution authority (locked decision). Returns null when no layer yields a
  * candidate.
  */
 import { asRawLicense, type RawLicense } from "../model/dependencies";
@@ -28,7 +27,7 @@ export interface PypiResolution {
   confidence: "high" | "low";
 }
 
-/** The full-license-TEXT guard mirrored from normalize.ts: an id is short and single-line. */
+/** False for a full license text: an id is short and single-line. */
 function isLicenseId(value: string): boolean {
   return !value.includes("\n") && value.length < 60;
 }
@@ -43,8 +42,8 @@ function resolveFromClassifiers(classifiers: readonly string[]): PypiResolution 
     }
 
     if (isAmbiguousTroveClassifier(classifier)) {
-      // The label after "OSI Approved :: " is the raw normalizeRaw reads as an imprecise family
-      // ("BSD License" → BSD), flagged LOW because the classifier cannot pin the precise variant.
+      // The label after "OSI Approved :: " is the raw readLabel reads as an imprecise family ("BSD
+      // License" → BSD), flagged LOW because the classifier cannot pin the precise variant.
       const label = classifier.split(" :: ").at(-1) ?? classifier;
 
       return { raw: asRawLicense(label), via: "classifier", confidence: "low" };

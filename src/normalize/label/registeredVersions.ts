@@ -1,5 +1,5 @@
 /** Which SPDX ids are versions of one license, read from the ids themselves. */
-import { CANONICAL_LICENSE_ID } from "./spdxCasing";
+import { CANONICAL_LICENSE_ID } from "../spdxCasing";
 import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 
 /** The GNU grant an id ends in; `GPL-2.0-only`, `GPL-2.0+` and `GPL-2.0` are one version. */

@@ -27,7 +27,7 @@ const CACHE_VERSION = 1;
 
 /**
  * One cached resolution, keyed by purl. `license` is the RAW string (resolution to SPDX happens
- * downstream via normalizeRaw), or null for a negative entry. A READONLY ARRAY is the ONE
+ * downstream via readLabel), or null for a negative entry. A READONLY ARRAY is the ONE
  * exception: deps.dev's maven arm can answer a single GAV with SEVERAL distinct license entries in
  * one fetch, and each stays a SEPARATE raw claim rather than being joined into a synthesized
  * compound expression it never asserted (17-04) - a single-entry answer still stores the plain

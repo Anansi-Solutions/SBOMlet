@@ -14,7 +14,7 @@ import {
   type Verdict,
 } from "../../model/dependencies";
 import { copyleftLeafTexts, hasRefLeaf } from "../../normalize/expression";
-import { COULD_BE_COPYLEFT_FAMILIES } from "./copyleftFamily";
+import { COULD_BE_COPYLEFT_FAMILIES } from "../../normalize/family";
 import { branchRankers, type BranchRankers } from "./deny";
 import { assessPackage, carriesAgplObligation, type Assessment } from "./evaluate";
 import type { Policy } from "../schema";

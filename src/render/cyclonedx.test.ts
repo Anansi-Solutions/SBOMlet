@@ -23,7 +23,7 @@ import {
 } from "../model/dependencies";
 import { canon, asPurl, asDependencyName, asDependencyVersion } from "../../test/brandTestSupport";
 import { makeModel, osMultiSpec } from "../../test/policyTestSupport";
-import { annotateFindings } from "../normalize/normalize";
+import { annotateFindings } from "../findings/annotate";
 import { renderCyclonedx } from "./cyclonedx";
 
 function golden(name: string): string {

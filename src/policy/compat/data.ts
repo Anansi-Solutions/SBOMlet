@@ -1,15 +1,14 @@
 /**
  * Vendored license-compatibility data - the sole module that reads the committed snapshots.
  *
- * Five files sit beside this one: osadl-matrix.json (pairwise absorption verdicts between 119
+ * Three files sit beside this one: osadl-matrix.json (pairwise absorption verdicts between 119
  * SPDX-parseable license ids), osadl-copyleft.json (per-license copyleft class, the
- * proprietary-target axis), scancode-licensedb-index.json (per-license category, the breadth
- * fallback tier), scancode-license-names.json and ort-license-names.json (license names, for
- * resolving declared names). Each is read once at module init via readFileSync + JSON.parse - never
- * a static `import` of the JSON - so a megabyte-scale literal never enters tsc's type inference,
- * and the narrow that follows the read is the only place that decides what shape is trustworthy.
- * Provenance (retrieval URL, timestamps, sha256, attribution) lives in PROVENANCE.md beside these
- * files, never in this module.
+ * proprietary-target axis), and scancode-licensedb-index.json (per-license category, the breadth
+ * fallback tier). Each is read once at module init via readFileSync + JSON.parse - never a static
+ * `import` of the JSON - so a megabyte-scale literal never enters tsc's type inference, and the
+ * narrow that follows the read is the only place that decides what shape is trustworthy. Provenance
+ * (retrieval URL, timestamps, sha256, attribution) lives in PROVENANCE.md beside these files, never
+ * in this module.
  *
  * Every narrow throws, naming the file and the offending key, rather than returning a partial map:
  * silently dropping a row or a class would hide upstream drift instead of surfacing it. The narrow
@@ -226,56 +225,6 @@ export function narrowScancodeCategory(
 }
 
 /**
- * Narrow a parsed scancode-license-names.json into an spdx-id→names map. Every value must be a
- * non-empty array of non-blank strings.
- */
-export function narrowScancodeLicenseNames(
-  raw: unknown,
-  sourceName = "scancode-license-names.json",
-): ReadonlyMap<string, readonly string[]> {
-  if (!isPlainObject(raw)) {
-    throw new Error(`${sourceName}: expected a JSON object at the document root`);
-  }
-
-  return new Map(
-    Object.entries(raw).map(([id, names]) => {
-      if (
-        !Array.isArray(names) ||
-        names.length === 0 ||
-        !names.every((name): name is string => typeof name === "string" && name.trim() !== "")
-      ) {
-        throw new Error(`${sourceName}: "${id}" is not a non-empty array of names`);
-      }
-
-      return [id, names];
-    }),
-  );
-}
-
-/** What ORT maps a label to that names no license, such as `OSI Approved`. */
-export const NO_LICENSE_TARGET = "NONE";
-
-/** Narrow a parsed ort-license-names.json into a name→expression map of non-blank strings. */
-export function narrowOrtLicenseNames(
-  raw: unknown,
-  sourceName = "ort-license-names.json",
-): ReadonlyMap<string, string> {
-  if (!isPlainObject(raw)) {
-    throw new Error(`${sourceName}: expected a JSON object at the document root`);
-  }
-
-  return new Map(
-    Object.entries(raw).map(([name, expression]) => {
-      if (name.trim() === "" || typeof expression !== "string" || expression.trim() === "") {
-        throw new Error(`${sourceName}: "${name}" does not map a name to an expression`);
-      }
-
-      return [name, expression];
-    }),
-  );
-}
-
-/**
  * The matrix's own embedded upstream data timestamp - required for the property/pinning tests and
  * for the refresh task's freshness diff.
  */
@@ -290,14 +239,10 @@ function readMatrixTimestamp(raw: unknown, sourceName: string): string {
 const MATRIX_PATH = join(import.meta.dir, "osadl-matrix.json");
 const COPYLEFT_PATH = join(import.meta.dir, "osadl-copyleft.json");
 const SCANCODE_PATH = join(import.meta.dir, "scancode-licensedb-index.json");
-const SCANCODE_NAMES_PATH = join(import.meta.dir, "scancode-license-names.json");
-const ORT_NAMES_PATH = join(import.meta.dir, "ort-license-names.json");
 
 const rawMatrix: unknown = JSON.parse(readFileSync(MATRIX_PATH, "utf8"));
 const rawCopyleft: unknown = JSON.parse(readFileSync(COPYLEFT_PATH, "utf8"));
 const rawScancode: unknown = JSON.parse(readFileSync(SCANCODE_PATH, "utf8"));
-const rawScancodeNames: unknown = JSON.parse(readFileSync(SCANCODE_NAMES_PATH, "utf8"));
-const rawOrtNames: unknown = JSON.parse(readFileSync(ORT_NAMES_PATH, "utf8"));
 
 /** Leading → subordinate → absorption verdict, validated against the five-value OSADL enum. */
 export const OSADL_MATRIX: ReadonlyMap<
@@ -311,13 +256,6 @@ export const OSADL_COPYLEFT_CLASS: ReadonlyMap<string, OsadlCopyleftClass> =
 
 /** SPDX license id → ScanCode LicenseDB category (the breadth fallback tier). */
 export const SCANCODE_CATEGORY: ReadonlyMap<string, string> = narrowScancodeCategory(rawScancode);
-
-/** SPDX license id → the names ScanCode LicenseDB records for that license. */
-export const SCANCODE_LICENSE_NAMES: ReadonlyMap<string, readonly string[]> =
-  narrowScancodeLicenseNames(rawScancodeNames);
-
-/** Declared license name → the SPDX expression the OSS Review Toolkit maps it to. */
-export const ORT_LICENSE_NAMES: ReadonlyMap<string, string> = narrowOrtLicenseNames(rawOrtNames);
 
 /** The OSADL dataset's own embedded data timestamp (matrix.json's top-level "timestamp" field). */
 export const OSADL_SNAPSHOT_TIMESTAMP: string = readMatrixTimestamp(rawMatrix, "osadl-matrix.json");

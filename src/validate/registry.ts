@@ -6,7 +6,7 @@
  * Posture mirrors validate/sbom.ts exactly: undeclared keys are ignored (arktype default), and any
  * present-but-wrong-typed field coerces to undefined (skip-don't-throw). A malformed response NEVER
  * throws and NEVER feeds a bad shape to a resolver - the resolver simply sees absent fields and
- * falls through. The narrows do NOT resolve licenses; resolvers return raw strings and normalizeRaw
+ * falls through. The narrows do NOT resolve licenses; resolvers return raw strings and readLabel
  * owns SPDX resolution downstream.
  */
 import { type } from "arktype";

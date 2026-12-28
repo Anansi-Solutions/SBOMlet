@@ -1,6 +1,6 @@
 /** Published license names that would resolve a label to a license it does not identify. */
 
-import type { LicenseFamily } from "../model/dependencies";
+import type { LicenseFamily } from "../../model/dependencies";
 import type { NameSource } from "./nameSources";
 
 /** A published name left out of the name table, and why. */

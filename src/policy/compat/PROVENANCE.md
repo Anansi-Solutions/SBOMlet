@@ -1,18 +1,19 @@
 # Provenance: vendored license-compatibility data
 
-The JSON files in this directory are third-party data. This file records
-where each came from, when, and under what license. The two OSADL files and
-scancode-licensedb-index.json are committed byte-for-byte as downloaded;
-update them with the maintainer-only `compat:data:update` task
+The OSADL files and scancode-licensedb-index.json in this directory, and the
+license names in src/normalize/label/data, are third-party data. This file
+records where each came from, when, and under what license. The files in this
+directory are committed byte-for-byte as downloaded; update them with the
+maintainer-only `compat:data:update` task
 (`task compat:data:update --summary` explains its checks).
 scancode-license-names.json and ort-license-names.json are derived, as their
-sections below state, and license-name-table.json is generated from them and
-the SPDX license list by the `license-names:table` task. Nothing in the
+sections below state, and license-name-table.json beside them is generated from
+them and the SPDX license list by the `license-names:table` task. Nothing in the
 automated test or build pipeline fetches these files over the network.
 
 The OSADL and ScanCode data is licensed under CC-BY-4.0, whose text is at
 https://creativecommons.org/licenses/by/4.0/legalcode. The ORT data is licensed
-under Apache-2.0, whose text is in ort-LICENSE.txt.
+under Apache-2.0, whose text is in src/normalize/label/data/ort-LICENSE.txt.
 
 ## osadl-matrix.json
 
@@ -132,8 +133,8 @@ maintainer-only `license-names:update` task.
 - **Modifications:** derived - converted from YAML to one JSON object, both
   files merged, whitespace inside a name collapsed, names sorted, comments
   dropped. The names SBOMlet does not use stay in the file:
-  src/normalize/licenseNames.ts skips them by rule and
-  src/normalize/excludedLicenseNames.ts lists the others, each with a reason.
+  src/normalize/label/licenseNames.ts skips them by rule and
+  src/normalize/label/excludedLicenseNames.ts lists the others, each with a reason.
 
 The SPDX expression the OSS Review Toolkit maps each declared license name to.
 The upstream commit is pinned in scripts/ort-license-names.ts; change it there,

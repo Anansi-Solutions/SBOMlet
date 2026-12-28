@@ -1,7 +1,7 @@
 import { type } from "arktype";
 
 import { recordOf } from "../../validate/record";
-import { compileNamePattern, isGlobPattern } from "../engine/namePattern";
+import { compileNamePattern, isGlobPattern } from "../../selectors/namePattern";
 
 import { atPath, nonBlankString, toDomainProblems, type DomainProblem } from "./arkAdapter";
 import { unknownKeyProblems } from "./diagnostics";

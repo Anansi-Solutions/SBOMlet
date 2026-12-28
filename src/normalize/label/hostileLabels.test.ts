@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { asRawLicense, widen } from "../../test/brandTestSupport";
+import { asRawLicense, widen } from "../../../test/brandTestSupport";
+import { normalizeRaw, readJoinedNames, readWithoutOwnName, statedTerms } from "./reader";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { isWebAddress, licenseAtAddress } from "./licenseAddress";
 import { foldLicenseName } from "./licenseNames";
-import { normalizeRaw, readJoinedNames, readWithoutOwnName, statedTerms } from "./normalize";
 import { registeredExceptionNamedBy, statesException } from "./statedException";
-import type { RawLicense } from "../model/dependencies";
+import type { RawLicense } from "../../model/dependencies";
 
 const LENGTH = 200_000;
 const TIME_LIMIT_MS = 2_000;

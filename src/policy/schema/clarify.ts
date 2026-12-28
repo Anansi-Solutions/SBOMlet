@@ -2,7 +2,7 @@ import { type } from "arktype";
 
 import { asRawLicense, type CanonicalLicense } from "../../model/dependencies";
 import { recordOf } from "../../validate/record";
-import { statedLicense } from "../statedLicense";
+import { readLabel } from "../../normalize/label";
 
 import {
   collectArkProblems,
@@ -16,7 +16,7 @@ import { nameOrPatternProblems, versionPinProblems } from "./package";
 import { repoRelativePath } from "./scope";
 import { spdxExpression } from "./spdx";
 
-import type { DetectedSignal } from "../../normalize/normalize";
+import type { DetectedSignal } from "../../findings/signals";
 
 /**
  * Why a recorded license expression is preferred over what detection reports.
@@ -275,11 +275,11 @@ function justificationDetectionProblems(
 
   for (const source of DETECTED_SOURCES) {
     const value = detected[source];
-    const stated = typeof value === "string" ? statedLicense(asRawLicense(value)) : null;
+    const stated = typeof value === "string" ? readLabel(asRawLicense(value)) : undefined;
 
-    if (stated !== null) {
+    if (stated?.kind === "license") {
       problems.push({
-        message: `justification "license-not-found" says no source states a licence, but detected.${source} records "${value}", which states ${stated}. Record the reason the stated licence is wrong instead, or choose the justification that fits.`,
+        message: `justification "license-not-found" says no source states a licence, but detected.${source} records "${value}", which states ${stated.expression}. Record the reason the stated licence is wrong instead, or choose the justification that fits.`,
       });
     }
   }

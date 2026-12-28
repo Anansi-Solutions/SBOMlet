@@ -4,9 +4,9 @@
  */
 import parse from "spdx-expression-parse";
 
-import { asRawLicense, type CanonicalLicense } from "../model/dependencies";
-import { canonicalizeExpression, type ExpressionNode, leafIds } from "./expression";
-import { CANONICAL_LICENSE_ID, DEPRECATED_IDS_KEPT } from "./spdxCasing";
+import { asRawLicense, type CanonicalLicense } from "../../model/dependencies";
+import { canonicalizeExpression, type ExpressionNode, leafIds } from "../expression";
+import { CANONICAL_LICENSE_ID, DEPRECATED_IDS_KEPT } from "../spdxCasing";
 
 /** The most characters an address may have; a longer one names no license. */
 const MAX_ADDRESS_LENGTH = 500;

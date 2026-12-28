@@ -4,3 +4,4 @@ test/fixtures/
 node_modules/
 bun.lock
 src/policy/compat/*.json
+src/normalize/label/data/*.json

@@ -9,7 +9,7 @@ import {
   asTargetIdentity,
 } from "../../test/brandTestSupport";
 import { mixedFinding } from "../../test/mixedFindingSupport";
-import { annotateFindings } from "../normalize/normalize";
+import { annotateFindings } from "../findings/annotate";
 import { renderCyclonedx } from "./cyclonedx";
 import { renderMarkdown } from "./markdown";
 import { renderNotices } from "./notices";

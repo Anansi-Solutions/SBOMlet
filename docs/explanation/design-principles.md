@@ -231,8 +231,9 @@ joining the input into a path and guarding the construction. A lookup that never
 builds the path has no traversal to defend; a fenced join carries residual risk
 that every future edit near the guard can weaken.
 
-Source: `normalize/normalize.ts` (`AMBIGUOUS_FAMILY`, `findingFromClaims`),
-`policy/engine/copyleftFamily.ts`, `collectors/terraform.ts`
+Source: `normalize/label/reader.ts` (`AMBIGUOUS_FAMILY`),
+`findings/claims.ts` (`findingFromClaims`),
+`normalize/family.ts`, `collectors/terraform.ts`
 (`absentModulesJsonShouldFail`), `collectors/dockerfile.ts` (`discoverDockerfiles`),
 `collectors/provenanceGraph.ts` (`reachableFromRoots`),
 `collectors/npmProvenance.ts`, `render/markdown.ts` (`whyCellOf`,
@@ -288,7 +289,7 @@ deny can see it. The review history of this engine exists largely to protect thi
 property.
 
 Source: `policy/engine/evaluate.ts` (`verdictFor`, `firstDeny`, `applyDevScope`,
-`applyOsScope`), `policy/engine/deny.ts`, `normalize/normalize.ts`
+`applyOsScope`), `policy/engine/deny.ts`, `findings/signals.ts`
 (`observedExpressions`).
 See [ADR-0013](adr/) (deny terminal at precedence 0),
 [ADR-0009](adr/) (a production occurrence always gates).
@@ -324,7 +325,7 @@ catches it, which is the point.
 Resist matching licenses by substring or regex; route through the SPDX libraries.
 New SBOM output stays CycloneDX 1.6.
 
-Source: `normalize/normalize.ts`, `policy/engine/evaluate.ts`, `policy/schema/`,
+Source: `normalize/expression.ts`, `policy/engine/evaluate.ts`, `policy/schema/`,
 `collectors/dockerOs.ts` (`parseSyftOutput`), `render/cyclonedx.ts`,
 `render/markdown.ts` (`ecosystemOf`).
 See [ADR-0003](adr/) (CycloneDX interchange, purl as merge key).

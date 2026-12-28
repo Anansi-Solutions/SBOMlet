@@ -10,7 +10,9 @@ import {
   type LicenseFinding,
   type PackageEntry,
 } from "../model/dependencies";
-import { annotateFindings, applyScancodeAssessment, type ClarifyInput } from "./normalize";
+import { annotateFindings } from "./annotate";
+import { applyScancodeAssessment } from "./assessment";
+import type { ClarifyInput } from "./overrides";
 
 // ---------------------------------------------------------------------------
 // ScanCode senior assessment. applyScancodeAssessment

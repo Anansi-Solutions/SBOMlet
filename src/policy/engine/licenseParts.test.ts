@@ -19,7 +19,7 @@ import {
   WITHOUT_DEPENDENCY_GRAPHS,
 } from "../../../test/policyTestSupport";
 import { canonicalizeExpression } from "../../normalize/expression";
-import { annotateFindings } from "../../normalize/normalize";
+import { annotateFindings } from "../../findings/annotate";
 import { parsePolicy } from "../parse/parse";
 import {
   conjunctionOf,

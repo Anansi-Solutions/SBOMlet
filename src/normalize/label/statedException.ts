@@ -2,7 +2,7 @@
  * Resolves the exception a license label states (`with the Classpath Exception`) to the one
  * registered SPDX exception id it names, from the words of the registered ids themselves.
  */
-import { CANONICAL_EXCEPTION_ID } from "./spdxCasing";
+import { CANONICAL_EXCEPTION_ID } from "../spdxCasing";
 import { withoutTrailingZeros } from "./version";
 
 /** An exception a label attaches: `with Classpath Exception`, `-with-LLVM-exception`, `w/ CPE`. */

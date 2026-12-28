@@ -18,8 +18,9 @@ import {
   type LicenseFamily,
   type LicenseFinding,
 } from "../model/dependencies";
-import { leafIds, type ExpressionNode } from "./expression";
-import { annotateFindings, type ClarifyInput } from "./normalize";
+import { leafIds, type ExpressionNode } from "../normalize/expression";
+import { annotateFindings } from "./annotate";
+import type { ClarifyInput } from "./overrides";
 
 function findingOf(claims: readonly LicenseClaim[], isSystemPackage = false): LicenseFinding {
   const entry = (isSystemPackage ? osPkg : pkg)("demo", "1.0.0", [...claims]);

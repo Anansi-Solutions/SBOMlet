@@ -2,8 +2,7 @@ import {
   matchesIdentityPrefix,
   type PackageEntry,
   type TargetIdentity,
-} from "../../model/dependencies";
-import { EVERYWHERE_SCOPE } from "../schema/scope";
+} from "../model/dependencies";
 import { compileNamePattern } from "./namePattern";
 
 /** The package fields a selector compares against. */
@@ -66,6 +65,14 @@ export function matchesPackage(selector: PackageSelector, target: PackageMatchTa
 
   return coversVersion(selector.version, target.version);
 }
+
+/**
+ * The reserved `where` element that scopes an entry to every occurrence. No target identity can be
+ * "/" - a leading or trailing slash is rejected wherever a path is validated - so the token is
+ * unambiguous, and a deliberately repository-wide entry stays expressible without dropping the
+ * scope key.
+ */
+export const EVERYWHERE_SCOPE = "/";
 
 /**
  * Does a `where` scope cover this occurrence target? An element covers the target when it IS the

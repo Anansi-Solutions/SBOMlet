@@ -4,18 +4,18 @@
  * OSS Review Toolkit (ORT) publish. A name in none of them has no entry: nothing here matches part
  * of a label or picks the closest one.
  */
-import { asRawLicense, type CanonicalLicense } from "../model/dependencies";
+import { asRawLicense, type CanonicalLicense } from "../../model/dependencies";
+import { canonicalizeExpression } from "../expression";
+import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "../spdxCasing";
 import {
   NO_LICENSE_TARGET,
   ORT_LICENSE_NAMES,
   SCANCODE_LICENSE_NAMES,
-} from "../policy/compat/data";
+} from "./data/publishedNames";
 import { EXCLUDED_NAMES, type ExcludedName } from "./excludedLicenseNames";
-import { canonicalizeExpression } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { addressKey, isWebAddress } from "./licenseAddress";
-import { DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { NAME_SOURCES, type NameSource } from "./nameSources";
 import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
 import { stemOfOnlyVersion } from "./registeredVersions";

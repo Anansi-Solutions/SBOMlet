@@ -28,14 +28,11 @@ import {
   orLeaves,
   type ExpressionNode,
 } from "../../normalize/expression";
-import {
-  accountsFor,
-  coversFamily,
-  isInFamily,
-  type ObservedSignal,
-} from "../../normalize/normalize";
-import { statedFamily, statedLicense } from "../statedLicense";
+import { coversFamily, isInFamily } from "../../normalize/family";
+import { readLabel } from "../../normalize/label";
+import { accountsFor } from "../../findings/overrides";
 import { JUSTIFICATION_LANES, type DetectedSource, type Justification } from "../schema/clarify";
+import type { ObservedSignal } from "../../findings/signals";
 
 /** What a validity check reads off an entry: its stated reason and the expression it records. */
 export interface JustifiedExpression {
@@ -79,14 +76,12 @@ function unnecessary(detail: string, justification: Justification): Justificatio
 
 /** Every lane member the normalizer reads as a precise expression, in lane order. */
 function preciseMembers(lane: ReadonlyArray<RawLicense>): CanonicalLicense[] {
-  return lane
-    .map((member) => statedLicense(member))
-    .filter((expression): expression is CanonicalLicense => expression !== null);
+  return lane.map(readLabel).flatMap((r) => (r.kind === "license" ? [r.expression] : []));
 }
 
 /** Every family a lane member names without a version, in lane order. */
 function familiesOf(lane: ReadonlyArray<RawLicense>): LicenseFamily[] {
-  const families = lane.map(statedFamily).filter((family) => family !== null);
+  const families = lane.map(readLabel).flatMap((r) => (r.kind === "family" ? [r.family] : []));
 
   return [...new Set(families)];
 }

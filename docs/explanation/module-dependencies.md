@@ -2,7 +2,7 @@
 
 This page is for a contributor, someone changing the tool itself. It describes
 how the folders under `src/` depend on one another, the layering that keeps the
-graph tractable, and the proposed rules that check it. The companion
+graph tractable, and the rules that check it. The companion
 [architecture](architecture.md) page covers what each stage does; this one is
 only about who imports whom.
 
@@ -15,9 +15,17 @@ ones above.
   [data model](data-model.md), the validation primitives, and the small text
   extractors. They import nothing else under `src/`, so everything can depend on
   them freely.
-- **`normalize` and `policy`.** `normalize` maps raw generator output to
-  [SPDX](../glossary.md#spdx); `policy` evaluates the normalized model against
-  the [policy lanes](../glossary.md#policy-lanes). Both build on the foundation.
+- **`selectors`.** The package matcher: which packages a policy entry covers. It
+  imports only the foundation.
+- **`normalize`.** SPDX expressions, license families and copyleft sets. Its
+  `label/` folder reads one license label, such as `MIT License`, as an
+  [SPDX](../glossary.md#spdx) expression, a family, or neither. Other code calls
+  `readLabel` in `label/index.ts` and imports nothing else from that folder.
+- **`findings`.** Combines the claims of a package into its
+  [license finding](../glossary.md#license-finding) and applies license
+  overrides.
+- **`policy`.** Evaluates the annotated model against the
+  [policy lanes](../glossary.md#policy-lanes).
 - **Collection — `collectors`, `targets`.** These gather raw package inventory
   from lockfiles, manifests, and images. Collection sits *below* policy and
   render: it cannot depend on how a finding is later judged or printed.
@@ -51,69 +59,72 @@ subgraph 0["src"]
 2["collectors"]
 3["enrich"]
 4["extract"]
-5["gate"]
-6["maintain"]
+5["findings"]
+6["gate"]
 7["merge"]
 8["model"]
 9["normalize"]
 A["pipeline"]
 B["policy"]
 C["render"]
-D["targets"]
-E["validate"]
+D["selectors"]
+E["targets"]
+F["validate"]
 end
-1-->5
 1-->6
+1-->8
 1-->A
+1-->B
 2-->8
-2-->D
+2-->9
 2-->E
+2-->F
 2-->7
 2-->A
 3-->8
 3-->A
 3-->7
 3-->9
-3-->E
+3-->F
 3-->2
-5-->A
-6-->8
-6-->9
-6-->B
+5-->8
+5-->9
+5-->D
+6-->A
 7-->4
 7-->8
 7-->9
-7-->E
+7-->F
 9-->8
-9-->B
+A-->8
 A-->2
 A-->3
+A-->5
 A-->7
-A-->8
-A-->9
 A-->B
 A-->C
-A-->D
 A-->E
-A-->6
+A-->F
+B-->5
 B-->8
 B-->9
-B-->E
+B-->D
+B-->F
 C-->8
 C-->B
 C-->9
 D-->8
-D-->A
-D-->E
+E-->8
+E-->A
+E-->F
+F-->8
 ```
 
 ## The rules
 
-The rules live in `.dependency-cruiser.cjs` at the repository root. Run them by
-hand with `task arch:check`. Most are enforced at error, including
-`no-circular` now that the graph is acyclic; a couple of advisory checks stay
-at warn. Wiring the task into `check` is the remaining step to make them part
-of the blocking gate.
+The rules live in `.dependency-cruiser.cjs` at the repository root. `task quality`
+runs them, locally and in CI, and `task arch:check` runs them alone. All are
+enforced at error except `no-orphans`, which only warns.
 
 - **no-circular** (error) — no dependency cycles between modules.
 - **no-orphans** (warn) — no modules imported by nothing (the CLI entry point
@@ -125,6 +136,13 @@ of the blocking gate.
   modules.
 - **foundation-is-dependency-free** (error) — `model` and `validate` must not
   import any other own-code layer.
+- **selectors-imports-only-lower-layers**, **normalize-imports-only-lower-layers**,
+  **findings-imports-only-lower-layers** (error) — each folder may import only the
+  ones before it in the order `model`, `validate`, `selectors`, `normalize`,
+  `findings`. The rules are generated from that list, `LICENSE_LAYERS`; to put
+  another folder on top, append it.
+- **license-label-only-through-index** (error) — code outside
+  `src/normalize/label/` may import only its `index.ts`.
 - **collectors-below-policy-and-render** (error) — `collectors` must not import
   `policy` or `render`.
 - **render-consumes-not-collects** (error) — `render` must not import
@@ -136,10 +154,9 @@ The module graph is fully acyclic, so `no-circular` is enforced at error.
 
 Getting there meant untangling one genuine runtime cycle and several type-only
 ones. The runtime cycle used to couple `policy` and `normalize` into a single
-unit: `statedLicense` and `EVERYWHERE_SCOPE` were the value imports that closed
-the loop through the schema and the package matcher. Both now live in leaf
-modules — `EVERYWHERE_SCOPE` in `policy/schema/scope`, `statedLicense` in
-`policy/statedLicense` — that either side imports without importing the other.
+unit, through the policy schema and the package matcher. The matcher now lives in
+`selectors` and the code that combines claims in `findings`, and `normalize`
+imports only the foundation.
 
 The rest were type-only: dependency-cruiser counts an `import type` as an edge
 even though TypeScript erases it at compile time, so none was a runtime cycle,
@@ -156,7 +173,9 @@ task arch:check   # validate src/ against the rules above
 task arch:graph   # print the directory graph as Mermaid text
 ```
 
-Both invoke dependency-cruiser through `bunx` at a pinned version. It is kept
-out of `package.json` on purpose: adding it as a dependency would pull its
-transitive tree into the tool's own license inventory. It borrows the
+Both run dependency-cruiser, which `mise.toml` pins and `mise install` installs.
+It is kept out of `package.json` on purpose: adding it as a dependency would pull
+its transitive tree into the tool's own license inventory. It borrows the
 `typescript` already installed for typechecking, found through `NODE_PATH`.
+The tasks run it under the pinned bun, so the result does not depend on the
+Node.js version of the machine.

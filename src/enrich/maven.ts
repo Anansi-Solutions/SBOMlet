@@ -5,7 +5,7 @@
  * License lookup is a SINGLE fetch against the deps.dev v3 host's per-version JSON (the npm/pypi
  * shape, not nuget's two-step hop): one GET per GAV returns a `licenses` array that is already
  * deps.dev's OWN reading of the effective POM model - a registry claim, not ground truth, so every
- * entry still flows through normalizeRaw downstream (the single SPDX authority) rather than being
+ * entry still flows through readLabel downstream (the single SPDX authority) rather than being
  * trusted as pre-resolved.
  *
  * Maven purls carry a `?type=jar` (and sometimes `&classifier=...`) qualifier tail glued onto the

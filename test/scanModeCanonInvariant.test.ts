@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { annotateFindings } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { renderCyclonedx } from "../src/render/cyclonedx";
 import { renderNotices } from "../src/render/notices";
 import { asRawLicense } from "./brandTestSupport";

@@ -9,7 +9,7 @@
  *
  * Each entry is a PRECONDITIONED assertion, never a blind replacement. `detected` records what each
  * producing lane reported for the dependency; at evaluation the engine applies the asserted
- * `expression` ONLY while every recorded lane still reports it (see normalize.ts / evaluate.ts). A
+ * `expression` ONLY while every recorded lane still reports it (see findings/overrides.ts). A
  * divergence is a STALE override that FAILS the gate loudly rather than silently masking a
  * relicense - the staleness guard is the whole point of the shipped set. This is the same mechanism
  * a consumer's own `[[clarify]]` entries run through, not a second one.
@@ -29,7 +29,7 @@
  */
 import { asRawLicense, type CanonicalLicense } from "../../model/dependencies";
 import { canonicalizeExpression } from "../../normalize/expression";
-import type { DetectedSignal } from "../../normalize/normalize";
+import type { DetectedSignal } from "../../findings/signals";
 
 /** One shipped tool-level disambiguation override. */
 export interface BuiltinOverride {

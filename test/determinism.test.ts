@@ -29,7 +29,7 @@ import {
   type Purl,
   type TargetIdentity,
 } from "../src/model/dependencies";
-import { annotateFindings } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { evaluate } from "../src/policy/engine/evaluate";
 import { parsePolicy } from "../src/policy/parse/parse";
 import { renderCyclonedx } from "../src/render/cyclonedx";

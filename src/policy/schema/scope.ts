@@ -2,6 +2,7 @@ import { win32 } from "node:path";
 
 import { type } from "arktype";
 
+import { EVERYWHERE_SCOPE } from "../../selectors/match";
 import { DISAMBIGUATOR } from "./arkAdapter";
 
 /** A leading Windows drive specifier: `C:/x`, `C:\\x`, and the drive-relative `C:x` alike. */
@@ -99,14 +100,6 @@ export function repoRelativePathRejectingDocker(
     return value;
   });
 }
-
-/**
- * The reserved `where` element that scopes an entry to every occurrence. No target identity can be
- * "/" - a leading or trailing slash is rejected wherever a path is validated - so the token is
- * unambiguous, and a deliberately repository-wide entry stays expressible without dropping the
- * scope key.
- */
-export const EVERYWHERE_SCOPE = "/";
 
 /**
  * One `where` scope element: the everywhere token {@link EVERYWHERE_SCOPE}, which stands for a
