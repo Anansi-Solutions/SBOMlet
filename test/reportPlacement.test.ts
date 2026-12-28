@@ -77,10 +77,12 @@ const PLACEMENT_PATHS = [
   "system-os-downgraded-unknown-keeps-row",
   "system-copyleft-reference-leaf-keeps-row",
   "system-copyleft-unrecognized-labels-counted",
+  "system-copyleft-beside-family-keeps-row",
   "system-source-available-exemption-keeps-row",
   "system-agpl-escalates",
   "system-agpl-accepted-notice",
   "system-agpl-imprecise-escalates",
+  "system-agpl-beside-copyleft-escalates",
   "system-agpl-imprecise-accepted",
   "mixed-agpl-fail-and-accept",
   "app-copyleft-prod-container",
@@ -91,7 +93,11 @@ const PLACEMENT_PATHS = [
   "imprecise-copyleft-family",
   "imprecise-permissive-family",
   "unknown-license-counted",
+  "unrecognized-label-beside-copyleft-fails",
+  "unrecognized-label-beside-permissive",
+  "unrecognized-label-beside-family",
   "licenseref-only-unknown",
+  "licenseref-beside-ignored-copyleft",
   "opaque-alternative-copyleft-fails",
   "opaque-alternative-follows-target",
   "opaque-alternative-accepted",
@@ -110,6 +116,7 @@ const PLACEMENT_PATHS = [
   "target-proprietary-boundary-external",
   "target-unknown-pair-residual",
   "target-internal-holds-gpl",
+  "target-internal-hold-beside-family",
   "target-internal-network-agpl-fails",
   "target-network-agpl-absorbed",
   "target-network-false-agpl-internal-held",
@@ -1360,6 +1367,78 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
     );
   },
 
+  "system-copyleft-beside-family-keeps-row": () => {
+    const slug = "system-copyleft-beside-family-keeps-row";
+    const purl = asPurl("pkg:apk/alpine/two-license-tool@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [
+            { name: "two-license-tool", purl, license: "GPL-2.0-only", extraLabels: ["BSD"] },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "default:copyleft",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "two-license-tool").some(
+        (cells) => cells[4] === "GPL-2.0-only AND BSD (imprecise)",
+      ) &&
+        section(doc, "## Imprecise licenses").includes("two-license-tool") &&
+        summaryRows(doc).length === 0,
+      slug,
+      "a copyleft package with an imprecise family beside it keeps its own Warnings row and an Imprecise licenses row, and never counts in the summary",
+    );
+  },
+
+  "system-agpl-beside-copyleft-escalates": () => {
+    const slug = "system-agpl-beside-copyleft-escalates";
+    const purl = asPurl("pkg:apk/alpine/network-tool@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [
+            { name: "network-tool", purl, license: "GPL-2.0-only", extraLabels: ["AGPL"] },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "fail",
+      "default:agpl-container",
+    );
+    assertPlacement(
+      verdictRows(doc, "Blocking", "network-tool").some(
+        (cells) => cells[7]?.includes("GPL-2.0-only") && cells[7].includes("AGPL (imprecise)"),
+      ) && section(doc, "## Imprecise licenses").includes("network-tool"),
+      slug,
+      "a bare AGPL beside a copyleft license fails in Blocking, whose reason names both, and rows in Imprecise licenses",
+    );
+  },
+
   "system-source-available-exemption-keeps-row": () => {
     const slug = "system-source-available-exemption-keeps-row";
     const purl = asPurl("pkg:apk/alpine/sspl-daemon@1.0.0");
@@ -1957,6 +2036,179 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       appTableOnly(doc, "## Production dependencies").includes("unknown-lib"),
       slug,
       "it still keeps its inventory row in the Production dependencies app table",
+    );
+  },
+
+  "unrecognized-label-beside-copyleft-fails": () => {
+    const slug = "unrecognized-label-beside-copyleft-fails";
+    const purl = asPurl("pkg:npm/custom-gpl-lib@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            {
+              name: "custom-gpl-lib",
+              purl,
+              license: "GPL-3.0-only",
+              extraLabels: ["Custom License"],
+            },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "fail",
+      "default:copyleft",
+    );
+    assertPlacement(
+      doc.includes("- Unknown license: 1") && !doc.includes("## Imprecise licenses"),
+      slug,
+      "a copyleft license beside a label that is not recognized still counts under Unknown license, and never rows in Imprecise licenses",
+    );
+    assertPlacement(
+      verdictRows(doc, "Blocking", "custom-gpl-lib").some(
+        (cells) => cells[4] === "GPL-3.0-only (+ Custom License)",
+      ) &&
+        appTableOnly(doc, "## Production dependencies").includes("GPL-3.0-only (+ Custom License)"),
+      slug,
+      "its Blocking row and its inventory row name the known license and the label",
+    );
+  },
+
+  "unrecognized-label-beside-permissive": () => {
+    const slug = "unrecognized-label-beside-permissive";
+    const purl = asPurl("pkg:npm/custom-mit-lib@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            { name: "custom-mit-lib", purl, license: "MIT", extraLabels: ["Custom License"] },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "warn",
+      "default:unknown",
+    );
+    assertPlacement(
+      doc.includes("- Unknown license: 1") && !doc.includes("## Imprecise licenses"),
+      slug,
+      "a permissive license beside a label that is not recognized counts under Unknown license, and never rows in Imprecise licenses",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "custom-mit-lib").some(
+        (cells) => cells[4] === "MIT (+ Custom License)",
+      ) && appTableOnly(doc, "## Production dependencies").includes("MIT (+ Custom License)"),
+      slug,
+      "its Warnings row and its inventory row name the known license and the label",
+    );
+  },
+
+  "unrecognized-label-beside-family": () => {
+    const slug = "unrecognized-label-beside-family";
+    const purl = asPurl("pkg:npm/custom-family-lib@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            {
+              name: "custom-family-lib",
+              purl,
+              license: "MIT",
+              extraLabels: ["GPL", "Custom License"],
+            },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "warn",
+      "default:imprecise-copyleft",
+    );
+    assertPlacement(
+      doc.includes("- Unknown license: 1") &&
+        section(doc, "## Imprecise licenses").includes("custom-family-lib"),
+      slug,
+      "a package that also names a family counts under Unknown license and rows in Imprecise licenses",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "custom-family-lib").some(
+        (cells) => cells[4] === "MIT AND GPL (imprecise) (+ Custom License)",
+      ) &&
+        appTableOnly(doc, "## Production dependencies").includes(
+          "MIT AND GPL (imprecise) (+ Custom License)",
+        ),
+      slug,
+      "its Warnings row and its inventory row name the known license and the label",
+    );
+  },
+
+  "licenseref-beside-ignored-copyleft": () => {
+    const slug = "licenseref-beside-ignored-copyleft";
+    const name = "copyleft-and-reference-lib";
+    const purl = asPurl(`pkg:npm/${name}@1.0.0`);
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            {
+              name,
+              purl,
+              license: "GPL-3.0-only",
+              extraLabels: ["LicenseRef-Vendor"],
+              dev: true,
+            },
+          ],
+        },
+      ],
+      `${UNKNOWN_WARN}\n[dev_dependencies]\nhandling = "ignore"\n`,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "warn",
+      "default:unknown",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", name).some(
+        (cells) => cells[4] === "GPL-3.0-only AND LicenseRef-Vendor",
+      ) && section(doc, "## Development-only dependencies").includes(name),
+      slug,
+      "a license reference beside an ignored copyleft license rows in Warnings, as it does alone",
     );
   },
 
@@ -2729,6 +2981,43 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       appTableOnly(doc, "## Production dependencies").includes("target-internal-holds-gpl"),
       slug,
       "it also keeps a normal inventory row in Production dependencies (ok, never gating)",
+    );
+  },
+
+  "target-internal-hold-beside-family": () => {
+    const slug = "target-internal-hold-beside-family";
+    const name = "target-hold-beside-family";
+    const purl = asPurl(`pkg:npm/${name}@1.0.0`);
+    const policy = [
+      '[unknown]\nhandling = "fail"',
+      '[dev_dependencies]\nhandling = "ignore"',
+      ...targetProfileLines("MIT", false, "internal"),
+    ].join("\n");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [{ name, purl, license: "GPL-3.0-only", extraLabels: ["AGPL"], dev: true }],
+        },
+      ],
+      policy,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "ok",
+      "target:internal-use",
+    );
+    assertPlacement(
+      section(doc, "## Target compatibility").includes(name) &&
+        section(doc, "## Imprecise licenses").includes(name),
+      slug,
+      "a held license keeps its row in the held-for-internal-use list beside a family that passes too, and the family rows in Imprecise licenses",
     );
   },
 

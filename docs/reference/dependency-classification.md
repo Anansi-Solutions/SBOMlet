@@ -74,8 +74,9 @@ highest to lowest:
 
 1. **Deny** — a `[[deny]]` match, or a shipped source-available default: fail,
    unless only defaults the consumer exempted via `[[allow_source_available]]`
-   deny the finding (then a warn instead; an `AND` with a non-exempted
-   denied licence still fails). Terminal: nothing below
+   deny the finding (then a warn instead, unless what else the package requires
+   gets a more severe verdict; an `AND` with a non-exempted denied licence
+   still fails). Terminal: nothing below
    can license a denied finding back in.
 2. **A stale override** — an override's precondition no longer matches what's
    observed: fail.
@@ -119,9 +120,14 @@ highest to lowest:
    accepts every occurrence the entry's `where` reaches — an acceptance nothing
    chain-scopes, and no verdict it decides says otherwise
    ([policy.md](./policy.md#as-dependency-of--whose-use-you-judged)).
+
+   A license rule accepts only the license it names. When the finding also
+   names a family or a label that is not recognized, the rule settles the
+   precise part and the rest is judged on its own (see
+   [A package with several license parts](#a-package-with-several-license-parts)).
 6. **The target-compatibility lane** — entered only when a target profile
-   governs this occurrence *and* the finding has a parseable, non-imprecise
-   expression. The tree below.
+   governs this occurrence *and* the finding has a precise part. The tree
+   below.
 7. **The copyleft lane** — entered only when the elected SPDX branch is
    copyleft. The tree below. Election never picks an `OR` branch the deny
    set covers while another branch remains, so `GPL-3.0-only OR BUSL-1.1`
@@ -133,11 +139,41 @@ highest to lowest:
    assessed. A branch only an
    `[[allow_source_available]]` exemption lets through is preferred over
    copyleft: the package then takes the exemption's warn at tier 1.
-8. **The imprecise-family lane** — entered when the finding names only a
-   family, with no elected expression.
-9. **The unknown lane** — entered when the finding has no expression and isn't
-   imprecise: follows `[unknown]` handling (`warn` or `fail`).
+8. **The imprecise-family lane** — entered once for each family the finding
+   names, whether or not a precise license stands beside it.
+9. **The unknown lane** — entered when no license is known, and for the labels
+   an application package states beside a known license that the tool does not
+   recognize: follows `[unknown]` handling (`warn` or `fail`).
 10. **Default: ok.**
+
+### A package with several license parts
+
+The sources of one package can state a precise license and a family, or
+several families: `MPL-2.0` and a bare `GPL`, for example. They can also state a
+label the tool does not recognize as a license, such as `Custom License`. All of
+them apply.
+A family is not a part of its own when every alternative of the precise part
+holds a license of it: `GPL-3.0-only` and a bare `GPL` are judged as
+`GPL-3.0-only`, but `MIT OR GPL-2.0-only` and a bare `GPL` are two parts.
+Tiers 1 to 4 and a `[[compatible]]` package rule decide for the whole package.
+Otherwise each part gets its own verdict: the precise part walks the license
+rules, the target-compatibility lane, the copyleft lane and the defaults, each
+family gets the imprecise-family lane, and the unrecognized labels together get
+the unknown lane. The most severe verdict decides (fail, warn, suppressed, ok),
+and the reason names every part with its outcome. When two are equally severe,
+a bare `AGPL` is cited first, then the precise part, then a family that could be
+copyleft, then the unrecognized labels, then a permissive family, then a
+`LicenseRef-` reference beside a copyleft license. A license held for internal use
+(`target:internal-use`) is cited before an `AGPL` that passes too, so the hold
+stays listed.
+
+A package of scope `os` is judged on what is known of its license. Its
+unrecognized labels are shown in the report and get no verdict.
+
+An `[[allow_source_available]]` exemption at tier 1 settles only the license it
+names, so its warn is weighed against the other licenses the package requires,
+the families and the unrecognized labels too, unless a package rule accepts the
+package. An `OR` that elects the exempted license is settled by it.
 
 ### The target-compatibility lane
 
@@ -145,9 +181,9 @@ Activates per occurrence only when BOTH hold: a `[target]`/`[[target.workspace]]
 profile resolves for that occurrence (a workspace occurrence takes the
 most-specific covering `[[target.workspace]]` entry, else the project
 profile; a docker occurrence takes the project profile only — a workspace
-override never governs a container), and the finding is parseable (not
-imprecise, not a genuine unknown). `os`-scope packages never enter this lane
-at all — they keep today's walk, with one reconciliation noted below.
+override never governs a container), and the finding has a precise part (it is
+not only a family, nor a genuine unknown). `os`-scope packages never enter this
+lane at all — they keep today's walk, with one reconciliation noted below.
 
 **The scope-gating principle:** the profile's `network`/`distribution` flags
 decide which obligation class is *in scope*; the compatibility relation (the
@@ -220,6 +256,15 @@ still never governs `os`-scope packages.
 - Otherwise, scope `app` → fail `default:copyleft`; a development occurrence
   then downgrades per `[dev_dependencies]` (`warn`, `ignore`, or stays `fail`).
 
+A suppression or an ignored scope settles the copyleft obligation only. When the
+elected expression also requires a `LicenseRef-`/`DocumentRef-` reference, that
+reference gets the verdict it would get alone, from the license rules or the
+unknown lane, and it decides when it is the more severe one: `GPL-3.0-only AND
+LicenseRef-Vendor` in a suppressed workspace warns as `default:unknown`. An
+ignored scope also applies to the reference: under `[unknown] handling = "fail"`
+its would-be failure becomes `ok`, and the package passes. A license rule that
+accepts the whole expression, by any alternative, settles its references too.
+
 ### The imprecise-family lane
 
 - Scope `os` and the family is the bare `AGPL` token → fail
@@ -234,7 +279,9 @@ still never governs `os`-scope packages.
 ### The unknown lane
 
 Follows `[unknown]` handling; a `fail` result applies the same os/development
-downgrades as the copyleft default does. Also entered when the elected
+downgrades as the copyleft default does. A known license beside an unrecognized
+label is judged too, so `GPL-3.0-only` with `Custom License` fails as
+`default:copyleft`, while `MIT` with `Custom License` ends here. Also entered when the elected
 expression still carries a `LicenseRef-`/`DocumentRef-` leaf after election (a
 bare ref, or an `AND` that keeps one alongside a known license) — an opaque
 reference's content is unknowable to the tool, so it is never silently
@@ -275,7 +322,7 @@ surfacing it on the finding).
 
 ## Path index (verified end to end)
 
-The same 64 paths as
+The same 71 paths as
 [report-placement.md](./report-placement.md#path-index-verified-end-to-end),
 one row each, stating the Stage-1/Stage-2 outcome (scope, verdict status,
 rule) instead of the markdown destination — the two tables share one slug
@@ -302,10 +349,12 @@ tables are about slug coverage, not about every classification being unique.
 | `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | `os · warn · default:unknown` |
 | `system-copyleft-reference-leaf-keeps-row` | apk `GPL-2.0-only AND LicenseRef-Vendor-Firmware` in two containers, accepted via a `[[compatible]]` entry in one | `os · ok · compatible[0]` (the accepting container) and `os · warn · default:copyleft` (the other) |
 | `system-copyleft-unrecognized-labels-counted` | apk GPL-2.0-only package that also declares a label the tool does not recognize, beside a plain GPL-2.0-only one | `os · warn · default:copyleft` (both packages) |
+| `system-copyleft-beside-family-keeps-row` | apk package that declares GPL-2.0-only and a bare `BSD` | `os · warn · default:copyleft` |
 | `system-source-available-exemption-keeps-row` | apk SSPL-1.0, exempted via `[[allow_source_available]]` | `os · warn · allow_source_available[0]` |
 | `system-agpl-escalates` | apk AGPL-3.0-only, `os_dependencies = "warn"` | `os · fail · default:agpl-container` |
 | `system-agpl-accepted-notice` | same, accepted via `[[compatible]]` | `os · ok · compatible[0]` |
 | `system-agpl-imprecise-escalates` | imprecise bare-`AGPL` system package | `os · fail · default:agpl-container` |
+| `system-agpl-beside-copyleft-escalates` | apk package that declares GPL-2.0-only and a bare `AGPL`, `os_dependencies = "warn"` | `os · fail · default:agpl-container` |
 | `system-agpl-imprecise-accepted` | same, accepted | `os · ok · compatible[0]` |
 | `mixed-agpl-fail-and-accept` | one AGPL system purl, failing in one container, accepted in another | `os · fail · default:agpl-container` |
 | `app-copyleft-prod-container` | golang/npm copyleft baked into a prod container | `app · fail · default:copyleft` |
@@ -316,7 +365,11 @@ tables are about slug coverage, not about every classification being unique.
 | `imprecise-copyleft-family` | bare `GPL` app package | `app · warn · default:imprecise-copyleft` |
 | `imprecise-permissive-family` | bare `BSD` app package | `app · warn · default:imprecise` |
 | `unknown-license-counted` | [unknown] handling = "warn", no license | `app · warn · default:unknown` |
+| `unrecognized-label-beside-copyleft-fails` | npm package that declares GPL-3.0-only and a label the tool does not recognize | `app · fail · default:copyleft` |
+| `unrecognized-label-beside-permissive` | same with MIT instead of GPL-3.0-only | `app · warn · default:unknown` |
+| `unrecognized-label-beside-family` | npm package that declares MIT, a bare `GPL` and a label the tool does not recognize | `app · warn · default:imprecise-copyleft` |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | `app · warn · default:unknown` |
+| `licenseref-beside-ignored-copyleft` | npm package that declares GPL-3.0-only and LicenseRef-Vendor, dev occurrence, `dev_dependencies = "ignore"` | `app · warn · default:unknown` |
 | `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | `app · fail · default:copyleft` |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | `app · fail · target:incompatible` then `app · ok · target:ok` |
 | `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | `app · ok · compatible[0]` |
@@ -335,6 +388,7 @@ tables are about slug coverage, not about every classification being unique.
 | `target-proprietary-boundary-external` | LGPL-2.1-only dep under a (proprietary, network=true, external) target | `app · warn · target:boundary` |
 | `target-unknown-pair-residual` | a matrix-uncovered pair, `unknown_pair` absent then `"fail"` | `app · warn · target:unknown-pair` then `app · fail · target:unknown-pair` |
 | `target-internal-holds-gpl` | GPL-3.0-only dep under a (MIT, network=false, internal) target | `app · ok · target:internal-use` |
+| `target-internal-hold-beside-family` | GPL-3.0-only and a bare `AGPL`, dev occurrence, under a (MIT, network=false, internal) target, `[unknown] handling = "fail"`, `dev_dependencies = "ignore"` | `app · ok · target:internal-use` |
 | `target-internal-network-agpl-fails` | AGPL-3.0-only dep under a (MIT, network=true, internal) target | `app · fail · target:incompatible` |
 | `target-network-agpl-absorbed` | AGPL-3.0-only dep under an (AGPL-3.0-only, network=true, external) target, container occurrence | `app · ok · target:ok` |
 | `target-network-false-agpl-internal-held` | AGPL-3.0-only dep under a (MIT, network=false, internal) target | `app · ok · target:internal-use` |

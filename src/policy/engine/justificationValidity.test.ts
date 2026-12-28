@@ -181,6 +181,33 @@ describe("justificationValidity — declared-more-complete", () => {
     expect(result.outcome === "invalid" && result.reason).toContain("CC-BY-3.0");
   });
 
+  test.each([
+    ["MIT AND BSD-3-Clause", ["MIT", "BSD License"]],
+    ["MPL-2.0 AND GPL-2.0-only", ["MPL-2.0", "GPL"]],
+    ["MIT AND (BSD-2-Clause OR BSD-3-Clause)", ["MIT", "BSD"]],
+    ["BSD-3-Clause", ["BSD"]],
+    ["GPL-3.0-only", ["GPL-3.0-only", "GPL"]],
+  ])("%s states the licence of a declared family: %j", (expression, registry) => {
+    expect(declared(expression, signal(registry, []))).toEqual({ outcome: "ok" });
+  });
+
+  test.each([
+    ["MIT", ["MIT", "BSD License"], "also states BSD"],
+    ["MIT AND (BSD-3-Clause OR ISC)", ["MIT", "BSD", "ISC OR BSD-3-Clause"], "also states BSD"],
+    ["MIT AND ISC", ["MIT", "BSD"], "no longer names ISC"],
+    ["MPL-2.0 AND LGPL-2.1-only", ["MPL-2.0", "GPL"], "no longer names LGPL-2.1-only"],
+    ["MIT", ["GPL"], "no longer names MIT"],
+  ])("%s does not answer for the declared %j", (expression, registry, detail) => {
+    const result = declared(expression, signal(registry, []));
+
+    expect(result.outcome === "invalid" && result.reason).toContain(detail);
+  });
+
+  test("a label that names no licence and no family weighs on nothing", () => {
+    expect(declared("ISC", signal(["Custom License"], []))).toEqual({ outcome: "ok" });
+    expect(declared("MIT", signal(["MIT", "Custom License"], []))).toEqual({ outcome: "ok" });
+  });
+
   test("a declared side that reads nothing is the stale lane's business", () => {
     expect(declared("MIT AND CC-BY-3.0", signal([], ["MIT"]))).toEqual({ outcome: "ok" });
   });

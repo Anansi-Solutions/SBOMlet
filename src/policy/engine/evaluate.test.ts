@@ -2811,9 +2811,9 @@ describe("evaluate — deny sees EVERY observed claim (#1/#5/#11: lossy combine 
 
   // The load-bearing regressions, in BOTH app and os scope: a denied precise
   // member co-present with an imprecise family / custom token must still FAIL
-  // denied[i], even though combineKnown renders the finding imprecise/unknown.
+  // denied[i], whether the finding is imprecise or unknown.
   for (const scope of ["app", "os"] as const) {
-    test(`[BUSL-1.1, GPL] in ${scope} scope → fail denied[0] (imprecise-family combine hides BUSL)`, () => {
+    test(`[BUSL-1.1, GPL] in ${scope} scope → fail denied[0] (imprecise family co-present)`, () => {
       const { verdicts } = runEngine(
         [multiClaimSpec("busl-gpl", ["BUSL-1.1", "GPL"], ["backend"], scope)],
         denyBusl,
@@ -3108,10 +3108,9 @@ describe("evaluate — os-scope partial finding", () => {
     expect(verdicts[0].rule).toBe("default:copyleft");
   });
 
-  test("INVARIANT: app-scope [GPL-2.0-only, custom] stays UNKNOWN (no partial, no gate weakening)", () => {
-    // The same mixed claim set in app scope: still unknown. Under unknown=fail it
-    // FAILS as unknown — a partial finding never licenses an app row to a clean
-    // expression.
+  test("app-scope [GPL-2.0-only, custom] fails on the GPL, and its reason names the label", () => {
+    // In app scope the label is judged as well: both parts fail under
+    // unknown=fail, and the known license is the one cited.
     const appMixed: PackageSpec = {
       purl: asPurl("pkg:npm/app-mixed@1.0.0"),
       name: "app-mixed",
@@ -3122,7 +3121,8 @@ describe("evaluate — os-scope partial finding", () => {
     const { verdicts } = runEngine([appMixed], '[unknown]\nhandling = "fail"');
 
     expect(verdicts[0].status).toBe("fail");
-    expect(verdicts[0].rule).toBe("default:unknown");
+    expect(verdicts[0].rule).toBe("default:copyleft");
+    expect(verdicts[0].reason).toContain('"custom (unrecognized)" (fail, default:unknown)');
   });
 });
 

@@ -213,12 +213,11 @@ reliably is itself the honest-residual rule, since no claim is better than a wro
 one.
 
 One rule cuts across these. When a package's claims mix a normalizable license
-with a genuinely unparseable token, the finding collapses to unknown for every
-gating scope, because partial knowledge must not hide an obligation. The single
-exception is the non-gating [`os` scope](../glossary.md#scope-app-and-os), where the
-known SPDX members are kept and the unparseable remainder is surfaced verbatim as
-a `"(+ tok, tok)"` suffix, shown for review, never silently dropped, and never
-allowed into the gating expression.
+with a genuinely unparseable token, both are kept: the token is surfaced verbatim
+as a `"(+ tok, tok)"` suffix, never silently dropped, and never allowed into the
+expression. In a gating scope each is judged and the stricter verdict decides, so
+partial knowledge hides no obligation. In the non-gating
+[`os` scope](../glossary.md#scope-app-and-os) the token is only shown for review.
 
 When you cannot compute a value precisely, the choices are to render `—` or
 `unknown`, surface the raw token, or throw loudly. Never invent. When a decision
@@ -265,9 +264,8 @@ downgraders all sit strictly below it. Deny is evaluated over every observed
 claim, not only the combined expression: the check consults the combined
 assessment expression, the pre-override observed expression (so a denied license
 an override rewrote can never be reinstated), and the set of every per-claim
-precise expression. That third source matters because combining can elect an
-imprecise family or collapse to unknown before a precise denied member like
-BUSL-1.1, so reading only the combined expression would miss it. And the match is
+precise expression, each as its claim stated it, so how the claims combine never
+decides what deny can see. And the match is
 OR-election-consistent over the union of every license-mode deny entry: a finding
 is denied only when it cannot elect out of the deny set, so `"MIT OR BUSL-1.1"` is
 correctly not denied, while `"BUSL-1.1 OR SSPL-1.0"`, both members listed

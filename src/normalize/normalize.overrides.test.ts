@@ -461,7 +461,7 @@ describe("annotateFindings — an imprecise member the assertion cannot account 
 // marker, or any other genuinely-unknown claim - is NOT recorded in the entry
 // and contradicts a permissive assertion. Skipping it let a clarify hand a
 // proprietary package back as the permissive licence it never was. The base
-// combiner poisons the whole finding to unknown on such a claim; the override
+// finding is unknown as a whole with such a claim; the override
 // must fail closed the same way.
 // ===========================================================================
 

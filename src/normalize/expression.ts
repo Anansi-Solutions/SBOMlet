@@ -18,7 +18,9 @@ import parseSpdx from "spdx-expression-parse";
 import {
   asSpdxLicenseLeaf,
   compareCodeUnits,
+  impreciseFamilyLabel,
   type CanonicalLicense,
+  type LicenseFamily,
   type RawLicense,
   type SpdxLicenseLeaf,
 } from "../model/dependencies";
@@ -64,20 +66,51 @@ export function renderNode(node: ExpressionNode): string {
 }
 
 /**
- * A finding is copyleft if its expression cannot avoid a copyleft branch: leaf = exact-ID
- * membership (exception does not clear copyleft; a `plus` leaf matches via its base id); AND = any
- * copyleft conjunct taints; OR = copyleft only if both branches are.
+ * True when every alternative the expression offers holds a license whose base id matches, so no
+ * choice avoids one: an AND needs one matching side, an OR needs both.
+ */
+export function everyAlternativeHolds(
+  node: ExpressionNode,
+  matches: (id: string) => boolean,
+): boolean {
+  if ("license" in node) {
+    return matches(node.license);
+  }
+
+  const left = everyAlternativeHolds(node.left, matches);
+  const right = everyAlternativeHolds(node.right, matches);
+
+  return node.conjunction === "and" ? left || right : left && right;
+}
+
+/**
+ * A finding is copyleft if its expression cannot avoid a copyleft branch. Leaves match by exact id
+ * (exception does not clear copyleft; a `plus` leaf matches via its base id).
  */
 export function isCopyleft(node: ExpressionNode): boolean {
+  return everyAlternativeHolds(node, (id) => COPYLEFT_IDS.has(asSpdxLicenseLeaf(id)));
+}
+
+/**
+ * What a node still requires once the leaves `isSettled` selects are dealt with, or undefined when
+ * nothing is left. A choice that offers a settled license is settled by it.
+ */
+export function withoutLicenses(
+  node: ExpressionNode,
+  isSettled: (leaf: ExpressionNode) => boolean,
+): ExpressionNode | undefined {
   if ("license" in node) {
-    return COPYLEFT_IDS.has(asSpdxLicenseLeaf(node.license));
+    return isSettled(node) ? undefined : node;
   }
 
-  if (node.conjunction === "and") {
-    return isCopyleft(node.left) || isCopyleft(node.right);
+  const left = withoutLicenses(node.left, isSettled);
+  const right = withoutLicenses(node.right, isSettled);
+
+  if (left !== undefined && right !== undefined) {
+    return { left, conjunction: node.conjunction, right };
   }
 
-  return isCopyleft(node.left) && isCopyleft(node.right);
+  return node.conjunction === "or" ? undefined : (left ?? right);
 }
 
 /** Every copyleft leaf in the tree, by exact COPYLEFT_IDS membership; other leaves are omitted. */
@@ -227,6 +260,41 @@ export function isCompoundClaim(text: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** `text` in parentheses when it offers a choice at its top level, so an AND can follow it. */
+function asConjunct(text: string): string {
+  try {
+    const node = parseSpdx(text) as ExpressionNode;
+
+    return "conjunction" in node && node.conjunction === "or" ? `(${text})` : text;
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * A license as a reader sees it, all its parts joined: `MPL-2.0 AND GPL (imprecise)`, or "unknown"
+ * without any. Labels that were not recognized follow, as in `GPL-2.0-only (+ tok, tok)`. Not an
+ * SPDX expression as soon as it names a family or a label.
+ */
+export function conjunctionLabel(license: {
+  readonly expression: string | null;
+  readonly families: readonly LicenseFamily[];
+  readonly unrecognizedLabels?: readonly string[];
+}): string {
+  const { expression, families, unrecognizedLabels = [] } = license;
+  const labels = families.map(impreciseFamilyLabel);
+  const suffix = unrecognizedLabels.length > 0 ? ` (+ ${unrecognizedLabels.join(", ")})` : "";
+
+  if (expression === null) {
+    return `${labels.length === 0 ? "unknown" : labels.join(" AND ")}${suffix}`;
+  }
+
+  const known =
+    labels.length === 0 ? expression : [asConjunct(expression), ...labels].join(" AND ");
+
+  return `${known}${suffix}`;
 }
 
 /**

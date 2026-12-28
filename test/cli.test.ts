@@ -47,11 +47,21 @@ import {
 } from "../src/pipeline/refreshClarifications";
 import { sanitizeForLog, writePolicySummary } from "../src/pipeline/summary";
 import { parsePolicy } from "../src/policy/parse/parse";
-import { OS_DOWNGRADE_REASON_SUFFIX } from "../src/policy/engine/evaluate";
+import {
+  DEV_DOWNGRADE_REASON_SUFFIX,
+  OS_DOWNGRADE_REASON_SUFFIX,
+} from "../src/policy/engine/evaluate";
 import { MAX_BUN_LOCK_BYTES } from "../src/collectors/bunLock";
 import * as cdxgenModule from "../src/collectors/cdxgen";
 import { asTargetIdentity, type Verdict } from "../src/model/dependencies";
-import { crossImagePkgSpec, runEngine } from "./policyTestSupport";
+import { mixedFinding } from "./mixedFindingSupport";
+import {
+  crossImagePkgSpec,
+  makeModel,
+  multiClaimSpec,
+  pkgSpec,
+  runEngine,
+} from "./policyTestSupport";
 import { asPurl, widen } from "./brandTestSupport";
 import type { VerifyCacheResult } from "../src/pipeline/verifyCache";
 
@@ -392,6 +402,23 @@ describe("sanitizeForLog — stderr injection boundary", () => {
     expect(sanitizeForLog(`a\rb\tc${DEL}d${CSI}e`)).toBe("a b c d e");
   });
 
+  test("direction controls are flattened to spaces, and other Unicode text is kept", () => {
+    for (const [first, last] of [
+      [0x202a, 0x202e],
+      [0x2066, 0x2069],
+    ] as const) {
+      for (let code = first; code <= last; code++) {
+        expect(sanitizeForLog(`a${String.fromCodePoint(code)}b`)).toBe("a b");
+      }
+
+      for (const neighbour of [first - 1, last + 1]) {
+        const text = `a${String.fromCodePoint(neighbour)}b`;
+
+        expect(sanitizeForLog(text)).toBe(text);
+      }
+    }
+  });
+
   test("plain printable text — incl. the em dash — passes through unchanged", () => {
     const clean =
       'policy fail: pkg:npm/x@1.0.0 in proj — default:copyleft: copyleft license "AGPL-3.0-only"';
@@ -407,7 +434,7 @@ describe("sanitizeForLog — stderr injection boundary", () => {
   });
 });
 
-describe("writePolicySummary — os-downgraded count line", () => {
+describe("writePolicySummary — downgraded count lines", () => {
   test("os-downgraded warns get their own count line, as dev-downgraded ones do", async () => {
     const verdicts: Verdict[] = [
       {
@@ -428,6 +455,23 @@ describe("writePolicySummary — os-downgraded count line", () => {
     );
     expect(stderr).not.toContain("dev-downgraded");
   });
+
+  test.each([DEV_DOWNGRADE_REASON_SUFFIX, OS_DOWNGRADE_REASON_SUFFIX])(
+    "a license label holding %j is not counted as downgraded",
+    async (suffix) => {
+      const { model, policy, verdicts } = runEngine(
+        [multiClaimSpec("demo", ["MIT", `x${suffix}`], ["proj"])],
+        "",
+      );
+      const stderr = await withCapturedStderr(async () => {
+        writePolicySummary(policy, model, verdicts, new Set());
+      });
+
+      expect(verdicts[0]!.reason).toContain(suffix);
+      expect(stderr).toContain("policy: 0 fail, 1 warn,");
+      expect(stderr).not.toMatch(/^policy: \d+ (?:dev|os)-downgraded/m);
+    },
+  );
 });
 
 describe("writePolicySummary — imprecise count line", () => {
@@ -456,6 +500,42 @@ describe("writePolicySummary — imprecise count line", () => {
     expect(stderr).toContain(
       "policy: 2 imprecise (review / disambiguate via [[clarify]]) " + "(2 verdicts)\n",
     );
+  });
+
+  test("a package with a family beside its license counts, whichever part decided", async () => {
+    const { packages } = makeModel([pkgSpec("two-licenses", null, ["proj"])]);
+    const model = {
+      packages: packages.map((entry) => ({ ...entry, finding: mixedFinding("MPL-2.0", ["GPL"]) })),
+    };
+    const verdicts: Verdict[] = [
+      {
+        purl: packages[0]!.purl,
+        occurrenceTarget: asTargetIdentity("proj"),
+        status: "fail",
+        rule: "default:copyleft",
+        reason: "synthetic",
+      },
+    ];
+    const stderr = await withCapturedStderr(async () => {
+      writePolicySummary(parsePolicy(""), model, verdicts, new Set());
+    });
+
+    expect(stderr).toContain(
+      "policy: 1 imprecise (review / disambiguate via [[clarify]]) (1 verdicts)\n",
+    );
+  });
+
+  test("a license beside an unrecognized label, without a family, does not count", async () => {
+    const { model, policy, verdicts } = runEngine(
+      [multiClaimSpec("demo", ["MIT", "Custom License"], ["proj"])],
+      "",
+    );
+    const stderr = await withCapturedStderr(async () => {
+      writePolicySummary(policy, model, verdicts, new Set());
+    });
+
+    expect(stderr).toContain("policy: 0 fail, 1 warn,");
+    expect(stderr).not.toContain("imprecise");
   });
 
   test("no imprecise line is printed when there are no imprecise verdicts", async () => {

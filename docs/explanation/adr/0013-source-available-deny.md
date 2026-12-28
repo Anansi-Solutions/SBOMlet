@@ -88,8 +88,10 @@ name-mode opt-ins rather than defaults.
 The table names one built-in licence plus a mandatory `reason`; a package
 whose terminal-0 deny is a shipped default and whose licence is listed
 surfaces as a non-gating warn (`allow_source_available[i]`) instead of
-force-failing. An explicit `[[deny]]` still wins; validation rejects exempting
-a licence that is not a shipped default.
+force-failing. The exemption settles that licence only: what else the package
+requires gets its own verdict, and the more severe one decides. An explicit
+`[[deny]]` still wins; validation rejects exempting a licence that is not a shipped
+default.
 
 ## Consequences
 

@@ -4,12 +4,14 @@
  * erased.
  */
 
-import { type CanonicalDependencies, type Verdict } from "../model/dependencies";
+import { withoutControlCharacters } from "../model/controlCharacters";
 import {
-  DEV_DOWNGRADE_REASON_SUFFIX,
-  OS_DOWNGRADE_REASON_SUFFIX,
-  unusedRuleIds,
-} from "../policy/engine/evaluate";
+  conjunctionOf,
+  statesSeveralParts,
+  type CanonicalDependencies,
+  type Verdict,
+} from "../model/dependencies";
+import { unusedRuleIds, warnDowngrade } from "../policy/engine/evaluate";
 import { clarifyCitation } from "../policy/schema/clarify";
 import { ruleReason } from "../policy/schema/diagnostics";
 import type { Policy } from "../policy/schema";
@@ -54,17 +56,13 @@ const MAX_LOG_FIELD = 500;
  * TOML basic strings decode \n, \r, and \uXXXX escapes, so policy-authored reasons/descriptions
  * - and SBOM-derived names, versions, and purls baked into engine reasons - can carry control
  * characters. Unsanitized, a crafted reason forges summary lines (newline injection) or erases real
- * fail lines in ANSI-aware terminals (ESC[2K / ESC[1A). Every C0 control character (incl. \n, \r,
- * \t, and ESC 0x1B), DEL (0x7F), and the C1 range (0x80-0x9F) is replaced with a space, then the
- * field is length-capped. Plain printable text passes through unchanged, so the fixed summary
- * shapes below are unaffected. Exported for direct unit testing.
+ * fail lines in ANSI-aware terminals (ESC[2K / ESC[1A). Every control character is replaced with a
+ * space ({@link withoutControlCharacters}), then the field is length-capped. Plain printable text
+ * passes through unchanged, so the fixed summary shapes below are unaffected. Exported for direct
+ * unit testing.
  */
 export function sanitizeForLog(value: string): string {
-  const flattened = value.replace(
-    // eslint-disable-next-line no-control-regex -- deliberate control-character class: sanitizer
-    /[\u0000-\u001f\u007f-\u009f]/g,
-    " ",
-  );
+  const flattened = withoutControlCharacters(value);
 
   return flattened.length > MAX_LOG_FIELD
     ? `${flattened.slice(0, MAX_LOG_FIELD)} ...[truncated]`
@@ -102,15 +100,24 @@ export function writePolicySummary(
       `(${verdicts.length} verdicts)\n`,
   );
   // Surface the imprecise count on its OWN line (the counts-line shape above is unchanged).
-  // Imprecise verdicts are a subset of the warn count - they need clarify-disambiguation, not a
-  // gate failure. Printed only when any exist, so policies with no imprecise findings keep
-  // byte-identical output.
+  // Imprecise verdicts need clarify-disambiguation. A family beside another license counts
+  // whichever part decided the verdict. Printed only when any exist, so policies with no imprecise
+  // findings keep byte-identical output.
   //
   // This count is PER-OCCURRENCE (one per package×target verdict), matching the `(M verdicts)`
   // denominator above - NOT the per-package markdown review section. The "(N verdicts)" suffix
   // mirrors the counts-line above so the denominator is unambiguous and never read as a package
   // count.
-  const impreciseCount = verdicts.filter((v) => v.rule.startsWith("default:imprecise")).length;
+  const mixed = new Set(
+    model.packages
+      .filter(
+        ({ finding }) => statesSeveralParts(finding) && conjunctionOf(finding).families.length > 0,
+      )
+      .map(({ purl }) => purl),
+  );
+  const impreciseCount = verdicts.filter(
+    ({ purl, rule }) => rule.startsWith("default:imprecise") || mixed.has(purl),
+  ).length;
 
   if (impreciseCount > 0) {
     process.stderr.write(
@@ -136,11 +143,8 @@ export function writePolicySummary(
   // Surface how many would-be fails were dev-downgraded to warn on their own line (the counts-line
   // shape above is unchanged). These are a subset of the warn count - a build-time-only
   // copyleft/unknown that carries no distribution obligation. Printed only when any exist, so
-  // policies with no dev downgrades keep byte-identical output. Matched on the auditable
-  // dev-downgrade marker that evaluate.applyDevScope appends to the reason.
-  const devDowngradedCount = verdicts.filter(
-    (v) => v.status === "warn" && v.reason.includes(DEV_DOWNGRADE_REASON_SUFFIX),
-  ).length;
+  // policies with no dev downgrades keep byte-identical output.
+  const devDowngradedCount = verdicts.filter((v) => warnDowngrade(v) === "dev").length;
 
   if (devDowngradedCount > 0) {
     process.stderr.write(
@@ -149,9 +153,7 @@ export function writePolicySummary(
     );
   }
 
-  const osDowngradedCount = verdicts.filter(
-    (v) => v.status === "warn" && v.reason.includes(OS_DOWNGRADE_REASON_SUFFIX),
-  ).length;
+  const osDowngradedCount = verdicts.filter((v) => warnDowngrade(v) === "os").length;
 
   if (osDowngradedCount > 0) {
     process.stderr.write(

@@ -50,10 +50,10 @@ page states only where a package lands.
     [non-blocking summary](../glossary.md#non-blocking-summary) that counts
     them. With no `warn`, neither the sub-heading nor a table renders.
     - The **system copyleft summary** has one row per container. It counts a
-      `default:copyleft` warning of a system package when the elected license
-      is precise, carries no AGPL leaf and no `LicenseRef-` or `DocumentRef-`
-      reference, and was not elected over an alternative the tool cannot
-      assess. A warning from any other rule, such as an
+      `default:copyleft` warning of a system package when no part of its
+      license is an imprecise family and the elected license carries no AGPL
+      leaf and no `LicenseRef-` or `DocumentRef-` reference, and was not
+      elected over an alternative the tool cannot assess. A warning from any other rule, such as an
       `[[allow_source_available]]` exemption, is not counted. A package whose
       license statement also holds unrecognized labels is counted, and again
       under Unrecognized labels.
@@ -91,11 +91,15 @@ page states only where a package lands.
     carries a fail elsewhere. Either acceptance path renders identically here
     (a bullet naming the accepting/demoting rule and its reason); the
     declared-`network` reason names the demotion basis instead of a
-    `[[compatible]]` citation.
+    `[[compatible]]` citation. A package whose AGPL license stands beside an
+    unassessed `LicenseRef-` reference is not listed when the reference decides
+    the verdict; it has a Warnings row that names both.
   - **System copyleft accepted by policy** — one row per container, counting
     the system packages a `[[compatible]]` entry accepts there whose elected
-    license is copyleft or whose license is an imprecise copyleft family
-    (`GPL`, `LGPL`, `EUPL`). Unlike in the system copyleft summary, a license
+    license is copyleft or whose license holds an imprecise copyleft family
+    (`GPL`, `LGPL`, `EUPL`). A package with both counts under each. An entry for
+    a license accepts no family beside it, so a family counts only when an entry
+    accepts the package. Unlike in the system copyleft summary, a license
     reference or an alternative the tool cannot assess does not keep a package
     out: it counts under its copyleft ids or family, and again under
     Unassessed references unless that alternative is denied. A copyleft
@@ -119,9 +123,10 @@ page states only where a package lands.
   `default:ok`); a `target:boundary`, `target:unknown-pair`, or
   `target:incompatible` verdict, `warn` or `fail`, rows in Policy verdicts
   instead.
-- **Imprecise licenses** — every package whose finding is imprecise,
-  unconditionally, independent of its verdict. This overlaps Policy verdicts
-  by design: a bare-`AGPL` system package that fails
+- **Imprecise licenses** — every package whose license holds an imprecise family,
+  also when a precise license or an unrecognized label stands beside it,
+  unconditionally, independent of its
+  verdict. This overlaps Policy verdicts by design: a bare-`AGPL` system package that fails
   `default:agpl-container`, or a bare-`GPL` package that warns
   `default:imprecise-copyleft`, rows in both.
 - **Assessment conflicts** — every package whose finding carries a conflict
@@ -172,7 +177,8 @@ page states only where a package lands.
 - Container packages (any docker occurrence) and Unknown license are
   cross-cutting subtotals, not a third slice of the partition — a package can
   be counted in either in addition to its Production or Development-only
-  bucket.
+  bucket. An application package counts under Unknown license when one of its
+  labels is not recognized, also when another names a known license.
 
 Source: `src/render/markdown.ts` (`renderMarkdown` and its section-lines
 helpers).
@@ -191,12 +197,17 @@ helpers).
   in Target compatibility's held list — see the invariants below.
 - An AGPL obligation is always visible: a fail routes to Blocking, an
   accepted system AGPL (via `[[compatible]]` or a declared `network = false`
-  demotion) routes to a special notice, and it is never silently absent.
+  demotion) routes to a special notice, and it is never silently absent. When an
+  imprecise family beside it leaves the package a `warn`, the Warnings row takes
+  the place of the notice, and its reason names both.
 - System copyleft other than AGPL reaches the Copyleft section only when a
   `[[compatible]]` entry accepts it. Otherwise it rows under its container, and
   is in Policy verdicts when `[os_dependencies]` leaves it a `warn` or `fail`.
 - A `target:internal-use` row always renders in Target compatibility's held
-  list — never silently absorbed into a bare inventory row.
+  list — never silently absorbed into a bare inventory row. A held license with
+  an imprecise family or an unrecognized label beside it takes the verdict of
+  that part instead when it is more severe, and the reason of that row in Policy
+  verdicts names the hold.
 - Absent a `[target]` table, the Target compatibility section never renders
   at all, and every other section's bytes are identical to the same run with
   no `[target]` table.
@@ -205,7 +216,7 @@ helpers).
 
 ## Path index (verified end to end)
 
-The same 64 paths as
+The same 71 paths as
 [dependency-classification.md](./dependency-classification.md#path-index-verified-end-to-end),
 one row each, stating where the package lands in the markdown report instead
 of its Stage-1/Stage-2 outcome — the two tables share one slug set, verified
@@ -232,10 +243,12 @@ named where a package counts there instead.
 | `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | Warnings; no system copyleft summary |
 | `system-copyleft-reference-leaf-keeps-row` | apk `GPL-2.0-only AND LicenseRef-Vendor-Firmware` in two containers, accepted via a `[[compatible]]` entry in one | Warnings, the License cell naming the reference (the other container); System copyleft accepted by policy, also under Unassessed references (the accepting container); no system copyleft summary + both containers' System packages tables |
 | `system-copyleft-unrecognized-labels-counted` | apk GPL-2.0-only package that also declares a label the tool does not recognize, beside a plain GPL-2.0-only one | system copyleft summary, both counted and one of them under Unrecognized labels; no Warnings row + that container's System packages table, where the License cell names the label |
+| `system-copyleft-beside-family-keeps-row` | apk package that declares GPL-2.0-only and a bare `BSD` | Warnings + Imprecise licenses, the License cell naming both; no system copyleft summary + that container's System packages table |
 | `system-source-available-exemption-keeps-row` | apk SSPL-1.0, exempted via `[[allow_source_available]]` | Warnings; no system copyleft summary |
 | `system-agpl-escalates` | apk AGPL-3.0-only, `os_dependencies = "warn"` | Blocking (`default:agpl-container` — the warn knob cannot soften it) |
 | `system-agpl-accepted-notice` | same, accepted via `[[compatible]]` | accepted-AGPL notice in Copyleft and special notices; not Policy verdicts |
 | `system-agpl-imprecise-escalates` | imprecise bare-`AGPL` system package | Blocking AND Imprecise licenses (overlap by design) |
+| `system-agpl-beside-copyleft-escalates` | apk package that declares GPL-2.0-only and a bare `AGPL`, `os_dependencies = "warn"` | Blocking AND Imprecise licenses, the reason naming both |
 | `system-agpl-imprecise-accepted` | same, accepted | accepted-AGPL notice in Copyleft and special notices AND Imprecise licenses |
 | `mixed-agpl-fail-and-accept` | one AGPL system purl, failing in one container, accepted in another | Blocking only, no notice |
 | `app-copyleft-prod-container` | golang/npm copyleft baked into a prod container | Blocking + that container's Application packages table |
@@ -246,7 +259,11 @@ named where a package counts there instead.
 | `imprecise-copyleft-family` | bare `GPL` app package | Warnings + Imprecise licenses; never Copyleft |
 | `imprecise-permissive-family` | bare `BSD` app package | Warnings + Imprecise licenses |
 | `unknown-license-counted` | [unknown] handling = "warn", no license | counted under Unknown license; Warnings; inventory row (app table) |
+| `unrecognized-label-beside-copyleft-fails` | npm package that declares GPL-3.0-only and a label the tool does not recognize | Blocking, the License cell naming the license and the label; counted under Unknown license; Production dependencies (app table); not Imprecise licenses |
+| `unrecognized-label-beside-permissive` | same with MIT instead of GPL-3.0-only | Warnings, the License cell naming the license and the label; counted under Unknown license; Production dependencies (app table); not Imprecise licenses |
+| `unrecognized-label-beside-family` | npm package that declares MIT, a bare `GPL` and a label the tool does not recognize | Warnings + Imprecise licenses, the License cell naming all three; counted under Unknown license; Production dependencies (app table) |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | counted under Unknown license; Warnings; inventory row; never Copyleft or Imprecise |
+| `licenseref-beside-ignored-copyleft` | npm package that declares GPL-3.0-only and LicenseRef-Vendor, dev occurrence, `dev_dependencies = "ignore"` | Warnings, the License cell naming both; Development-only dependencies (app table) |
 | `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | Blocking, the reason naming `LicenseRef-Commercial` as not assessed; Production dependencies (app table); not counted under Unknown license |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | Blocking, then Production dependencies (app table) only |
 | `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | Production dependencies (app table) only |
@@ -265,6 +282,7 @@ named where a package counts there instead.
 | `target-proprietary-boundary-external` | LGPL-2.1-only dep under a (proprietary, network=true, external) target | Warnings + Production dependencies (app table) |
 | `target-unknown-pair-residual` | a matrix-uncovered pair, `unknown_pair` absent then `"fail"` | Warnings with `unknown_pair` absent, Blocking with `unknown_pair = "fail"` |
 | `target-internal-holds-gpl` | GPL-3.0-only dep under a (MIT, network=false, internal) target | Target compatibility (held-for-internal-use list) + Production dependencies (app table) |
+| `target-internal-hold-beside-family` | GPL-3.0-only and a bare `AGPL`, dev occurrence, under a (MIT, network=false, internal) target, `[unknown] handling = "fail"`, `dev_dependencies = "ignore"` | Target compatibility (held-for-internal-use list) + Imprecise licenses + Development-only dependencies (app table) |
 | `target-internal-network-agpl-fails` | AGPL-3.0-only dep under a (MIT, network=true, internal) target | Blocking |
 | `target-network-agpl-absorbed` | AGPL-3.0-only dep under an (AGPL-3.0-only, network=true, external) target, container occurrence | Production dependencies (app table) + that container's Application packages table |
 | `target-network-false-agpl-internal-held` | AGPL-3.0-only dep under a (MIT, network=false, internal) target | Target compatibility (held-for-internal-use list) |

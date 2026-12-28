@@ -49,28 +49,33 @@ interface CdxComponent {
   properties?: CdxProperty[];
 }
 
-/** The finding's unrecognized os-scope tokens, as normalize left them (deduped, sorted). */
+/** The finding's unrecognized labels, as normalize left them (trimmed, deduped, sorted). */
 function unrecognizedTokensOf(pkg: PackageEntry): readonly string[] {
   return pkg.finding?.unrecognizedTokens ?? [];
 }
 
 /**
  * License dispatch, honoring licenseChoice's XOR (named entries, or exactly one expression entry):
- * a normalized expression emits the single expression tuple, its unrecognized tokens going to
- * properties instead; otherwise the raw claims plus unrecognized tokens emit named entries, deduped
- * in first-seen order; with neither, the key is omitted.
+ * a normalized expression, which is everything known of the license, emits the single expression
+ * tuple, a system package's unrecognized labels going to properties instead; otherwise the raw
+ * claims plus unrecognized tokens emit named entries, deduped and sorted; with neither, the key is
+ * omitted.
  */
 function licensesOf(pkg: PackageEntry): CdxLicense[] | undefined {
   if (pkg.finding !== undefined && pkg.finding.expression !== null) {
     return [{ expression: pkg.finding.expression }];
   }
 
-  const names = new Set<string>([
-    ...pkg.licenseClaims.map((claim) => claim.raw),
-    ...unrecognizedTokensOf(pkg),
+  const claimed = pkg.licenseClaims.map((claim) => claim.raw as string);
+  const trimmed = new Set(claimed.map((raw) => raw.trim()));
+  const names = new Set([
+    ...claimed,
+    ...unrecognizedTokensOf(pkg).filter((token) => !trimmed.has(token)),
   ]);
 
-  return names.size === 0 ? undefined : [...names].map((name) => ({ license: { name } }));
+  return names.size === 0
+    ? undefined
+    : [...names].sort(compareCodeUnits).map((name) => ({ license: { name } }));
 }
 
 /**

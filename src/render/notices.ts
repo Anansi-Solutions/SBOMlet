@@ -9,8 +9,8 @@
  *
  * Honesty rules: every canonical appendix entry carries the exact marker "(canonical SPDX text -
  * package-specific copyright not located)" so fallback gaps are auditable, never silent;
- * unknown-license packages are listed with no text and flagged; an author is rendered as "Author:"
- * attribution, never as a fabricated copyright claim.
+ * unknown-license packages are listed and flagged; an author is rendered as "Author:" attribution,
+ * never as a fabricated copyright claim.
  *
  * Injection posture: every multi-line untrusted block (NOTICE contents, verbatim texts, canonical
  * texts) renders inside a fenced block whose fence is computed longer than the longest backtick run
@@ -27,11 +27,13 @@ import spdxFullData from "spdx-license-list/full";
 import {
   compareCodeUnits,
   comparePackages,
-  impreciseFamilyLabel,
+  conjunctionOf,
+  labelsJudgedUnknown,
   type CanonicalDependencies,
   type PackageEntry,
 } from "../model/dependencies";
-import { canonicalizeExpression, leafIds, type ExpressionNode } from "../normalize/expression";
+import { leafIds, type ExpressionNode } from "../normalize/expression";
+import { licenseLabelOf } from "./licenseLabel";
 import { escapeCell } from "./markdown";
 import { isUnknownLicense } from "./unknownLicense";
 
@@ -79,31 +81,6 @@ function fencedBlock(content: string): string[] {
   const fence = "`".repeat(Math.max(3, longestRun + 1));
 
   return [fence, ...normalized.split("\n"), fence];
-}
-
-/**
- * License label for the section's "License:" line: the full normalized expression when a finding
- * exists, canonicalized via {@link canonicalizeExpression} (spelling-blind reordering/dedup/
- * absorption only) - the same rule markdown.ts's licenseCellOf applies, so the two documents never
- * disagree on spelling; an imprecise finding renders "<family> (imprecise)" (the honest family,
- * never a fabricated id) - a family token is not an expression and never reaches
- * canonicalizeExpression; "unknown" on a null non-imprecise expression; pre-annotation tolerance
- * falls back to the raw-claims dedup join, rendered as-declared.
- */
-function licenseLabelOf(pkg: PackageEntry): string {
-  if (pkg.finding !== undefined) {
-    if (pkg.finding.confidence === "imprecise") {
-      return impreciseFamilyLabel(pkg.finding.impreciseFamily);
-    }
-
-    return pkg.finding.expression !== null
-      ? canonicalizeExpression(pkg.finding.expression)
-      : "unknown";
-  }
-
-  return pkg.licenseClaims.length === 0
-    ? "unknown"
-    : [...new Set(pkg.licenseClaims.map((claim) => claim.raw))].join(", ");
 }
 
 /**
@@ -184,35 +161,59 @@ function renderPackageSections(sorted: readonly PackageEntry[]): string[] {
   return lines;
 }
 
-/**
- * Unknown-license packages - listed with no text, flagged; the section is omitted entirely when
- * empty.
- */
-function renderUnknownSection(sorted: readonly PackageEntry[]): string[] {
-  const unknown = sorted.filter(isUnknownLicense);
+/** The packages known only in part, each with its known license and the unrecognized labels. */
+function partlyKnownLines(partlyKnown: readonly PackageEntry[]): string[] {
+  if (partlyKnown.length === 0) {
+    return [];
+  }
 
+  return [
+    "These packages state a license, and beside it a label that is not a recognized license, shown after the plus sign. Text is included only for the licenses known precisely:",
+    "",
+    ...partlyKnown.map(
+      (pkg) =>
+        `- ${escapeCell(pkg.name)}@${escapeCell(pkg.version)} — ${escapeCell(licenseLabelOf(pkg))}`,
+    ),
+    "",
+  ];
+}
+
+/** The packages without any known license, flagged as having no text. */
+function whollyUnknownLines(unknown: readonly PackageEntry[]): string[] {
   if (unknown.length === 0) {
     return [];
   }
 
-  const lines: string[] = [
-    "## Packages with unknown licenses",
-    "",
+  return [
     "No license could be determined for these packages; no license text is included:",
     "",
+    ...unknown.map(
+      (pkg) =>
+        `- ${escapeCell(pkg.name)}@${escapeCell(pkg.version)} — unknown license, no text included`,
+    ),
+    "",
   ];
-
-  for (const pkg of unknown) {
-    lines.push(
-      `- ${escapeCell(pkg.name)}@${escapeCell(pkg.version)} — unknown license, no text included`,
-    );
-  }
-
-  lines.push("");
-  return lines;
 }
 
-/** SPDX ids + exceptions referenced by any parsed normalized expression. */
+/** Unknown-license packages; the section is omitted entirely when empty. */
+function renderUnknownSection(sorted: readonly PackageEntry[]): string[] {
+  const listed = sorted.filter(isUnknownLicense);
+
+  if (listed.length === 0) {
+    return [];
+  }
+
+  const isPartlyKnown = (pkg: PackageEntry): boolean => labelsJudgedUnknown(pkg.finding).length > 0;
+
+  return [
+    "## Packages with unknown licenses",
+    "",
+    ...whollyUnknownLines(listed.filter((pkg) => !isPartlyKnown(pkg))),
+    ...partlyKnownLines(listed.filter(isPartlyKnown)),
+  ];
+}
+
+/** SPDX ids + exceptions referenced by the precise part of any finding. */
 function collectReferencedLicenses(sorted: readonly PackageEntry[]): {
   ids: Set<string>;
   exceptions: Set<string>;
@@ -221,9 +222,9 @@ function collectReferencedLicenses(sorted: readonly PackageEntry[]): {
   const exceptions = new Set<string>();
 
   for (const pkg of sorted) {
-    const expression = pkg.finding?.expression;
+    const { expression } = conjunctionOf(pkg.finding);
 
-    if (expression === undefined || expression === null) {
+    if (expression === null) {
       continue;
     }
 

@@ -11,10 +11,12 @@ import { asRawLicense, leaf, widen } from "../../test/brandTestSupport";
 import {
   andLeaves,
   canonicalizeExpression,
+  conjunctionLabel,
   elect,
   isCopyleft,
   orLeaves,
   renderNode,
+  withoutLicenses,
   type ExpressionNode,
 } from "./expression";
 import type { Policy } from "../policy/schema";
@@ -146,6 +148,25 @@ describe("elect — deterministic OR-branch election", () => {
     expect(renderNode(elect(p("GPL-2.0-only WITH Classpath-exception-2.0")))).toBe(
       "GPL-2.0-only WITH Classpath-exception-2.0",
     );
+  });
+});
+
+describe("withoutLicenses", () => {
+  test.each([
+    ["BUSL-1.1", null],
+    ["BUSL-1.1 AND GPL-3.0-only", "GPL-3.0-only"],
+    ["BUSL-1.1 OR GPL-3.0-only", null],
+    ["GPL-3.0-only AND (BUSL-1.1 OR MIT)", "GPL-3.0-only"],
+    ["BUSL-1.1 AND (Apache-2.0 OR MIT)", "Apache-2.0 OR MIT"],
+    ["(BUSL-1.1 AND MIT) OR Apache-2.0", "MIT OR Apache-2.0"],
+    ["MIT AND Apache-2.0", "MIT AND Apache-2.0"],
+  ])("%s still requires %s", (expression, rest) => {
+    const node = withoutLicenses(
+      parse(expression) as ExpressionNode,
+      (leaf) => renderNode(leaf) === "BUSL-1.1",
+    );
+
+    expect(node === undefined ? null : renderNode(node)).toBe(rest);
   });
 });
 
@@ -605,5 +626,19 @@ describe("canonicalizeExpression — deprecated SPDX ids read in their current s
     ["eCos-2.0", "eCos-2.0"],
   ])("%p reads as %p", (declared, current) => {
     expect(widen(canonicalizeExpression(asRawLicense(declared)))).toBe(current);
+  });
+});
+
+describe("conjunctionLabel", () => {
+  test.each([
+    ["MPL-2.0", ["GPL"], "MPL-2.0 AND GPL (imprecise)"],
+    ["MIT AND MPL-2.0", ["GPL"], "MIT AND MPL-2.0 AND GPL (imprecise)"],
+    ["Apache-2.0 OR MIT", ["BSD"], "(Apache-2.0 OR MIT) AND BSD (imprecise)"],
+    ["Apache-2.0 OR MIT", [], "Apache-2.0 OR MIT"],
+    [null, ["AGPL", "GPL"], "AGPL (imprecise) AND GPL (imprecise)"],
+    [null, [], "unknown"],
+    ["not an expression", ["BSD"], "not an expression AND BSD (imprecise)"],
+  ] as const)("%p with %j reads %s", (expression, families, label) => {
+    expect(conjunctionLabel({ expression, families })).toBe(label);
   });
 });

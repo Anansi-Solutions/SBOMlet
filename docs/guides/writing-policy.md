@@ -90,7 +90,8 @@ verbatim: the tool never fetches or verifies it. `comment` carries what the
 justification cannot.
 
 For an [imprecise family](../glossary.md#imprecise-family) — pinning down which
-`BSD` you mean — record the family the source reports:
+`BSD` you mean — record the family the source reports, as the family (`BSD`) or
+as the label it is written with (`BSD License`):
 
 ```toml
 [[clarify]]

@@ -371,12 +371,18 @@ tool surfaces "this is some BSD" as a visible gap rather than inventing a clause
 it cannot see.
 
 Combining a package's claims keeps partial knowledge honest. Distinct normalized
-expressions AND-combine, since every asserted obligation applies. Any
-genuinely-unknown claim collapses the whole finding to unknown, so a known claim
-can never paper over an unknown one and hide an obligation. The one exception is
-the non-gating `os` scope: there a mix of known and unknown tokens surfaces the
-known signal alongside the unparseable remainder rather than hiding it. There is
-no gate to protect in that scope, and the extra detail helps a reviewer.
+expressions AND-combine, since every asserted obligation applies. A family that
+another claim names is kept beside them, and so is every further family: `MPL-2.0`
+and `GPL` give a finding with both parts, in whichever order they come. The
+finding's `expression` is then empty, because it would state less than the whole
+license. A family adds nothing when every alternative of the precise part holds a
+license of it: `GPL-3.0-only` and `GPL` give `GPL-3.0-only`, while
+`MIT OR GPL-2.0-only` and `GPL` stay two parts. A claim that is not recognized as a
+license hides nothing that is known, and nothing that is known hides it: the known
+parts are kept and the label is recorded beside them. The finding as a whole is then
+unknown, with an empty `expression`, and the label is judged as an unknown license.
+In the non-gating `os` scope the finding keeps the confidence and the `expression`
+of its known parts, and the label is only shown.
 
 The same pass applies the override chain — project
 [`[[clarify]]`](../glossary.md#policy-lanes) entries first, then the shipped
@@ -385,7 +391,7 @@ precondition applies only while the package's observed signal still matches it; 
 mismatch marks the finding stale so the engine fails loudly rather than silently
 masking a relicense. The finding also records the pre-override expression and the
 full set of per-claim expressions, which the deny lane consults so a denied
-license can never be licensed back in by an override or lost in a lossy combine.
+license can never be licensed back in by an override.
 
 Each `PackageEntry` now carries a finding of confidence `exact`, `named`,
 `imprecise`, or `none`.
@@ -399,8 +405,8 @@ Source: `normalize/normalize.ts` (`annotateFindings`, `findingFromClaims`,
 When a policy was loaded, `evaluate` produces one
 [`Verdict`](../glossary.md#verdict) per package and occurrence. Provenance is
 per-occurrence, so dev/prod and target context have to be decided per consuming
-target. Each package is assessed once (parse the expression, elect a branch, flag
-[copyleft](../glossary.md#copyleft)), and then the
+target. Each package is assessed once (parse its precise part, elect a branch,
+flag [copyleft](../glossary.md#copyleft)), and then the
 [policy lanes](../glossary.md#policy-lanes) are walked highest precedence first:
 
 | Precedence | Lane | Result |
@@ -411,6 +417,12 @@ target. Each package is assessed once (parse the expression, elect a branch, fla
 | 3 | Compatible license (`spdx-satisfies` against the allowlist) | `ok`. |
 | 4 | Workspace copyleft suppression | `suppressed`. |
 | 5 | Defaults | copyleft → `fail`; imprecise → `warn`; unknown → the policy's unknown handling; otherwise `ok`. |
+
+A package with several license parts, such as `MPL-2.0` and a bare `GPL`, gets
+one verdict per part below the package-level lanes (0 to 2, invalid
+justifications and assessment conflicts). The most severe one decides, and its
+reason names every part. A license rule therefore accepts only the license it
+names, never a family beside it.
 
 Two of these lanes carry safety properties that the rest of the gate relies on,
 so they are stated here as rules rather than left as table cells.
@@ -441,7 +453,8 @@ Verdicts are sorted by `(purl, occurrence target)`, another determinism
 contributor.
 
 Source: `policy/engine/evaluate.ts` (`evaluate`, `assessPackage`, `verdictFor`,
-`firstDeny`, `applyScopeDowngrades`, `applyOsScope`, `applyDevScope`),
+`strictestPartVerdict`, `firstDeny`, `applyScopeDowngrades`, `applyOsScope`,
+`applyDevScope`),
 `policy/engine/deny.ts`.
 
 ### Render

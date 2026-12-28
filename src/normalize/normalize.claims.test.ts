@@ -6,6 +6,7 @@ import parse from "spdx-expression-parse";
 
 import { claim, pkg, osPkg, modelOf } from "../../test/normalizeTestSupport";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
+import { conjunctionOf, type LicenseClaim, type LicenseClaimKind } from "../model/dependencies";
 import { EXCLUDED_NAMES } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
@@ -18,7 +19,6 @@ import {
 } from "./normalize";
 import { CANONICAL_EXCEPTION_ID, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { registeredExceptionTerms } from "./statedException";
-import type { LicenseClaim, LicenseClaimKind } from "../model/dependencies";
 
 // ---------------------------------------------------------------------------
 // normalizeRaw + annotateFindings (Task 3)
@@ -2029,7 +2029,7 @@ describe("annotateFindings — claim combination (Pitfalls 7-8)", () => {
     expect(() => parse(expression!)).not.toThrow();
   });
 
-  test("one normalizable + one garbage claim → whole finding unknown", () => {
+  test("one normalizable + one garbage claim → unknown as a whole", () => {
     // Partial knowledge must not hide an obligation.
     const entry = pkg("mixed", "1.0.0", [claim("MIT"), claim("total garbage xyz", "name")]);
     const { model } = annotateFindings(modelOf(entry), []);
@@ -2042,15 +2042,13 @@ describe("annotateFindings — claim combination (Pitfalls 7-8)", () => {
 });
 
 // ===========================================================================
-// A copyleft signal — precise OR imprecise — must
-// DOMINATE a permissive sibling in findingFromClaims. The old "first imprecise
-// wins" short-circuit let an imprecise-permissive label discard a precise
-// copyleft id (C2) and let claim order between two imprecise families decide the
-// lane (W2). One combine rule closes both.
+// A copyleft signal — precise OR imprecise — must never be dropped for a
+// permissive sibling in findingFromClaims, whatever the claim order: the
+// finding keeps both.
 // ===========================================================================
 
 describe("findingFromClaims — copyleft dominates a permissive sibling (C2/W2)", () => {
-  test("C2: imprecise Apache + precise AGPL-3.0-only → AGPL preserved (copyleft, not imprecise)", () => {
+  test("C2: imprecise Apache + precise AGPL-3.0-only → both preserved", () => {
     const entry = pkg("mixed", "1.0.0", [
       claim("Apache", "name"),
       claim("AGPL-3.0-only", "spdx-id"),
@@ -2058,19 +2056,23 @@ describe("findingFromClaims — copyleft dominates a permissive sibling (C2/W2)"
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    // The precise copyleft must survive — not be discarded by the imprecise
-    // short-circuit and downgraded to a non-gating warn.
-    expect(widen(finding.expression)).toBe("AGPL-3.0-only");
-    expect(finding.confidence).not.toBe("imprecise");
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("AGPL-3.0-only"),
+      families: ["Apache"],
+      unrecognizedLabels: [],
+    });
   });
 
-  test("C2: imprecise BSD + precise GPL-3.0-only → GPL preserved (copyleft)", () => {
+  test("C2: imprecise BSD + precise GPL-3.0-only → both preserved", () => {
     const entry = pkg("mixed", "1.0.0", [claim("BSD", "name"), claim("GPL-3.0-only", "spdx-id")]);
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    expect(widen(finding.expression)).toBe("GPL-3.0-only");
-    expect(finding.confidence).not.toBe("imprecise");
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("GPL-3.0-only"),
+      families: ["BSD"],
+      unrecognizedLabels: [],
+    });
   });
 
   test("W2: two imprecise families, copyleft wins regardless of order — [BSD, GPL]", () => {
@@ -2297,7 +2299,7 @@ describe("annotateFindings — OS packages render real licenses for mapped short
     );
   });
 
-  test("all-or-nothing unknown invariant intact: an Expat sibling next to a genuinely-unknown token stays unknown", () => {
+  test("a BSD sibling next to a genuinely-unknown token stays unknown as a whole", () => {
     // libmd-style: BSD ids + a bare "AND"/"Public Domain" split keeps it unknown.
     const entry = pkg("aom-libs", "3.13.1", [
       claim("BSD-2-Clause", "spdx-id"),
@@ -2306,7 +2308,7 @@ describe("annotateFindings — OS packages render real licenses for mapped short
     ]);
     const finding = annotateFindings(modelOf(entry), []).model.packages[0]!.finding!;
 
-    // "custom" is genuinely unknown → the whole row is correctly unknown.
+    // "custom" is genuinely unknown, so the known license is not the whole one.
     expect(finding.expression).toBeNull();
     expect(finding.confidence).toBe("none");
   });
@@ -2325,14 +2327,15 @@ describe("annotateFindings — OS packages render real licenses for mapped short
 
 // ===========================================================================
 // The os-partial finding: for the NON-GATING os scope ONLY, a claim set that
-// mixes normalizable SPDX members with genuinely-unknown (none) tokens renders
-// the KNOWN licenses AND surfaces the unrecognized remainder, instead of the
-// all-or-nothing unknown. App-scope (gating) keeps the strict invariant: a
-// genuinely-unknown sibling forces the whole row unknown.
+// mixes normalizable SPDX members with genuinely-unknown (none) tokens is the
+// finding of the KNOWN licenses with the unrecognized remainder beside it. In
+// app scope (gating) the same parts are kept, and the finding as a whole stays
+// unknown.
 //
 // SAFETY:
 //  - partial finding applies ONLY to scope === "os".
-//  - app/dev/prod (gating) scopes are COMPLETELY UNCHANGED.
+//  - in app/dev/prod (gating) scopes the finding as a whole stays unknown; the
+//    known license and the token are recorded beside it.
 //  - an imprecise sibling (not a "none" token) is NOT an unrecognized token —
 //    it routes through the existing imprecise lane, never the os-partial lane.
 //  - a partial finding NEVER turns an app-scope would-be-unknown into a clean
@@ -2383,7 +2386,7 @@ describe("findingFromClaims — os-scope partial finding", () => {
     expect(finding.confidence).toBe("none");
   });
 
-  test("INVARIANT: app-scope [GPL-2.0-only, custom] still yields unknown (all-or-nothing intact)", () => {
+  test("app-scope [GPL-2.0-only, custom] stays unknown as a whole and keeps the known license", () => {
     const entry = pkg("app-mixed", "1.0", [
       claim("GPL-2.0-only", "spdx-id"),
       claim("custom", "name"),
@@ -2392,16 +2395,18 @@ describe("findingFromClaims — os-scope partial finding", () => {
 
     expect(finding.expression).toBeNull();
     expect(finding.confidence).toBe("none");
-    expect(finding.unrecognizedTokens).toBeUndefined();
+    expect(widen(finding.preciseExpression!)).toBe("GPL-2.0-only");
+    expect(finding.unrecognizedTokens).toEqual(["custom"]);
   });
 
-  test("INVARIANT: app-scope [MIT, custom] still yields unknown (no gate weakening)", () => {
+  test("app-scope [MIT, custom] never becomes a clean MIT", () => {
     const entry = pkg("app-mit-custom", "1.0", [claim("MIT", "spdx-id"), claim("custom", "name")]);
     const finding = annotateFindings(modelOf(entry), []).model.packages[0]!.finding!;
 
     expect(finding.expression).toBeNull();
     expect(finding.confidence).toBe("none");
-    expect(finding.unrecognizedTokens).toBeUndefined();
+    expect(widen(finding.preciseExpression!)).toBe("MIT");
+    expect(finding.unrecognizedTokens).toEqual(["custom"]);
   });
 
   test("os all-normalizable (no unknown token) → no unrecognizedTokens field", () => {
@@ -2478,7 +2483,7 @@ describe("findingFromClaims — os-scope partial finding", () => {
     expect(tokens).toContain("public-domain");
   });
 
-  test("#3/#10: a connective token does NOT trigger the all-or-nothing unknown collapse (it is not a claim)", () => {
+  test("#3/#10: a connective token does NOT leave the finding unknown (it is not a claim)", () => {
     // [MIT, AND] in OS scope: "AND" is a syntax artifact, not an unknown claim,
     // so the finding is the clean MIT — NOT unknown, NOT os-partial.
     const entry = osPkg("os-mit-and", "1.0", [claim("MIT", "spdx-id"), claim("AND", "name")]);

@@ -191,6 +191,14 @@ you hold that licence, say so with a package-level
 [`[[compatible]]`](#compatible) entry. An expression with no known branch, or
 whose known branches are all denied, is handled by [`[unknown]`](#unknown).
 
+A reference that applies beside a copyleft licence, as in
+`GPL-3.0-only AND LicenseRef-Vendor`, gets the verdict it would get alone, unless
+a licence rule accepts the whole expression, and the more severe verdict decides.
+As a development dependency under `[dev_dependencies] handling = "ignore"`, that
+package warns with the default `[unknown] handling = "warn"`. With `"fail"` it is
+`ok`: `ignore` turns the would-be failure of the reference into a pass, as for any
+package of that scope. `[os_dependencies]` works the same way for system packages.
+
 ## `[[allow_source_available]]`
 
 An array of tables. Each entry exempts ONE built-in source-available licence from
@@ -205,10 +213,12 @@ review.
 | `license` | string | yes | One of the built-in defaults — `BUSL-1.1`, `SSPL-1.0`, `Elastic-2.0`. Any other id is rejected. |
 | `reason` | string (non-empty) | yes | Why this source-available licence is accepted — the audit trail. |
 
-The exemption is decided on the whole expression, not on one licence in it. A
-package still fails when the licences left denied after the exemption deny it:
-with only `BUSL-1.1` exempted, `SSPL-1.0 AND BUSL-1.1` fails on `SSPL-1.0`,
-while `BUSL-1.1` alone, or an `OR` that can elect `BUSL-1.1`, warns.
+The exemption settles only the licence it names. A package still fails when the
+licences left denied after the exemption deny it: with only `BUSL-1.1` exempted,
+`SSPL-1.0 AND BUSL-1.1` fails on `SSPL-1.0`, while `BUSL-1.1` alone, or an `OR`
+that can elect `BUSL-1.1`, warns. A licence required beside the exempted one is
+judged as it would be alone, and the more severe verdict decides:
+`BUSL-1.1 AND AGPL-3.0-only` fails on `AGPL-3.0-only`.
 
 The exemption is scoped to the defaults only. A licence you deny yourself via
 `[[deny]]` is absolute and is never softened here — an explicit deny still wins.
@@ -267,7 +277,9 @@ Without that, a lingering obsolete `BSD` label would license out a co-present
 new `GPL-3.0-only` claim. A bare family label counts here too — an `AGPL`
 next to a recorded `MIT` is not something a `MIT` expression answers for —
 unless you recorded that family yourself, which is the ordinary `BSD` →
-`BSD-3-Clause` disambiguation. A label naming no family the tool recognises
+`BSD-3-Clause` disambiguation. A family can be recorded as the label the source
+reports (`BSD License`) or as the family the tool reads in it (`BSD`), whatever
+the other source states. A label naming no family the tool recognises
 contradicts nothing and is passed over.
 
 One entry stays valid through a divergence it did not intend to hide: when a
@@ -291,12 +303,17 @@ fixed list. `comment` carries anything the list cannot.
 | Value | Meaning | Proven invalid when |
 |-------|---------|---------------------|
 | `contradictory-claims-recorded` | The sources disagree irreconcilably and the expression is the reading you stand behind. The sanctioned fallback. | either source reports nothing; otherwise never — it becomes unnecessary instead, below |
-| `declared-more-complete` | The package's own metadata names licences the scan cannot see. | the declared claim no longer names part of the expression, or requires a licence the expression leaves out: `MIT` does not cover `MIT AND Apache-2.0`, but does cover `MIT OR Apache-2.0` |
+| `declared-more-complete` | The package's own metadata names licences the scan cannot see. The expression may state the exact licence of a family the metadata names without a version. | the declared claim names neither part of the expression nor its family, or requires a licence or a family the expression leaves out: `MIT` does not cover `MIT AND Apache-2.0`, but does cover `MIT OR Apache-2.0`; for `MIT` and `BSD License`, `MIT AND BSD-3-Clause` holds and `MIT` does not |
 | `dual-license-choice` | The package offers a choice of licences that a source read as all applying: the in-depth scan, or a declared label such as `MIT/Apache-2.0`. The expression restores the choice it offers, not the branch you took. | the scan's licences are not the recorded choice; the declared claim offers none of them; or the declared claim joins licences, or is the only one to state any, and they are not exactly the recorded ones |
 | `license-not-found` | No source states a licence; the expression comes from evidence outside detection. | either source now states a licence |
 | `scan-found-additional-content` | The in-depth scan sees further licences that do govern content the package ships. | the scan reports nothing, or the expression no longer accounts for what it reads |
 | `scan-more-precise` | The in-depth scan resolves an under-specified declared label to the exact licence. | the scan reports nothing, or the expression no longer accounts for what it reads |
 | `scan-overdetection` | The in-depth scan reports licences from files that do not govern the package. | the scan reports nothing; otherwise never — it becomes unnecessary instead, below |
+
+Under `declared-more-complete`, an expression that stands for a stated family may
+carry an exception no source names, such as
+`GPL-2.0-only WITH Classpath-exception-2.0` for a declared `GPL`; the tool does
+not check it, so the author of the entry vouches for it.
 
 A declared label that joins names with "and", `/`, `,`, `;` or `&` is read as every
 licence applying. When the author meant a choice, state it:
@@ -316,8 +333,8 @@ more or one fewer fails as `clarify:invalid[i]`. Without an in-depth scan, a lab
 that reads as a single licence fails too, because it joins nothing.
 
 A label the tool reads as unknown or only as a family states no precise licence, so
-there is nothing to compare: `MIT/Apache` is unknown, because `Apache` names no
-version, and an entry recording it is accepted even with `ISC OR MIT`. Only the
+a recorded choice has nothing to be compared with: `MIT/Apache` is unknown, because
+`Apache` names no version, and an entry recording it is accepted even with `ISC OR MIT`. Only the
 in-depth scan, if it reads licences, is then checked against the expression. Read
 such a label yourself before you record a choice for it.
 
@@ -480,7 +497,11 @@ obligations have been reviewed rather than a whole licence.
 
 A licence pattern accepts exactly the forms it names: `GPL-2.0-only` does not
 accept `GPL-2.0-only WITH Classpath-exception-2.0`, so list the `WITH` form
-when that is what you reviewed.
+when that is what you reviewed. It also does not cover a licence family beside
+the licence it names: a package that declares `MPL-2.0` and a bare `GPL` still
+gets the verdict of the `GPL` under an entry for `MPL-2.0`. A bare `GPL` beside
+`GPL-3.0-only` adds nothing, so an entry for `GPL-3.0-only` accepts both. Record its licence
+with a [`[[clarify]]`](#clarify) entry, or accept the package itself.
 
 ### Versions are required
 
@@ -691,8 +712,13 @@ matrix is keyed by one.
 ## `[unknown]`
 
 A table governing packages whose licence could not be determined, whether from
-no claim at all or a value that neither parses nor corrects. Absent table:
-defaults to `warn`.
+no claim at all or a value that neither parses nor corrects. In an application
+package such a value counts also beside a known licence, which is judged as well:
+`GPL-3.0-only` with `Custom License` still fails on the GPL. In a system package
+of a container, a value beside a known licence is shown in the report and gets
+no verdict (see
+[A package with several license parts](./dependency-classification.md#a-package-with-several-license-parts)).
+Absent table: defaults to `warn`.
 
 | Field | Type | Required | Meaning |
 |-------|------|----------|---------|

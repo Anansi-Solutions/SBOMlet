@@ -14,6 +14,7 @@ import { type } from "arktype";
 
 import { extractCopyrightLines } from "../extract/copyright";
 import { canonicalizeExpression } from "../normalize/expression";
+import { withoutControlCharacters } from "../model/controlCharacters";
 import {
   asDependencyName,
   asDependencyVersion,
@@ -181,24 +182,19 @@ const MAX_NOTICE_EVIDENCE_ENTRIES = 8;
 const MAX_COPYRIGHT_LINES = 20;
 
 /**
- * Replace every C0 control character except \n and \t, plus DEL (0x7F) and the C1 range
- * (0x80-0x9F), with a space - the sanitizeForLog class minus the \n/\t exemption, applied at intake
- * so no renderer downstream ever sees raw control bytes (ANSI erase sequences and header forgeries
- * die here). Line endings are normalized first (\r\n and bare \r become \n): without that pass, \r
- * (0x0D, inside the control class) would become a space, so every CRLF-origin "verbatim"
- * license/NOTICE text would gain a trailing space per line - a quiet mutation of text the document
- * presents as verbatim.
+ * Replace every control character except \n and \t with a space ({@link withoutControlCharacters}),
+ * applied at intake so no renderer downstream ever sees raw control bytes (ANSI erase sequences and
+ * header forgeries die here). Line endings are normalized first (\r\n and bare \r become \n):
+ * without that pass, \r (0x0D, inside the control class) would become a space, so every CRLF-origin
+ * "verbatim" license/NOTICE text would gain a trailing space per line - a quiet mutation of text
+ * the document presents as verbatim.
  *
  * Contract: stored evidence text is byte-faithful modulo line endings (normalized to LF) and
  * control characters (flattened to spaces) - the model, the dump goldens, and the rendered notices
  * all carry LF-only text.
  */
 export function sanitizeEvidenceText(value: string): string {
-  return value.replace(/\r\n|\r/g, "\n").replace(
-    // eslint-disable-next-line no-control-regex -- deliberate control-character class: sanitizer
-    /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g,
-    " ",
-  );
+  return value.replace(/\r\n|\r/g, "\n").replace(/[^\n\t]+/g, withoutControlCharacters);
 }
 
 /**

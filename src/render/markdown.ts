@@ -23,8 +23,8 @@
  * no separate Docker section. Each subsection further splits into a "**System packages**" table
  * (the OS-ecosystem allowlist) and an "**Application packages**" table (everything else), omitting
  * an empty half. The License column shows the full normalized expression when a finding exists,
- * canonicalized (boolean-algebra reordering/dedup/absorption, per {@link canonicalizeExpression}),
- * never only the elected branch; election surfaces through the Policy verdicts rows instead. The
+ * canonicalized (boolean-algebra reordering/dedup/absorption, per {@link licenseLabelOf}), never
+ * only the elected branch; election surfaces through the Policy verdicts rows instead. The
  * Assessment-conflicts evidence columns are the deliberate
  * exception: they quote disagreeing sources and render each claim's as-observed spelling, never
  * canonicalized. Without a policy view there is no policy pointer, no policy verdicts and no
@@ -38,10 +38,11 @@
  * The normative placement spec is docs/reference/report-placement.md - update both together.
  */
 
+import { withoutControlCharacters } from "../model/controlCharacters";
 import {
   compareCodeUnits,
   comparePackages,
-  impreciseFamilyLabel,
+  conjunctionOf,
   DOCKER_IDENTITY_PREFIX,
   purlEcosystem,
   type CanonicalDependencies,
@@ -51,7 +52,6 @@ import {
   type RelativePath,
   type Verdict,
 } from "../model/dependencies";
-import { canonicalizeExpression } from "../normalize/expression";
 import {
   formatProfileLabel,
   OSADL_SNAPSHOT_TIMESTAMP,
@@ -63,13 +63,10 @@ import {
   type TargetProfile,
 } from "../policy/compat";
 import { OS_PACKAGE_ECOSYSTEMS } from "../policy/engine/osEcosystems";
-import {
-  DEV_DOWNGRADE_REASON_SUFFIX,
-  OS_DOWNGRADE_REASON_SUFFIX,
-  type AcceptedContainerNotice,
-} from "../policy/engine/evaluate";
+import { warnDowngrade, type AcceptedContainerNotice } from "../policy/engine/evaluate";
 import { isDevelopmentOccurrence } from "./developmentOccurrence";
 import { distributionSources } from "./distributionSource";
+import { licenseLabelOf } from "./licenseLabel";
 import { isUnknownLicense } from "./unknownLicense";
 import type {
   AcceptedSystemCopyleft,
@@ -160,64 +157,25 @@ export interface PolicyView {
  * escaped to keep table structure and inline code intact; brackets are escaped so
  * attacker-controlled Markdown links ([text](url)) cannot form; angle brackets become HTML entities
  * so inline HTML (<script>, <img onerror=...>) and autolinks (<https://...>) are inert in renderers
- * that allow raw HTML; any CR/LF sequence collapses to a space. Exported for inline positions in
- * notices.ts.
+ * that allow raw HTML; every line break and control character except a tab becomes a space.
+ * Exported for inline positions in notices.ts.
  */
 export function escapeCell(value: string): string {
   return value
+    .replaceAll("\r\n", " ")
+    .replace(/[^\t]+/g, withoutControlCharacters)
     .replaceAll("\\", "\\\\")
     .replaceAll("|", "\\|")
     .replaceAll("`", "\\`")
     .replaceAll("[", "\\[")
     .replaceAll("]", "\\]")
     .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replace(/\r\n|\r|\n/g, " ");
+    .replaceAll(">", "&gt;");
 }
 
-/** An imprecise finding renders its family token + an explicit marker. */
+/** True when at least one part of the license is a family known without a version. */
 function isImprecise(pkg: PackageEntry): boolean {
-  return pkg.finding?.confidence === "imprecise";
-}
-
-/**
- * License cell rule: the full normalized expression when a finding exists, canonicalized via {@link
- * canonicalizeExpression} (spelling-blind reordering/dedup/absorption only - never a distribution
- * or any other rewrite that could change meaning); an imprecise finding renders "<family>
- * (imprecise)" (the family, faithfully, never a fabricated precise id) - a family token is not an
- * expression and never reaches canonicalizeExpression; an os-scope PARTIAL finding renders the
- * canonical expression PLUS the surfaced remainder ("<expression> (+ tok, tok)") so the known
- * obligation AND the unrecognized tokens are both visible; "unknown" when the expression is null
- * and not imprecise. Packages without a finding (pre-annotation tolerance) fall back to the
- * raw-claims dedup join, rendered as-declared - there is no finding yet to canonicalize.
- */
-function licenseCellOf(pkg: PackageEntry): string {
-  if (pkg.finding !== undefined) {
-    // os-scope partial: surface the unrecognized remainder alongside the known signal. The tokens
-    // arrive deduped + sorted from normalize; the "(+ ...)" suffix is the fixed, deterministic
-    // format. (Each token is escapeCell-escaped by the caller, which runs escapeCell over the whole
-    // cell string - the parens/plus/commas added here are not metacharacters.) The suffix applies
-    // to BOTH the precise-expression and the imprecise branches - an imprecise os-partial
-    // (imprecise family + unknown token) must show the remainder too, not drop it.
-    const tokens = pkg.finding.unrecognizedTokens;
-    const suffix = tokens !== undefined && tokens.length > 0 ? ` (+ ${tokens.join(", ")})` : "";
-
-    if (pkg.finding.confidence === "imprecise") {
-      return `${impreciseFamilyLabel(pkg.finding.impreciseFamily)}${suffix}`;
-    }
-
-    const expression =
-      pkg.finding.expression !== null ? canonicalizeExpression(pkg.finding.expression) : "unknown";
-
-    return `${expression}${suffix}`;
-  }
-
-  // Raw values are deduped here, first-seen order preserved: the model deliberately keeps same-raw
-  // claims that differ in kind/source, and a single component's duplicate licenses[] entries are
-  // stored verbatim on first creation. Without render-time dedup, either path renders "MIT, MIT".
-  return pkg.licenseClaims.length === 0
-    ? "unknown"
-    : [...new Set(pkg.licenseClaims.map((claim) => claim.raw))].join(", ");
+  return conjunctionOf(pkg.finding).families.length > 0;
 }
 
 /**
@@ -492,7 +450,7 @@ const CONTAINER_TABLE_HEAD = [
 
 /** One container-subsection row: tableRow's four columns, no Used-in. */
 function containerTableRow(pkg: PackageEntry): string {
-  return `| ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseCellOf(pkg))} |`;
+  return `| ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseLabelOf(pkg))} |`;
 }
 
 /**
@@ -587,7 +545,7 @@ function summarySection(
 }
 
 function tableRow(pkg: PackageEntry, usedIn: string): string {
-  return `| ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseCellOf(pkg))} | ${escapeCell(usedIn)} |`;
+  return `| ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseLabelOf(pkg))} | ${escapeCell(usedIn)} |`;
 }
 
 /**
@@ -822,15 +780,6 @@ function warnCategory(rule: string): WarnCategory {
   return "other";
 }
 
-/** The scope lever that turned a would-be fail into this warn, if any. */
-function warnDowngrade(verdict: Verdict): "dev" | "os" | undefined {
-  if (verdict.reason.endsWith(DEV_DOWNGRADE_REASON_SUFFIX)) {
-    return "dev";
-  }
-
-  return verdict.reason.endsWith(OS_DOWNGRADE_REASON_SUFFIX) ? "os" : undefined;
-}
-
 /**
  * The non-blocking summary: warn counts by category and how many a scope lever downgraded. Every
  * counted warn is a row of the Warnings table it sits under, or one of the `summarized` ones.
@@ -878,7 +827,7 @@ function verdictRow(group: VerdictGroup, pkg: PackageEntry): string {
   const shownTargets = new Set(group.targets);
   const targets = [...shownTargets].sort(compareCodeUnits).join(", ");
 
-  return `| ${escapeCell(group.rule)} | ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseCellOf(pkg))} | ${escapeCell(targets)} | ${escapeCell(whyCellOf(pkg, shownTargets))} | ${escapeCell(group.reason)} |`;
+  return `| ${escapeCell(group.rule)} | ${escapeCell(pkg.name)} | ${escapeCell(purlEcosystem(pkg.purl))} | ${escapeCell(pkg.version)} | ${escapeCell(licenseLabelOf(pkg))} | ${escapeCell(targets)} | ${escapeCell(whyCellOf(pkg, shownTargets))} | ${escapeCell(group.reason)} |`;
 }
 
 /**
