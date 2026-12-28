@@ -742,22 +742,29 @@ function findingFromClaims(
   return combineKnown(results);
 }
 
+/** The distinct families the labels name without a version, sorted. */
+function familiesNamedBy(results: ReadonlyArray<NormalizeResult>): LicenseFamily[] {
+  return [...new Set(results.flatMap((r) => r.impreciseFamily ?? []))].sort(compareCodeUnits);
+}
+
 /**
  * Combine every KNOWN part of a result set into one finding: the precise expressions joined by AND,
- * and every imprecise family beside them. The result is the same for every claim order.
- * Genuinely-unknown results (expression null AND not imprecise) are skipped, so the set may still
- * contain the tokens an os-scope partial surfaces.
+ * and every imprecise family beside them that none of those licenses belongs to: a bare `GPL`
+ * beside `GPL-3.0-only` states the same license less precisely. The result is the same for every
+ * claim order. Genuinely-unknown results (expression null AND not imprecise) are skipped, so the
+ * set may still contain the tokens an os-scope partial surfaces.
  */
 function combineKnown(results: ReadonlyArray<NormalizeResult>): LicenseFinding {
   const preciseExpressions = results
     .map((r) => r.expression)
     .filter((expression): expression is CanonicalLicense => expression !== null);
-  const families = [...new Set(results.flatMap((r) => r.impreciseFamily ?? []))].sort(
-    compareCodeUnits,
-  );
   const confidence = results.some((r) => r.source === "named") ? "named" : "exact";
   const precise =
     preciseExpressions.length === 0 ? undefined : combinePrecise(preciseExpressions, confidence);
+  const expression = precise?.expression ?? null;
+  const families = familiesNamedBy(results).filter(
+    (family) => expression === null || !holdsLicenseOfFamily(expression, family),
+  );
   const impreciseFamily = leadingFamily(families);
 
   if (impreciseFamily === undefined) {
@@ -771,7 +778,7 @@ function combineKnown(results: ReadonlyArray<NormalizeResult>): LicenseFinding {
     confidence: "imprecise",
     impreciseFamily,
     ...(families.length > 1 ? { impreciseFamilies: families } : {}),
-    ...(precise?.expression ? { preciseExpression: precise.expression } : {}),
+    ...(expression !== null ? { preciseExpression: expression } : {}),
   };
 }
 
@@ -940,8 +947,30 @@ function laneSignal(
 }
 
 /**
- * The set of normalized raw claim strings (each claim's trimmed raw value) UNION the un-overridden
- * finding's imprecise family tokens, split by the lane that produced each member. Each recorded
+ * The families a finding combined from the claims stands for: those it holds, and those a claim
+ * names and its precise licenses cover. An assessed or overridden finding covers none, because it
+ * replaced what the claims said.
+ */
+function familiesBehind(
+  claims: ReadonlyArray<LicenseClaim>,
+  finding: LicenseFinding,
+): readonly LicenseFamily[] {
+  const { expression, families } = conjunctionOf(finding);
+
+  if (finding.source !== "generator" || expression === null) {
+    return families;
+  }
+
+  const covered = familiesNamedBy(claims.map((c) => normalizeRaw(c.raw))).filter((family) =>
+    holdsLicenseOfFamily(expression, family),
+  );
+
+  return [...new Set([...families, ...covered])];
+}
+
+/**
+ * The set of normalized raw claim strings (each claim's trimmed raw value) UNION the family tokens
+ * behind the un-overridden finding, split by the lane that produced each member. Each recorded
  * detection is compared against the lane view that would produce it; the UNION carries the members
  * no lane owns, and is what the fail-closed guard sweeps.
  */
@@ -949,7 +978,7 @@ export function observedSignalBySource(
   claims: ReadonlyArray<LicenseClaim>,
   baseFinding: LicenseFinding,
 ): ObservedSignal {
-  const { families } = conjunctionOf(baseFinding);
+  const families = familiesBehind(claims, baseFinding);
   const union = new Set([...rawSignalValues(claims), ...families.map(asRawLicense)]);
 
   return {
@@ -1314,31 +1343,32 @@ function resolveOverride(
 }
 
 /**
- * True when every leaf id of a parsed precise SPDX expression is consistent with an imprecise
- * family (leaf === family, OR leaf starts with `family + "-"` - e.g. family "BSD" matches leaf
- * "BSD-3-Clause" but NEVER "0BSD", and family "GPL" matches "GPL-3.0-only" but NEVER
- * "LGPL-2.1-only": a bare character-prefix match without the "-" boundary would wrongly accept an
- * unrelated or a narrower/wider copyleft family). Any leaf that fails the check makes the whole
- * expression inconsistent - a single out-of-family leaf in a compound expression is enough to
- * reject (fail closed, mirroring signalContradicts/baseSatisfiesAssertion's posture: every member
- * must agree, not just some).
+ * True when a precise license id belongs to an imprecise family (leaf === family, OR leaf starts
+ * with `family + "-"` - e.g. family "BSD" matches leaf "BSD-3-Clause" but NEVER "0BSD", and family
+ * "GPL" matches "GPL-3.0-only" but NEVER "LGPL-2.1-only": a bare character-prefix match without the
+ * "-" boundary would wrongly accept an unrelated or a narrower/wider copyleft family).
  */
-function everyLeafInFamily(node: ExpressionNode, family: LicenseFamily): boolean {
-  const { ids } = leafIds(node);
+function isInFamily(id: string, family: LicenseFamily): boolean {
+  return id === family || id.startsWith(`${family}-`);
+}
 
-  return ids.every((id) => id === family || id.startsWith(`${family}-`));
+/** True when at least one license the expression names belongs to the family. */
+function holdsLicenseOfFamily(expression: CanonicalLicense, family: LicenseFamily): boolean {
+  try {
+    return leafIds(parse(expression) as ExpressionNode).ids.some((id) => isInFamily(id, family));
+  } catch {
+    return false; // unparseable: the family stays a part of its own
+  }
 }
 
 /**
  * True when a PRECISE SPDX expression's every leaf id is consistent with an imprecise family
- * ({@link everyLeafInFamily}). Parsing an already-normalized expression should never throw, but the
- * walk is wrapped defensively anyway - the stale-override fail-closed idiom
- * (baseSatisfiesAssertion, signalContradicts): ANY throw is treated as inconsistent, never as a
- * crash, never a silent pass.
+ * ({@link isInFamily}); a single out-of-family leaf is enough to reject. An expression that does
+ * not parse is treated as inconsistent, never as a crash or a silent pass.
  */
 function expressionInFamily(expression: string, family: LicenseFamily): boolean {
   try {
-    return everyLeafInFamily(parse(expression) as ExpressionNode, family);
+    return leafIds(parse(expression) as ExpressionNode).ids.every((id) => isInFamily(id, family));
   } catch {
     return false; // unparseable against the family check → fail closed
   }

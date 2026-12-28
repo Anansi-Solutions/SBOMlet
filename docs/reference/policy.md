@@ -482,7 +482,8 @@ A licence pattern accepts exactly the forms it names: `GPL-2.0-only` does not
 accept `GPL-2.0-only WITH Classpath-exception-2.0`, so list the `WITH` form
 when that is what you reviewed. It also does not cover a licence family beside
 the licence it names: a package that declares `MPL-2.0` and a bare `GPL` still
-gets the verdict of the `GPL` under an entry for `MPL-2.0`. Record its licence
+gets the verdict of the `GPL` under an entry for `MPL-2.0`. A bare `GPL` beside
+`GPL-3.0-only` adds nothing, so an entry for `GPL-3.0-only` accepts both. Record its licence
 with a [`[[clarify]]`](#clarify) entry, or accept the package itself.
 
 ### Versions are required

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { LABEL_PAIRS, LABEL_TRIPLES, ordersOf } from "../../../test/generatedClaimSets";
 import { mixedFinding } from "../../../test/mixedFindingSupport";
 import {
   licenseRuleFixture,
@@ -316,4 +317,39 @@ describe("evaluate - claims that state a precise license and a family", () => {
     expect(verdict.reason).toContain(`${claims[1]} (imprecise)`);
     expect(verdictOf([...claims].reverse())).toEqual(verdict);
   });
+});
+
+describe("evaluate - a family the package's precise license belongs to", () => {
+  test.each([
+    [["BSD-3-Clause", "BSD"], "", "default:ok"],
+    [["GPL-3.0-only", "GPL"], licenseRuleFixture("GPL-3.0-only"), "compatible[0]"],
+  ])("%j passes", (claims, policy, rule) => {
+    for (const order of [claims, [...claims].reverse()]) {
+      const verdict = runEngine([multiClaimSpec("demo", order, [PROJECT])], policy).verdicts[0]!;
+
+      expect([verdict.status, verdict.rule]).toEqual(["ok", rule]);
+    }
+  });
+});
+
+describe("evaluate - generated claim sets", () => {
+  test.each(["project", "container"])(
+    "the claim order never changes the verdict in a %s",
+    (place) => {
+      for (const set of [...LABEL_PAIRS, ...LABEL_TRIPLES]) {
+        const [first, ...others] = ordersOf(set).map((order) => {
+          const spec =
+            place === "container"
+              ? osMultiSpec("demo", order)
+              : multiClaimSpec("demo", order, [PROJECT]);
+
+          return runEngine([spec], licenseRuleFixture("MPL-2.0")).verdicts;
+        });
+
+        for (const other of others) {
+          expect(other).toEqual(first!);
+        }
+      }
+    },
+  );
 });

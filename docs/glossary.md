@@ -171,7 +171,8 @@ A licence the data names only by family — "BSD", "Apache" — with no clause o
 version, so it can't be turned into a precise SPDX id without guessing. The tool
 records it as imprecise and flags it for a human to pin down with a
 [clarify](#policy-lanes) override. A family can stand beside a precise licence
-that another source states; both then apply.
+that another source states; both then apply, unless the precise licence belongs to
+that family and so already states it.
 
 ### introduction path
 

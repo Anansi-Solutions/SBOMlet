@@ -145,15 +145,17 @@ highest to lowest:
 
 ### A package with several license parts
 
-The sources of one package can state a precise license and a family, or several
-families: `MPL-2.0` and a bare `GPL`, for example. All of them apply. Tiers 1 to
-4 and a `[[compatible]]` package rule decide for the whole package. Otherwise
-each part gets its own verdict: the precise part walks the license rules, the
+The sources of one package can state a precise license and a family, or
+several families: `MPL-2.0` and a bare `GPL`, for example. All of them apply.
+A family that one of the precise licenses belongs to is not a part of its own:
+`GPL-3.0-only` and a bare `GPL` are judged as `GPL-3.0-only`. Tiers 1 to 4 and
+a `[[compatible]]` package rule decide for the whole package. Otherwise each
+part gets its own verdict: the precise part walks the license rules, the
 target-compatibility lane, the copyleft lane and the defaults, and each family
 gets the imprecise-family lane. The most severe verdict decides (fail, warn,
-suppressed, ok), and the reason names every part with its outcome. When two are
-equally severe, a bare `AGPL` is cited first, then the precise part, then a
-family that could be copyleft.
+suppressed, ok), and the reason names every part with its outcome. When two
+are equally severe, a bare `AGPL` is cited first, then the precise part, then
+a family that could be copyleft.
 
 An `[[allow_source_available]]` exemption at tier 1 settles only the license it
 names, so its warn is weighed against the families too, unless a package rule

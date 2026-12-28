@@ -3,6 +3,14 @@ import { describe, expect, test } from "bun:test";
 import parse from "spdx-expression-parse";
 
 import { widen, asRawLicense, canon } from "../../test/brandTestSupport";
+import {
+  FAMILY_LABELS,
+  LABEL_PAIRS,
+  LABEL_TRIPLES,
+  ordersOf,
+  PRECISE_LABELS,
+  UNKNOWN_LABELS,
+} from "../../test/generatedClaimSets";
 import { claim, modelOf, osPkg, pkg } from "../../test/normalizeTestSupport";
 import {
   conjunctionOf,
@@ -12,14 +20,6 @@ import {
 } from "../model/dependencies";
 import { leafIds, type ExpressionNode } from "./expression";
 import { annotateFindings, type ClarifyInput } from "./normalize";
-
-function ordersOf<T>(items: readonly T[]): T[][] {
-  return items.length <= 1
-    ? [[...items]]
-    : items.flatMap((item, index) =>
-        ordersOf(items.filter((_, other) => other !== index)).map((rest) => [item, ...rest]),
-      );
-}
 
 function findingOf(claims: readonly LicenseClaim[], isSystemPackage = false): LicenseFinding {
   const entry = (isSystemPackage ? osPkg : pkg)("demo", "1.0.0", [...claims]);
@@ -55,24 +55,76 @@ describe("claims of one package - every part is kept, in every order", () => {
   });
 });
 
+describe("claims of one package - a family its precise license belongs to", () => {
+  test.each([
+    ["GPL-3.0-only", "GPL"],
+    ["BSD-3-Clause", "BSD"],
+    ["BSD-3-Clause", "BSD License"],
+    ["Apache-2.0", "Apache"],
+    ["LGPL-2.1-or-later", "LGPL"],
+    ["AGPL-3.0-only", "AGPL"],
+    ["MIT OR GPL-2.0-only", "GPL"],
+    ["GPL-2.0-only AND MIT", "GPL"],
+  ])("%s covers %s", (precise, label) => {
+    const alone = findingOf([claim(precise)]);
+
+    expect(findingOf([claim(precise), claim(label)])).toEqual(alone);
+    expect(findingOf([claim(label), claim(precise)])).toEqual(alone);
+  });
+
+  test.each<[string, LicenseFamily]>([
+    ["LGPL-2.1-only", "GPL"],
+    ["AGPL-3.0-only", "GPL"],
+    ["GPL-2.0-only", "AGPL"],
+    ["GPL-2.0-only", "LGPL"],
+    ["0BSD", "BSD"],
+  ])("%s does not cover %s", (precise, family) => {
+    for (const order of ordersOf([precise, family])) {
+      expect(conjunctionOf(findingOf(order.map((raw) => claim(raw))))).toEqual({
+        expression: canon(precise),
+        families: [family],
+      });
+    }
+  });
+
+  test("a license the combined expression no longer names covers nothing", () => {
+    for (const order of ordersOf(["MIT", "MIT OR GPL-2.0-only", "GPL"])) {
+      expect(conjunctionOf(findingOf(order.map((raw) => claim(raw))))).toEqual({
+        expression: canon("MIT"),
+        families: ["GPL"],
+      });
+    }
+  });
+
+  test("only the covered family is left out", () => {
+    for (const order of ordersOf(["GPL-3.0-only", "GPL", "BSD"])) {
+      expect(conjunctionOf(findingOf(order.map((raw) => claim(raw))))).toEqual({
+        expression: canon("GPL-3.0-only"),
+        families: ["BSD"],
+      });
+    }
+  });
+});
+
 describe("claims of one package - generated sets", () => {
-  const PRECISE = ["MIT", "Apache-2.0", "MPL-2.0", "LGPL-2.1-only", "GPL-3.0-only", "SSPL-1.0"];
-  const FAMILIES: LicenseFamily[] = ["AGPL", "Apache", "BSD", "EUPL", "GPL", "LGPL"];
-  const UNKNOWN = ["custom-token-a", "custom-token-b"];
-  const POOL = [...PRECISE, ...FAMILIES, ...UNKNOWN];
-  const PAIRS = POOL.flatMap((a, i) => POOL.slice(i + 1).map((b) => [a, b]));
-  const TRIPLES = PAIRS.flatMap(([a, b]) =>
-    POOL.slice(POOL.indexOf(b!) + 1).map((c) => [a!, b!, c]),
-  );
-  const SETS = [...PAIRS, ...TRIPLES];
+  const SETS = [...LABEL_PAIRS, ...LABEL_TRIPLES];
 
   const leavesOf = (expression: string | null | undefined): string[] =>
     expression ? leafIds(parse(expression) as ExpressionNode).ids.sort() : [];
   const statedIn = (set: readonly string[], pool: readonly string[]): string[] =>
     set.filter((raw) => pool.includes(raw)).sort();
+  const PRECISE_IN_FAMILY: Partial<Record<LicenseFamily, string>> = {
+    Apache: "Apache-2.0",
+    GPL: "GPL-3.0-only",
+    LGPL: "LGPL-2.1-only",
+  };
+  const uncoveredFamiliesIn = (set: readonly string[]): LicenseFamily[] =>
+    FAMILY_LABELS.filter(
+      (family) => set.includes(family) && !set.includes(PRECISE_IN_FAMILY[family] ?? ""),
+    );
 
   test("the pool gives 91 pairs and 364 triples", () => {
-    expect([PAIRS.length, TRIPLES.length]).toEqual([91, 364]);
+    expect([LABEL_PAIRS.length, LABEL_TRIPLES.length]).toEqual([91, 364]);
   });
 
   test.each([false, true])("the order never changes the finding (system package: %p)", (isOs) => {
@@ -97,11 +149,13 @@ describe("claims of one package - generated sets", () => {
         true,
       );
       const { expression, families } = conjunctionOf(finding);
-      const known = set.some((raw) => !UNKNOWN.includes(raw));
+      const known = set.some((raw) => !UNKNOWN_LABELS.includes(raw));
 
-      expect(leavesOf(expression)).toEqual(statedIn(set, PRECISE));
-      expect([...families]).toEqual(statedIn(set, FAMILIES) as LicenseFamily[]);
-      expect([...(finding.unrecognizedTokens ?? [])]).toEqual(known ? statedIn(set, UNKNOWN) : []);
+      expect(leavesOf(expression)).toEqual(statedIn(set, PRECISE_LABELS));
+      expect([...families]).toEqual(uncoveredFamiliesIn(set));
+      expect([...(finding.unrecognizedTokens ?? [])]).toEqual(
+        known ? statedIn(set, UNKNOWN_LABELS) : [],
+      );
     }
   });
 
@@ -110,15 +164,17 @@ describe("claims of one package - generated sets", () => {
       const finding = findingOf(set.map((raw) => claim(raw)));
       const { expression, families } = conjunctionOf(finding);
 
-      if (set.some((raw) => UNKNOWN.includes(raw))) {
+      if (set.some((raw) => UNKNOWN_LABELS.includes(raw))) {
         expect(finding.confidence).toBe("none");
         expect({ expression, families }).toEqual({ expression: null, families: [] });
       } else {
-        expect(leavesOf(expression)).toEqual(statedIn(set, PRECISE));
-        expect([...families]).toEqual(statedIn(set, FAMILIES) as LicenseFamily[]);
+        expect(leavesOf(expression)).toEqual(statedIn(set, PRECISE_LABELS));
+        expect([...families]).toEqual(uncoveredFamiliesIn(set));
       }
 
-      expect((finding.observedExpressions ?? []).flatMap(leavesOf)).toEqual(statedIn(set, PRECISE));
+      expect((finding.observedExpressions ?? []).flatMap(leavesOf)).toEqual(
+        statedIn(set, PRECISE_LABELS),
+      );
     }
   });
 
@@ -176,6 +232,23 @@ describe("a clarification of a package with a precise license and a family", () 
 
     expect(finding.staleOverride?.unaccounted).toBe(asRawLicense(missed));
     expect(conjunctionOf(finding).families).toEqual([missed as LicenseFamily]);
+  });
+
+  test.each([
+    [["BSD-3-Clause", "BSD License"], "BSD", "BSD-3-Clause"],
+    [["BSD-3-Clause", "MIT", "BSD License"], "BSD", "BSD-3-Clause AND MIT"],
+    [["GPL-3.0-only", "GPL"], "GPL-3.0-only", "GPL-3.0-only"],
+    [["GPL-3.0-only", "GPL"], "GPL", "GPL-3.0-only"],
+  ])("applies to %j, whose family is covered, when it records %s", (raws, recorded, expression) => {
+    const finding = annotated(
+      raws.map((raw) => claim(raw)),
+      { registry: asRawLicense(recorded) },
+      expression,
+    );
+
+    expect(finding.staleOverride).toBeUndefined();
+    expect(finding.source).toBe("override");
+    expect(widen(finding.expression)).toBe(expression);
   });
 
   test("a rewritten precise part stays visible to the deny rules", () => {

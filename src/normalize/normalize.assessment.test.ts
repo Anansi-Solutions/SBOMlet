@@ -171,9 +171,10 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    expect(finding.confidence).toBe("imprecise");
-    expect(finding.impreciseFamily).toBe("BSD");
-    expect(finding.expression).toBeNull();
+    // The scan's BSD-3-Clause covers the BSD family, so the base holds the scan's
+    // licenses alone; the declared BSD still disagrees with the MIT among them.
+    expect(widen(finding.expression)).toBe("BSD-3-Clause AND MIT");
+    expect(finding.source).toBe("generator");
     expect(finding.conflict).toEqual({
       kind: "scancode",
       assessed: "BSD-3-Clause AND MIT",
@@ -323,10 +324,8 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    expect(conjunctionOf(finding)).toEqual({
-      expression: canon("GPL-3.0-only"),
-      families: ["GPL"],
-    });
+    expect(widen(finding.expression)).toBe("GPL-3.0-only");
+    expect(finding.confidence).toBe("exact");
     expect(finding.conflict).toBeUndefined();
   });
 

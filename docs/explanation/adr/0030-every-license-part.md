@@ -32,10 +32,20 @@ families the one kept depended on the order of the claims.
 
 ## Decision
 
-A finding keeps the precise licenses, joined by `AND`, and every family. With
-both, `expression` stays empty and the precise licenses are in
+A finding keeps the precise licenses, joined by `AND`, and every family none of
+them belongs to. With both, `expression` stays empty and the precise licenses are in
 `preciseExpression`, so an `expression` that is set is always the whole license.
 `conjunctionOf` returns both parts to the policy engine and the renderers.
+
+A family is a part of its own only when no precise license in the finding belongs
+to it. `GPL` beside `GPL-3.0-only` is one license stated twice, once less
+precisely, so the finding is `GPL-3.0-only`. The same holds when the precise side
+offers a choice: `MIT OR GPL-2.0-only` covers a bare `GPL`. An LGPL or AGPL
+license does not belong to the GPL family, nor a GPL license to theirs. Without
+this rule, the very common pair of a precise id from one source and the bare
+family name from another, such as `BSD-3-Clause` beside a registry's "BSD License"
+tag, would ask for a review of a license that no one could name, and an entry
+accepting `GPL-3.0-only` would stop working as soon as a second source said `GPL`.
 
 Each part gets its own verdict: the precise licenses as before, each family in
 the lane for imprecise families. The most severe one decides, and its reason
@@ -48,16 +58,20 @@ The report and the notices show every part, as in `MPL-2.0 AND GPL
 
 ## Consequences
 
-- **Good:** no part of a stated license is accepted without a policy entry or a
-  warning that names it.
+- **Good:** a license that only one source states, precisely or by family, is
+  never dropped for what another source states.
 - **Good:** a package's result no longer depends on the order of its claims.
 - **Neutral:** a package whose claims do not mix keeps its verdict and rows.
+- **Neutral:** a permissive license beside its own family, such as `BSD-3-Clause`
+  and `BSD`, used to warn as an imprecise BSD and now passes as `BSD-3-Clause`.
 - **Bad / cost:** some packages that passed now warn or fail until a
   `[[clarify]]` entry states their license. A copyleft system package with a
   family beside its license leaves the system copyleft summary for a row of its
   own.
-- **Bad / cost:** a source that repeats a license without its version, such as
-  `GPL` beside `GPL-3.0-only`, also counts as a second part.
+- **Bad / cost:** a package under two versions of one family, where one source
+  names a version and another only the family, is recorded under the named version
+  only. A bare `GPL` beside `MIT OR GPL-2.0-only` is likewise read as that choice,
+  so the package is judged on MIT.
 
 ## See also
 

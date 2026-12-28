@@ -375,11 +375,13 @@ expressions AND-combine, since every asserted obligation applies. A family that
 another claim names is kept beside them, and so is every further family: `MPL-2.0`
 and `GPL` give a finding with both parts, in whichever order they come. The
 finding's `expression` is then empty, because it would state less than the whole
-license. Any genuinely-unknown claim collapses the whole finding to unknown, so a
-known claim can never paper over an unknown one and hide an obligation. The one
-exception is the non-gating `os` scope: there a mix of known and unknown tokens surfaces the
-known signal alongside the unparseable remainder rather than hiding it. There is
-no gate to protect in that scope, and the extra detail helps a reviewer.
+license. A family that a precise license in the finding belongs to adds nothing:
+`GPL-3.0-only` and `GPL` give `GPL-3.0-only`. Any genuinely-unknown claim
+collapses the whole finding to unknown, so a known claim can never paper over an
+unknown one and hide an obligation. The one exception is the non-gating `os`
+scope: there a mix of known and unknown tokens surfaces the known signal alongside
+the unparseable remainder rather than hiding it. There is no gate to protect in
+that scope, and the extra detail helps a reviewer.
 
 The same pass applies the override chain — project
 [`[[clarify]]`](../glossary.md#policy-lanes) entries first, then the shipped
