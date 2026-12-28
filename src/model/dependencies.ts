@@ -297,8 +297,9 @@ export function impreciseFamilyLabel(family: LicenseFamily | undefined): string 
  */
 export interface LicenseFinding {
   /**
-   * Full canonical SPDX expression; null = unknown OR imprecise (an imprecise family is not a valid
-   * SPDX expression and must never be emitted as one - see {@link FindingConfidence}).
+   * Full canonical SPDX expression, the package's whole license; null = unknown OR imprecise (an
+   * imprecise family is not a valid SPDX expression and must never be emitted as one - see {@link
+   * FindingConfidence}).
    */
   expression: CanonicalLicense | null;
   /** Elected branch as canonical expression; null = unknown or imprecise. */
@@ -312,9 +313,18 @@ export interface LicenseFinding {
   /**
    * The faithful ambiguous family label (e.g. "BSD", "Apache") - present ONLY when confidence is
    * "imprecise". It is what the render layer surfaces and what the policy could-be-copyleft check
-   * matches against the literal COULD_BE_COPYLEFT_FAMILIES token set.
+   * matches against the literal COULD_BE_COPYLEFT_FAMILIES token set. The leading one when several
+   * families apply.
    */
   impreciseFamily?: LicenseFamily;
+  /** Every family that applies, sorted; present ONLY when there are several. */
+  impreciseFamilies?: readonly LicenseFamily[];
+  /**
+   * The precise licenses that apply beside a family, e.g. MPL-2.0 for the claims "MPL-2.0" and
+   * "GPL". Present ONLY when confidence is "imprecise"; `expression` is then null, since it would
+   * state less than the package's whole license.
+   */
+  preciseExpression?: CanonicalLicense;
   /**
    * Distinct audit citation for a TOOL-LEVEL builtin override that decided this finding. Present
    * ONLY when a shipped BUILTIN_OVERRIDES entry (not a project [[clarify]]) replaced the finding
@@ -380,6 +390,31 @@ export interface LicenseFinding {
    * over the KNOWN member). Absent for every finding that is not an os-scope partial.
    */
   unrecognizedTokens?: readonly string[];
+}
+
+/** Every license part a finding holds; all of them apply together. */
+export interface LicenseConjunction {
+  /** The precise part; null when no license is known precisely. */
+  readonly expression: CanonicalLicense | null;
+  /** The families known without a version, sorted. */
+  readonly families: readonly LicenseFamily[];
+}
+
+/** The parts of a finding; an unknown or absent finding has none. */
+export function conjunctionOf(finding: LicenseFinding | undefined): LicenseConjunction {
+  const leading = finding?.impreciseFamily;
+
+  return {
+    expression: finding?.expression ?? finding?.preciseExpression ?? null,
+    families: finding?.impreciseFamilies ?? (leading === undefined ? [] : [leading]),
+  };
+}
+
+/** True when a finding holds more than one part, so at least one family beside something else. */
+export function statesSeveralParts(finding: LicenseFinding | undefined): boolean {
+  const { expression, families } = conjunctionOf(finding);
+
+  return families.length + (expression === null ? 0 : 1) > 1;
 }
 
 /** A stale-override condition surfaced to the policy engine. */
