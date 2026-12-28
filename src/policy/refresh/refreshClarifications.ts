@@ -8,7 +8,8 @@
  * Pure: the caller builds the model and owns any file it writes.
  */
 
-import { annotateFindings, observedSignalBySource } from "../../normalize/normalize";
+import { annotateFindings } from "../../findings/annotate";
+import { observedSignalBySource } from "../../findings/signals";
 import { shadowedClarifications, type ShadowedClarification } from "../parse/clarificationsFile";
 import { justificationValidity } from "../engine/justificationValidity";
 import { matchesPackage, type PackageSelector } from "../../selectors/match";

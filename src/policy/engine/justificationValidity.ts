@@ -29,9 +29,10 @@ import {
   type ExpressionNode,
 } from "../../normalize/expression";
 import { coversFamily, isInFamily } from "../../normalize/family";
-import { accountsFor, type ObservedSignal } from "../../normalize/normalize";
+import { accountsFor } from "../../findings/overrides";
 import { statedFamily, statedLicense } from "../statedLicense";
 import { JUSTIFICATION_LANES, type DetectedSource, type Justification } from "../schema/clarify";
+import type { ObservedSignal } from "../../findings/signals";
 
 /** What a validity check reads off an entry: its stated reason and the expression it records. */
 export interface JustifiedExpression {

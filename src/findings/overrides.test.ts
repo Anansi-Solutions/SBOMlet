@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { BUILTIN_OVERRIDES } from "../policy/engine/builtinOverrides";
 import { claim, pkg, modelOf } from "../../test/normalizeTestSupport";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
-import { annotateFindings, type ClarifyInput, type BuiltinOverrideInput } from "./normalize";
+import { annotateFindings } from "./annotate";
+import type { ClarifyInput, BuiltinOverrideInput } from "./overrides";
 
 describe("annotateFindings — clarify overrides", () => {
   test("matching name+version replaces the finding with source override", () => {

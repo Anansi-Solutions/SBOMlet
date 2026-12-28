@@ -307,7 +307,7 @@ engine needs: the pre-override expression, so a denied license cannot be license
 back in by an override, and every observed per-claim expression, so deny can still
 see a member that combining collapsed away.
 
-Source: `src/normalize/normalize.ts`.
+Source: `src/normalize/label/`, `src/findings/`.
 
 ### The purl-keyed merge
 
@@ -647,5 +647,5 @@ treats each one in full.
    and `spdx-satisfies`, and CycloneDX 1.6 as the SBOM
    interchange format for both collector inputs and the rendered export.
 
-Source: `src/model/dependencies.ts`, `src/normalize/normalize.ts`,
+Source: `src/model/dependencies.ts`, `src/normalize/`, `src/findings/`,
 `src/collectors/terraform.ts`, `src/policy/engine/evaluate.ts`, `src/merge/merge.ts`.

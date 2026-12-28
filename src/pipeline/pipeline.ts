@@ -34,7 +34,7 @@ import {
   type TargetIdentity,
   type Verdict,
 } from "../model/dependencies";
-import { annotateFindings } from "../normalize/normalize";
+import { annotateFindings } from "../findings/annotate";
 import { BUILTIN_OVERRIDES } from "../policy/engine/builtinOverrides";
 import { acceptedContainerNotices, evaluate } from "../policy/engine/evaluate";
 import { acceptedSystemCopyleft, systemCopyleftSummaries } from "../policy/engine/systemCopyleft";

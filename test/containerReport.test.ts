@@ -11,7 +11,7 @@ import {
   type TargetIdentity,
 } from "../src/model/dependencies";
 import { mergeSboms } from "../src/merge/merge";
-import { annotateFindings } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { applyContainerScopes } from "../src/pipeline/containerScope";
 import { BUILTIN_OVERRIDES } from "../src/policy/engine/builtinOverrides";
 import { acceptedContainerNotices, evaluate } from "../src/policy/engine/evaluate";

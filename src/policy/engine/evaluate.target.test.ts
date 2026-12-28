@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { annotateFindings } from "../../normalize/normalize";
+import { annotateFindings } from "../../findings/annotate";
 import { PolicyError } from "../schema/diagnostics";
 import { parsePolicy } from "../parse/parse";
 import { renderMarkdown } from "../../render/markdown";

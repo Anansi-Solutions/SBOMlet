@@ -13,7 +13,7 @@ import {
   asTargetIdentity,
 } from "../src/model/dependencies";
 import { canonicalizeExpression, leafIds, type ExpressionNode } from "../src/normalize/expression";
-import { annotateFindings } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { renderMarkdown } from "../src/render/markdown";
 import { renderNotices } from "../src/render/notices";
 import { isUnknownLicense } from "../src/render/unknownLicense";

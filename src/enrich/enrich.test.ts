@@ -9,7 +9,7 @@ import {
   narrowNugetLeaf,
   narrowPypiResponse,
 } from "../validate/registry";
-import { annotateFindings } from "../normalize/normalize";
+import { annotateFindings } from "../findings/annotate";
 import {
   asRawLicense,
   widen,

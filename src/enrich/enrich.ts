@@ -33,7 +33,7 @@ import {
   type Purl,
   type RawLicense,
 } from "../model/dependencies";
-import { normalizeRaw } from "../normalize/normalize";
+import { normalizeRaw } from "../normalize/label/reader";
 import { writeArtifact } from "../pipeline/paths";
 import { getEntry, putEntry, readCache, serializeCache, type CacheEntry } from "./cache";
 import { fetchGithubLicense, fetchJsonOr404, mapLimit } from "./fetch";

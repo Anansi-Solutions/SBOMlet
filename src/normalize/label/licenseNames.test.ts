@@ -9,6 +9,7 @@ import {
 } from "../../../scripts/render-license-name-table";
 import { asRawLicense, canon, widen } from "../../../test/brandTestSupport";
 import { canonicalizeExpression, type ExpressionNode, leafIds } from "../expression";
+import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "../spdxCasing";
 import {
   AMBIGUOUS_FAMILY,
   keepsStatedTerms,
@@ -16,8 +17,7 @@ import {
   PRECISE_LABEL_FIXUP,
   readWithoutOwnName,
   statedTerms,
-} from "../normalize";
-import { DEPRECATED_ID_RENAME, DEPRECATED_ID_SUCCESSOR, DEPRECATED_IDS_KEPT } from "../spdxCasing";
+} from "./reader";
 import { EXCLUDED_NAMES } from "./excludedLicenseNames";
 import {
   buildLicenseNameTable,

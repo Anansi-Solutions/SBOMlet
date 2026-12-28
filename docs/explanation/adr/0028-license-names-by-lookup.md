@@ -174,4 +174,4 @@ resolved table is committed, so new data shows as a diff of the names it changes
   `src/normalize/label/licenseMentions.ts`, `src/normalize/label/statedException.ts`,
   `src/normalize/label/registeredVersions.ts`, `src/normalize/label/ownLicenseNames.ts`,
   `src/normalize/label/excludedLicenseNames.ts`, `src/normalize/label/joinedNames.ts`,
-  `src/normalize/normalize.ts`
+  `src/normalize/label/reader.ts`

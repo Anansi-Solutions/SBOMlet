@@ -16,7 +16,7 @@ import { nameOrPatternProblems, versionPinProblems } from "./package";
 import { repoRelativePath } from "./scope";
 import { spdxExpression } from "./spdx";
 
-import type { DetectedSignal } from "../../normalize/normalize";
+import type { DetectedSignal } from "../../findings/signals";
 
 /**
  * Why a recorded license expression is preferred over what detection reports.

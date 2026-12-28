@@ -3,9 +3,9 @@
  * id or expression belongs to an imprecise family.
  *
  * An imprecise finding carries a bare family TOKEN (the string "GPL", "BSD", "Apache" - see
- * normalize.ts AMBIGUOUS_FAMILY), never a parseable SPDX expression. To decide whether an imprecise
- * family could be masking a copyleft obligation, the policy engine matches that token against THIS
- * literal set.
+ * AMBIGUOUS_FAMILY in label/reader.ts), never a parseable SPDX expression. To decide whether an
+ * imprecise family could be masking a copyleft obligation, the policy engine matches that token
+ * against THIS literal set.
  *
  * WHY a dedicated set and NOT COPYLEFT_FAMILY: COPYLEFT_FAMILY (copyleft.ts) is a ReadonlyMap keyed
  * by EXACT SPDX IDs ("GPL-3.0" → "GNU", "AGPL-3.0-only" → "GNU", …). `COPYLEFT_FAMILY.get("GPL")`

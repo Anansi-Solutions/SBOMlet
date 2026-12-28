@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { asRawLicense, widen } from "../../../test/brandTestSupport";
-import { normalizeRaw, readJoinedNames, readWithoutOwnName, statedTerms } from "../normalize";
+import { normalizeRaw, readJoinedNames, readWithoutOwnName, statedTerms } from "./reader";
 import { hedgesResemblance, namesNoLicense } from "./labelGuards";
 import { isWebAddress, licenseAtAddress } from "./licenseAddress";
 import { foldLicenseName } from "./licenseNames";

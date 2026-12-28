@@ -45,7 +45,7 @@ flowchart TD
         S3["3. MERGE purl-keyed<br/>src/merge/merge.ts → CanonicalDependencies"]
         S4["4. ENRICH unknowns<br/>src/enrich/enrich.ts (cache; fetch only in generate)"]
         S4a["5. ASSESS with ScanCode<br/>src/enrich/assess.ts (replay memo; scan only on generate --intensive)"]
-        S5["6. NORMALIZE + annotate<br/>src/normalize/normalize.ts → finding per package"]
+        S5["6. NORMALIZE + annotate<br/>src/findings/annotate.ts → finding per package"]
         S6["7. EVALUATE policy<br/>src/policy/engine/evaluate.ts → Verdict[]"]
         S7["8. RENDER in memory<br/>markdown.ts + notices.ts + cyclonedx.ts"]
         S1 --> S2 --> S2b --> S3 --> S4 --> S4a --> S5 --> S6 --> S7
@@ -76,7 +76,7 @@ lists the stages; the sections after it walk each row.
 | Merge | `CollectedSbom[]` | `CanonicalDependencies` | `merge/merge.ts` |
 | Enrich | model + committed cache | model with registry claims appended | `enrich/enrich.ts` |
 | Assess | model + committed ScanCode memo | model with ScanCode claims appended | `enrich/assess.ts` |
-| Normalize | claims per package | a `LicenseFinding` per package | `normalize/normalize.ts` |
+| Normalize | claims per package | a `LicenseFinding` per package | `findings/annotate.ts`, `normalize/label/` |
 | Evaluate | annotated model + policy | `Verdict[]` (per package × occurrence) | `policy/engine/evaluate.ts` |
 | Render | annotated model + verdicts | Markdown / notices / CycloneDX bytes | `render/` |
 
@@ -396,8 +396,8 @@ license can never be licensed back in by an override.
 Each `PackageEntry` now carries a finding of confidence `exact`, `named`,
 `imprecise`, or `none`.
 
-Source: `normalize/normalize.ts` (`annotateFindings`, `findingFromClaims`,
-`normalizeRaw`), `normalize/label/licenseNames.ts`,
+Source: `findings/annotate.ts` (`annotateFindings`), `findings/claims.ts`
+(`findingFromClaims`), `findings/overrides.ts`, `normalize/label/`,
 `policy/engine/builtinOverrides.ts`.
 
 ### Evaluate

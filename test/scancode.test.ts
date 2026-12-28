@@ -39,7 +39,7 @@ import {
   type ScanCandidate,
 } from "../src/enrich/scancode";
 import { serializeCache } from "../src/enrich/cache";
-import { annotateFindings } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { runGenerate } from "../src/pipeline/pipeline";
 import { assessPackages } from "../src/enrich/assess";
 import { scancodeFilesOf } from "../src/validate/scancode";
@@ -1615,7 +1615,7 @@ describe("assessPackages — ScanCode peer assessment stage", () => {
     expect(finding.conflict).toBeDefined();
   });
 
-  // applyScancodeAssessment's agreement test (normalize.ts) exact-string-equals
+  // applyScancodeAssessment's agreement test exact-string-equals
   // the declared/registry claim against the ScanCode expression FIRST, falling
   // back to spdx-satisfies() only for a single-id ScanCode expression — a
   // compound ScanCode expression can ONLY agree via exact string equality

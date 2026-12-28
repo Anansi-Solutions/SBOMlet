@@ -19,7 +19,7 @@ import { withCacheClaim } from "../src/enrich/enrich";
 import { targetsWithDependencyGraph } from "../src/merge/dependencyGraphs";
 import { mergeSboms } from "../src/merge/merge";
 import { canonicalizeExpression } from "../src/normalize/expression";
-import { annotateFindings } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { applyContainerScopes } from "../src/pipeline/containerScope";
 import { BUILTIN_OVERRIDES } from "../src/policy/engine/builtinOverrides";
 import { acceptedContainerNotices, evaluate } from "../src/policy/engine/evaluate";

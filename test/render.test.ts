@@ -12,7 +12,7 @@ import {
   type Verdict,
 } from "../src/model/dependencies";
 import { canonicalizeExpression } from "../src/normalize/expression";
-import { annotateFindings } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { renderMarkdown, type PolicyView, type TargetProfileSummary } from "../src/render/markdown";
 import { renderNotices } from "../src/render/notices";
 import {

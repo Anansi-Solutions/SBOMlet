@@ -4,7 +4,7 @@
  * A leaf shared by the clarify schema (its license-not-found cross-check) and the justification
  * predicates, so neither has to import the other - the edge that would otherwise close a cycle.
  */
-import { normalizeRaw } from "../normalize/normalize";
+import { normalizeRaw } from "../normalize/label/reader";
 import type { CanonicalLicense, LicenseFamily, RawLicense } from "../model/dependencies";
 
 /**

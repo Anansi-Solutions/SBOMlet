@@ -108,7 +108,7 @@ import {
   withoutLicenses,
   type ExpressionNode,
 } from "../../normalize/expression";
-import { observedSignalBySource } from "../../normalize/normalize";
+import { observedSignalBySource } from "../../findings/signals";
 import {
   classifyExpression,
   formatProfileLabel,

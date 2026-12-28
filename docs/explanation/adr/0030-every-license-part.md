@@ -109,5 +109,5 @@ name when `expression` is empty.
 - [ADR-0029](0029-system-copyleft-summary.md) — the summary that leaves out
   packages with an imprecise family
 - Code: `src/model/dependencies.ts` (`conjunctionOf`),
-  `src/normalize/normalize.ts` (`combineKnown`), `src/policy/engine/evaluate.ts`
+  `src/findings/claims.ts` (`combineKnown`), `src/policy/engine/evaluate.ts`
   (`strictestPartVerdict`)

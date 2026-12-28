@@ -12,7 +12,7 @@
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 
 import { compareCodeUnits } from "../../model/dependencies";
-import { DETECTED_LANES, type DetectedSignal } from "../../normalize/normalize";
+import { DETECTED_LANES, type DetectedSignal } from "../../findings/signals";
 
 import type { ClarifyRule } from "../schema/clarify";
 

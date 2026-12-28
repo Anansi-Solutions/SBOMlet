@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { annotateFindings, type BuiltinOverrideInput } from "../src/normalize/normalize";
+import { annotateFindings } from "../src/findings/annotate";
 import { evaluate } from "../src/policy/engine/evaluate";
 import {
   parseClarifications,
@@ -18,6 +18,7 @@ import {
   type TargetIdentity,
   type Verdict,
 } from "../src/model/dependencies";
+import type { BuiltinOverrideInput } from "../src/findings/overrides";
 import type { Policy } from "../src/policy/schema";
 
 /** No scanned target in these scenarios is collected by a lane that derives a dependency graph. */

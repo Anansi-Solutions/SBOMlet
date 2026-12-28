@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { annotateFindings } from "../../normalize/normalize";
+import { annotateFindings } from "../../findings/annotate";
 import { evaluate } from "../engine/evaluate";
 import { parseClarifications, withImportedClarifications } from "../parse/clarificationsFile";
 import { type ClarifyRule } from "../schema/clarify";

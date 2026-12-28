@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  annotateFindings,
-  normalizeRaw,
-  type BuiltinOverrideInput,
-} from "../../normalize/normalize";
+import { annotateFindings } from "../../findings/annotate";
+import { normalizeRaw } from "../../normalize/label/reader";
 import { parsePolicy } from "../parse/parse";
 import { PolicyError } from "../schema/diagnostics";
 import {
@@ -66,6 +63,7 @@ import {
   unusedRuleIds,
 } from "./evaluate";
 import { AGPL_WORKSPACE_SECTION_13 } from "./workspaceAbsorption";
+import type { BuiltinOverrideInput } from "../../findings/overrides";
 import type { Policy } from "../schema";
 
 describe("evaluate — a [[compatible]] entry covering a family of packages", () => {
