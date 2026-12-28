@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { asRawLicense } from "../../../test/brandTestSupport";
 import { LABEL_PAIRS, LABEL_TRIPLES, ordersOf } from "../../../test/generatedClaimSets";
 import { mixedFinding } from "../../../test/mixedFindingSupport";
 import {
@@ -12,6 +13,7 @@ import {
   runEngine,
   WITHOUT_DEPENDENCY_GRAPHS,
 } from "../../../test/policyTestSupport";
+import { canonicalizeExpression } from "../../normalize/expression";
 import { parsePolicy } from "../parse/parse";
 import { acceptedContainerNotices, evaluate, unusedRuleIds } from "./evaluate";
 import { acceptedSystemCopyleft, systemCopyleftSummaries } from "./systemCopyleft";
@@ -294,6 +296,7 @@ describe("evaluate - claims that state a precise license and a family", () => {
       "warn",
       "default:imprecise-copyleft",
     ],
+    [["MIT OR GPL-2.0-only", "GPL"], "project", "", "warn", "default:imprecise-copyleft"],
     [["GPL-2.0-only", "AGPL"], "container", "", "fail", "default:agpl-container"],
     [["GPL", "AGPL"], "container", "", "fail", "default:agpl-container"],
     [["MIT", "BSD"], "project", "", "warn", "default:imprecise"],
@@ -313,7 +316,7 @@ describe("evaluate - claims that state a precise license and a family", () => {
     const verdict = verdictOf(claims);
 
     expect({ status: verdict.status, rule: verdict.rule }).toEqual({ status, rule });
-    expect(verdict.reason).toContain(claims[0]);
+    expect(verdict.reason).toContain(canonicalizeExpression(asRawLicense(claims[0])));
     expect(verdict.reason).toContain(`${claims[1]} (imprecise)`);
     expect(verdictOf([...claims].reverse())).toEqual(verdict);
   });

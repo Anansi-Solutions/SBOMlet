@@ -66,20 +66,29 @@ export function renderNode(node: ExpressionNode): string {
 }
 
 /**
- * A finding is copyleft if its expression cannot avoid a copyleft branch: leaf = exact-ID
- * membership (exception does not clear copyleft; a `plus` leaf matches via its base id); AND = any
- * copyleft conjunct taints; OR = copyleft only if both branches are.
+ * True when every alternative the expression offers holds a license whose base id matches, so no
+ * choice avoids one: an AND needs one matching side, an OR needs both.
+ */
+export function everyAlternativeHolds(
+  node: ExpressionNode,
+  matches: (id: string) => boolean,
+): boolean {
+  if ("license" in node) {
+    return matches(node.license);
+  }
+
+  const left = everyAlternativeHolds(node.left, matches);
+  const right = everyAlternativeHolds(node.right, matches);
+
+  return node.conjunction === "and" ? left || right : left && right;
+}
+
+/**
+ * A finding is copyleft if its expression cannot avoid a copyleft branch. Leaves match by exact id
+ * (exception does not clear copyleft; a `plus` leaf matches via its base id).
  */
 export function isCopyleft(node: ExpressionNode): boolean {
-  if ("license" in node) {
-    return COPYLEFT_IDS.has(asSpdxLicenseLeaf(node.license));
-  }
-
-  if (node.conjunction === "and") {
-    return isCopyleft(node.left) || isCopyleft(node.right);
-  }
-
-  return isCopyleft(node.left) && isCopyleft(node.right);
+  return everyAlternativeHolds(node, (id) => COPYLEFT_IDS.has(asSpdxLicenseLeaf(id)));
 }
 
 /** Every copyleft leaf in the tree, by exact COPYLEFT_IDS membership; other leaves are omitted. */

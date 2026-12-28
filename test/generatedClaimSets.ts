@@ -1,6 +1,9 @@
 import type { LicenseFamily } from "../src/model/dependencies";
 
-/** Precise labels of the pool: permissive, weak and strong copyleft, and one denied by default. */
+/**
+ * Precise labels of the pool: permissive, weak and strong copyleft, one denied by default, and two
+ * choices. No label repeats a license of another, so combining them simplifies nothing away.
+ */
 export const PRECISE_LABELS = [
   "MIT",
   "Apache-2.0",
@@ -8,6 +11,8 @@ export const PRECISE_LABELS = [
   "LGPL-2.1-only",
   "GPL-3.0-only",
   "SSPL-1.0",
+  "0BSD OR GPL-2.0-only",
+  "BSD-2-Clause OR BSD-3-Clause",
 ];
 
 export const FAMILY_LABELS: LicenseFamily[] = ["AGPL", "Apache", "BSD", "EUPL", "GPL", "LGPL"];

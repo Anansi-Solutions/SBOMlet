@@ -37,6 +37,7 @@ import { matchesPackage } from "../policy/engine/match";
 import {
   canonicalizeExpression,
   elect,
+  everyAlternativeHolds,
   isCopyleft,
   leafIds,
   renderNode,
@@ -749,10 +750,10 @@ function familiesNamedBy(results: ReadonlyArray<NormalizeResult>): LicenseFamily
 
 /**
  * Combine every KNOWN part of a result set into one finding: the precise expressions joined by AND,
- * and every imprecise family beside them that none of those licenses belongs to: a bare `GPL`
- * beside `GPL-3.0-only` states the same license less precisely. The result is the same for every
- * claim order. Genuinely-unknown results (expression null AND not imprecise) are skipped, so the
- * set may still contain the tokens an os-scope partial surfaces.
+ * plus each imprecise family they do not cover. A bare `GPL` beside `GPL-3.0-only` states the same
+ * license less precisely. The result is the same for every claim order. Genuinely-unknown results
+ * (expression null AND not imprecise) are skipped, so the set may still contain the tokens an
+ * os-scope partial surfaces.
  */
 function combineKnown(results: ReadonlyArray<NormalizeResult>): LicenseFinding {
   const preciseExpressions = results
@@ -763,7 +764,7 @@ function combineKnown(results: ReadonlyArray<NormalizeResult>): LicenseFinding {
     preciseExpressions.length === 0 ? undefined : combinePrecise(preciseExpressions, confidence);
   const expression = precise?.expression ?? null;
   const families = familiesNamedBy(results).filter(
-    (family) => expression === null || !holdsLicenseOfFamily(expression, family),
+    (family) => expression === null || !coversFamily(expression, family),
   );
   const impreciseFamily = leadingFamily(families);
 
@@ -962,7 +963,7 @@ function familiesBehind(
   }
 
   const covered = familiesNamedBy(claims.map((c) => normalizeRaw(c.raw))).filter((family) =>
-    holdsLicenseOfFamily(expression, family),
+    coversFamily(expression, family),
   );
 
   return [...new Set([...families, ...covered])];
@@ -1352,10 +1353,15 @@ function isInFamily(id: string, family: LicenseFamily): boolean {
   return id === family || id.startsWith(`${family}-`);
 }
 
-/** True when at least one license the expression names belongs to the family. */
-function holdsLicenseOfFamily(expression: CanonicalLicense, family: LicenseFamily): boolean {
+/**
+ * True when every alternative the expression offers holds a license of the family. `MIT OR
+ * GPL-2.0-only` does not cover GPL: electing MIT would leave out a license another claim states.
+ */
+function coversFamily(expression: CanonicalLicense, family: LicenseFamily): boolean {
   try {
-    return leafIds(parse(expression) as ExpressionNode).ids.some((id) => isInFamily(id, family));
+    return everyAlternativeHolds(parse(expression) as ExpressionNode, (id) =>
+      isInFamily(id, family),
+    );
   } catch {
     return false; // unparseable: the family stays a part of its own
   }

@@ -375,8 +375,9 @@ expressions AND-combine, since every asserted obligation applies. A family that
 another claim names is kept beside them, and so is every further family: `MPL-2.0`
 and `GPL` give a finding with both parts, in whichever order they come. The
 finding's `expression` is then empty, because it would state less than the whole
-license. A family that a precise license in the finding belongs to adds nothing:
-`GPL-3.0-only` and `GPL` give `GPL-3.0-only`. Any genuinely-unknown claim
+license. A family adds nothing when every alternative of the precise part holds a
+license of it: `GPL-3.0-only` and `GPL` give `GPL-3.0-only`, while
+`MIT OR GPL-2.0-only` and `GPL` stay two parts. Any genuinely-unknown claim
 collapses the whole finding to unknown, so a known claim can never paper over an
 unknown one and hide an obligation. The one exception is the non-gating `os`
 scope: there a mix of known and unknown tokens surfaces the known signal alongside

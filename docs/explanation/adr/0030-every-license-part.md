@@ -32,20 +32,22 @@ families the one kept depended on the order of the claims.
 
 ## Decision
 
-A finding keeps the precise licenses, joined by `AND`, and every family none of
-them belongs to. With both, `expression` stays empty and the precise licenses are in
+A finding keeps the precise licenses, joined by `AND`, and every family they do
+not cover. With both, `expression` stays empty and the precise licenses are in
 `preciseExpression`, so an `expression` that is set is always the whole license.
 `conjunctionOf` returns both parts to the policy engine and the renderers.
 
-A family is a part of its own only when no precise license in the finding belongs
-to it. `GPL` beside `GPL-3.0-only` is one license stated twice, once less
-precisely, so the finding is `GPL-3.0-only`. The same holds when the precise side
-offers a choice: `MIT OR GPL-2.0-only` covers a bare `GPL`. An LGPL or AGPL
-license does not belong to the GPL family, nor a GPL license to theirs. Without
-this rule, the very common pair of a precise id from one source and the bare
-family name from another, such as `BSD-3-Clause` beside a registry's "BSD License"
-tag, would ask for a review of a license that no one could name, and an entry
-accepting `GPL-3.0-only` would stop working as soon as a second source said `GPL`.
+The precise side covers a family when every alternative it offers holds a
+license of that family. `GPL` beside `GPL-3.0-only` is one license stated twice,
+once less precisely, so the finding is `GPL-3.0-only`. `GPL-2.0-only OR
+GPL-3.0-only` covers a bare `GPL` too. `MIT OR GPL-2.0-only` does not: one
+source says GPL, the other offers a way out of it, and electing MIT would pass a
+package that one of its sources calls GPL. An LGPL or AGPL license does not
+belong to the GPL family, nor a GPL license to theirs. Without this rule, the
+very common pair of a precise id from one source and the bare family name from
+another, such as `BSD-3-Clause` beside a registry's "BSD License" tag, would ask
+for a review of a license that no one could name, and an entry accepting
+`GPL-3.0-only` would stop working as soon as a second source said `GPL`.
 
 Each part gets its own verdict: the precise licenses as before, each family in
 the lane for imprecise families. The most severe one decides, and its reason
@@ -70,8 +72,7 @@ The report and the notices show every part, as in `MPL-2.0 AND GPL
   own.
 - **Bad / cost:** a package under two versions of one family, where one source
   names a version and another only the family, is recorded under the named version
-  only. A bare `GPL` beside `MIT OR GPL-2.0-only` is likewise read as that choice,
-  so the package is judged on MIT.
+  only.
 
 ## See also
 

@@ -63,8 +63,10 @@ describe("claims of one package - a family its precise license belongs to", () =
     ["Apache-2.0", "Apache"],
     ["LGPL-2.1-or-later", "LGPL"],
     ["AGPL-3.0-only", "AGPL"],
-    ["MIT OR GPL-2.0-only", "GPL"],
     ["GPL-2.0-only AND MIT", "GPL"],
+    ["GPL-2.0-only OR GPL-3.0-only", "GPL"],
+    ["BSD-2-Clause OR BSD-3-Clause", "BSD"],
+    ["(MIT AND GPL-2.0-only) OR GPL-3.0-only", "GPL"],
   ])("%s covers %s", (precise, label) => {
     const alone = findingOf([claim(precise)]);
 
@@ -78,6 +80,9 @@ describe("claims of one package - a family its precise license belongs to", () =
     ["GPL-2.0-only", "AGPL"],
     ["GPL-2.0-only", "LGPL"],
     ["0BSD", "BSD"],
+    ["MIT OR GPL-2.0-only", "GPL"],
+    ["Apache-2.0 OR BSD-3-Clause", "BSD"],
+    ["MIT OR (GPL-2.0-only AND Apache-2.0)", "GPL"],
   ])("%s does not cover %s", (precise, family) => {
     for (const order of ordersOf([precise, family])) {
       expect(conjunctionOf(findingOf(order.map((raw) => claim(raw))))).toEqual({
@@ -113,8 +118,11 @@ describe("claims of one package - generated sets", () => {
     expression ? leafIds(parse(expression) as ExpressionNode).ids.sort() : [];
   const statedIn = (set: readonly string[], pool: readonly string[]): string[] =>
     set.filter((raw) => pool.includes(raw)).sort();
+  const statedLicenses = (set: readonly string[]): string[] =>
+    statedIn(set, PRECISE_LABELS).flatMap(leavesOf).sort();
   const PRECISE_IN_FAMILY: Partial<Record<LicenseFamily, string>> = {
     Apache: "Apache-2.0",
+    BSD: "BSD-2-Clause OR BSD-3-Clause",
     GPL: "GPL-3.0-only",
     LGPL: "LGPL-2.1-only",
   };
@@ -123,8 +131,8 @@ describe("claims of one package - generated sets", () => {
       (family) => set.includes(family) && !set.includes(PRECISE_IN_FAMILY[family] ?? ""),
     );
 
-  test("the pool gives 91 pairs and 364 triples", () => {
-    expect([LABEL_PAIRS.length, LABEL_TRIPLES.length]).toEqual([91, 364]);
+  test("the pool gives 120 pairs and 560 triples", () => {
+    expect([LABEL_PAIRS.length, LABEL_TRIPLES.length]).toEqual([120, 560]);
   });
 
   test.each([false, true])("the order never changes the finding (system package: %p)", (isOs) => {
@@ -151,7 +159,7 @@ describe("claims of one package - generated sets", () => {
       const { expression, families } = conjunctionOf(finding);
       const known = set.some((raw) => !UNKNOWN_LABELS.includes(raw));
 
-      expect(leavesOf(expression)).toEqual(statedIn(set, PRECISE_LABELS));
+      expect(leavesOf(expression)).toEqual(statedLicenses(set));
       expect([...families]).toEqual(uncoveredFamiliesIn(set));
       expect([...(finding.unrecognizedTokens ?? [])]).toEqual(
         known ? statedIn(set, UNKNOWN_LABELS) : [],
@@ -168,12 +176,12 @@ describe("claims of one package - generated sets", () => {
         expect(finding.confidence).toBe("none");
         expect({ expression, families }).toEqual({ expression: null, families: [] });
       } else {
-        expect(leavesOf(expression)).toEqual(statedIn(set, PRECISE_LABELS));
+        expect(leavesOf(expression)).toEqual(statedLicenses(set));
         expect([...families]).toEqual(uncoveredFamiliesIn(set));
       }
 
-      expect((finding.observedExpressions ?? []).flatMap(leavesOf)).toEqual(
-        statedIn(set, PRECISE_LABELS),
+      expect((finding.observedExpressions ?? []).flatMap(leavesOf).sort()).toEqual(
+        statedLicenses(set),
       );
     }
   });

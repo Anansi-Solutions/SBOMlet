@@ -297,7 +297,7 @@ intercepts those and records them as an
 a human to pin down, never a fabricated id. A label carrying a rider, a
 proprietary marker, a comparison mark such as `>=`, or a `-like` hedge becomes
 unknown or an imprecise family rather than a clean id. When several claims
-combine, every precise license is kept, and every family none of them belongs to
+combine, every precise license is kept, and every family they do not cover
 ([ADR-0030](adr/0030-every-license-part.md)).
 
 Annotation attaches a finding to every package and runs the staleness-guarded
