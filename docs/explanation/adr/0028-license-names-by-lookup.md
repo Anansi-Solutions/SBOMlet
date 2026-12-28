@@ -78,8 +78,9 @@ Libpng License"). A label may leave out a comma the listed name has, because
 published lists write such names both ways.
 
 "BSD" followed by a number written as a version ("BSD 2.0", "BSD v3") is the BSD
-family with the version unknown, with or without a comma ("BSD, (3)"), because "BSD License 2.0" is also a name of the
-3-clause license. A clause count ("BSD 2", "BSD-3") is read as one.
+family with the version unknown, with or without a comma ("BSD, (3)"), because "BSD
+License 2.0" is also a name of the 3-clause license. A clause count ("BSD 2",
+"BSD-3") is read as one.
 
 "GNU" before GPL, LGPL or AGPL adds nothing, so "GNU GPL v2" is read as "GPL v2".
 A label that gives a name and an address, or a name and a second name in
@@ -111,9 +112,9 @@ simplified result: "GPL-3.0 and MIT or MIT/Apache-2.0" is unknown although "GPL-
 and MIT or MIT" is a valid SPDX expression that simplifies to MIT. A label that is an
 SPDX expression as a whole is never split; SPDX says how it groups.
 
-A list cut off by dots ("MIT, GPL-2.0, ...", with "..." or "…", at its end or between
-names) is unknown, because some of its names are missing. Dots after a single name
-("MIT...") change nothing.
+A list cut off by dots ("MIT, GPL-2.0, ...", with "..." or "…", at its end or
+between names) is unknown, because some of its names are missing. Dots after a
+single name ("MIT...") change nothing.
 
 A listed name can hold a word or mark that joins others. Of all ways to put the
 label's parts together into names, the one with the fewest licenses is taken, so a
