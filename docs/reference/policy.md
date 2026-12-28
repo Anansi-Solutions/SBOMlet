@@ -291,7 +291,7 @@ fixed list. `comment` carries anything the list cannot.
 | Value | Meaning | Proven invalid when |
 |-------|---------|---------------------|
 | `contradictory-claims-recorded` | The sources disagree irreconcilably and the expression is the reading you stand behind. The sanctioned fallback. | either source reports nothing; otherwise never — it becomes unnecessary instead, below |
-| `declared-more-complete` | The package's own metadata names licences the scan cannot see. | the declared claim no longer names part of the expression |
+| `declared-more-complete` | The package's own metadata names licences the scan cannot see. | the declared claim no longer names part of the expression, or requires a licence the expression leaves out: `MIT` does not cover `MIT AND Apache-2.0`, but does cover `MIT OR Apache-2.0` |
 | `dual-license-choice` | The package offers a choice of licences that a source read as all applying: the in-depth scan, or a declared label such as `MIT/Apache-2.0`. The expression restores the choice it offers, not the branch you took. | the scan's licences are not the recorded choice; the declared claim offers none of them; or the declared claim joins licences, or is the only one to state any, and they are not exactly the recorded ones |
 | `license-not-found` | No source states a licence; the expression comes from evidence outside detection. | either source now states a licence |
 | `scan-found-additional-content` | The in-depth scan sees further licences that do govern content the package ships. | the scan reports nothing, or the expression no longer accounts for what it reads |

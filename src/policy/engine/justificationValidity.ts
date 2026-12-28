@@ -14,8 +14,14 @@
 
 import parseSpdx from "spdx-expression-parse";
 
-import { type CanonicalLicense, type RawLicense } from "../../model/dependencies";
-import { andLeaves, leafIds, orLeaves, type ExpressionNode } from "../../normalize/expression";
+import { asRawLicense, type CanonicalLicense, type RawLicense } from "../../model/dependencies";
+import {
+  andLeaves,
+  canonicalizeExpression,
+  leafIds,
+  orLeaves,
+  type ExpressionNode,
+} from "../../normalize/expression";
 import { accountsFor, type ObservedSignal } from "../../normalize/normalize";
 import { statedLicense } from "../statedLicense";
 import { JUSTIFICATION_LANES, type DetectedSource, type Justification } from "../schema/clarify";
@@ -223,12 +229,26 @@ function adoptsScanReading(
       );
 }
 
-/** The entry adopts the declared claim, which therefore has to still name every leaf it took. */
+/**
+ * True when keeping to `expression` also keeps to `claim`: joining the claim to it adds nothing.
+ * `MIT` covers `Apache-2.0 OR MIT`, but not `Apache-2.0 AND MIT`.
+ */
+function covers(expression: CanonicalLicense, claim: CanonicalLicense): boolean {
+  const canonical = (text: string): CanonicalLicense => canonicalizeExpression(asRawLicense(text));
+
+  return canonical(`(${expression}) AND (${claim})`) === canonical(expression);
+}
+
+/**
+ * The entry adopts the declared claim, which therefore has to still name every leaf it took. In
+ * turn the expression has to cover the claim: a licence it leaves out is not the declared reading.
+ */
 function declaredMoreComplete(
   rule: JustifiedExpression,
   signal: ObservedSignal,
 ): JustificationValidity {
-  const declared = leavesOf(preciseMembers(signal.registry));
+  const claims = preciseMembers(signal.registry);
+  const declared = leavesOf(claims);
 
   if (declared.size === 0) {
     return OK;
@@ -236,10 +256,18 @@ function declaredMoreComplete(
 
   const dropped = [...leavesOf([rule.expression])].filter((id) => !declared.has(id));
 
-  return dropped.length === 0
+  if (dropped.length > 0) {
+    return invalid(
+      `the declared claim "${signal.registry.join(", ")}" no longer names ${dropped.join(", ")}`,
+      rule.justification,
+    );
+  }
+
+  return claims.every((claim) => covers(rule.expression, claim))
     ? OK
     : invalid(
-        `the declared claim "${signal.registry.join(", ")}" no longer names ${dropped.join(", ")}`,
+        `the declared claim "${signal.registry.join(", ")}" requires more than the recorded ` +
+          `"${rule.expression}"`,
         rule.justification,
       );
 }

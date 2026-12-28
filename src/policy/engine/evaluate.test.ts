@@ -3996,6 +3996,84 @@ describe("evaluate — a declared label that joins licences but means a choice",
     expect(verdict.rule).toBe("clarify:invalid[0]");
     expect(verdict.reason).toContain(label);
   });
+
+  /** The verdict where the in-depth scan, recorded too, reads `scan`. */
+  const evaluateScanned = (label: string, scan: string, expression: string): Verdict => {
+    const policyText = [
+      "[[clarify]]",
+      'name = "choice-lib"',
+      'version = "1.0.0"',
+      `detected = { registry = ${JSON.stringify(label)}, intensive = ${JSON.stringify(scan)} }`,
+      'justification = "dual-license-choice"',
+      `expression = ${JSON.stringify(expression)}`,
+    ].join("\n");
+    const { verdicts } = runEngine(
+      [scanPkgSpec("choice-lib", label, scan, ["backend"])],
+      policyText,
+    );
+
+    return verdicts[0]!;
+  };
+
+  test("a scan and a label that join the same licences record one choice", () => {
+    const verdict = evaluateScanned("MIT/Apache-2.0", "Apache-2.0 AND MIT", "Apache-2.0 OR MIT");
+
+    expect(verdict.status).toBe("ok");
+    expect(verdict.rule).toBe("clarify[0]");
+  });
+
+  test.each([
+    ["MIT/Apache-2.0/ISC", "Apache-2.0 AND MIT", "Apache-2.0 OR MIT"],
+    ["GPL-2.0+/MIT", "GPL-2.0-only AND MIT", "GPL-2.0-only OR MIT"],
+  ])("the label %p joins other licences than the scan's %p, so %p is invalid", (label, scan, e) => {
+    const verdict = evaluateScanned(label, scan, e);
+
+    expect(verdict.status).toBe("fail");
+    expect(verdict.rule).toBe("clarify:invalid[0]");
+    expect(verdict.reason).toContain(label);
+  });
+
+  test("a label that names no precise licence disproves no choice", () => {
+    expect(evaluateLabel("MIT/Apache", "MIT/Apache", "ISC OR MIT").rule).toBe("clarify[0]");
+  });
+});
+
+describe("evaluate — a declared claim adopted as more complete", () => {
+  const evaluateAdopted = (label: string, expression: string): Verdict => {
+    const policyText = [
+      "[[clarify]]",
+      'name = "adopted-lib"',
+      'version = "1.0.0"',
+      `detected = { registry = ${JSON.stringify(label)} }`,
+      'justification = "declared-more-complete"',
+      `expression = ${JSON.stringify(expression)}`,
+    ].join("\n");
+    const { verdicts } = runEngine([pkgSpec("adopted-lib", label, ["backend"])], policyText);
+
+    return verdicts[0]!;
+  };
+
+  test.each([
+    ["MIT/Apache-2.0", "Apache-2.0 AND MIT"],
+    ["MIT OR Apache-2.0", "Apache-2.0 OR MIT"],
+    ["MIT OR Apache-2.0", "MIT"],
+    ["(MIT OR Apache-2.0) AND ISC", "ISC AND MIT"],
+  ])("%p is covered by %p", (label, expression) => {
+    expect(evaluateAdopted(label, expression).rule).toBe("clarify[0]");
+  });
+
+  test.each([
+    ["MIT/Apache-2.0/GPL-3.0", "Apache-2.0 OR MIT"],
+    ["MIT/Apache-2.0/GPL-3.0", "MIT"],
+    ["MIT/Apache-2.0/GPL-3.0", "Apache-2.0 OR GPL-3.0-only OR MIT"],
+    ["GPL-2.0/MIT", "GPL-2.0-only WITH Classpath-exception-2.0 AND MIT"],
+  ])("%p requires more than %p, so the entry is invalid", (label, expression) => {
+    const verdict = evaluateAdopted(label, expression);
+
+    expect(verdict.status).toBe("fail");
+    expect(verdict.rule).toBe("clarify:invalid[0]");
+    expect(verdict.reason).toContain(label);
+  });
 });
 
 // ===========================================================================
