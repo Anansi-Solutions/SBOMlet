@@ -189,10 +189,15 @@ profile it fails as `default:copyleft`, with the usual `[dev_dependencies]` and
 `target:incompatible`. The reason names the alternative that was not assessed. If
 you hold that licence, say so with a package-level
 [`[[compatible]]`](#compatible) entry. An expression with no known branch, or
-whose known branches are all denied, is handled by [`[unknown]`](#unknown). So is
-a reference that applies beside a copyleft licence, as in
-`GPL-3.0-only AND LicenseRef-Vendor`, when `ignore` or a suppression would
-otherwise let the package pass.
+whose known branches are all denied, is handled by [`[unknown]`](#unknown).
+
+A reference that applies beside a copyleft licence, as in
+`GPL-3.0-only AND LicenseRef-Vendor`, gets the verdict it would get alone, unless
+a licence rule accepts the whole expression, and the more severe verdict decides.
+As a development dependency under `[dev_dependencies] handling = "ignore"`, that
+package warns with the default `[unknown] handling = "warn"`. With `"fail"` it is
+`ok`: `ignore` turns the would-be failure of the reference into a pass, as for any
+package of that scope. `[os_dependencies]` works the same way for system packages.
 
 ## `[[allow_source_available]]`
 

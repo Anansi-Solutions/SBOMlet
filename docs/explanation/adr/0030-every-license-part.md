@@ -65,8 +65,11 @@ license only; an entry for the package accepts the whole package. Deny rules, st
 invalid `[[clarify]]` entries and conflicts still decide for the package.
 
 A `LicenseRef-` reference is part of the precise licenses, but its terms are not
-known. Beside a copyleft license it gets a verdict of its own, so suppressing or
-ignoring the copyleft does not silence the reference.
+known. Beside a copyleft license it gets the verdict it would get alone, unless a
+license rule accepts the whole expression. `GPL-3.0-only AND LicenseRef-Vendor`
+as a development dependency under `[dev_dependencies] handling = "ignore"` warns
+with the default `[unknown] handling = "warn"`. With `"fail"` it is `ok`, because
+the ignored scope turns the would-be failure of the reference into a pass too.
 
 The report and the notices show every part, as in `MPL-2.0 AND GPL
 (imprecise)` or `GPL-3.0-only (+ Custom License)`. CycloneDX lists the claims by

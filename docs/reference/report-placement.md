@@ -91,7 +91,9 @@ page states only where a package lands.
     carries a fail elsewhere. Either acceptance path renders identically here
     (a bullet naming the accepting/demoting rule and its reason); the
     declared-`network` reason names the demotion basis instead of a
-    `[[compatible]]` citation.
+    `[[compatible]]` citation. A package whose AGPL license stands beside an
+    unassessed `LicenseRef-` reference is not listed when the reference decides
+    the verdict; it has a Warnings row that names both.
   - **System copyleft accepted by policy** — one row per container, counting
     the system packages a `[[compatible]]` entry accepts there whose elected
     license is copyleft or whose license holds an imprecise copyleft family

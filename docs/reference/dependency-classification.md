@@ -260,7 +260,10 @@ A suppression or an ignored scope settles the copyleft obligation only. When the
 elected expression also requires a `LicenseRef-`/`DocumentRef-` reference, that
 reference gets the verdict it would get alone, from the license rules or the
 unknown lane, and it decides when it is the more severe one: `GPL-3.0-only AND
-LicenseRef-Vendor` in a suppressed workspace warns as `default:unknown`.
+LicenseRef-Vendor` in a suppressed workspace warns as `default:unknown`. An
+ignored scope also applies to the reference: under `[unknown] handling = "fail"`
+its would-be failure becomes `ok`, and the package passes. A license rule that
+accepts the whole expression, by any alternative, settles its references too.
 
 ### The imprecise-family lane
 
