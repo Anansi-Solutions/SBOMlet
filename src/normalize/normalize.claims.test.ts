@@ -1046,6 +1046,13 @@ describe("normalizeRaw — joined license names", () => {
     "MIT or Apache-2.0 & GPL 2",
     "MIT and/or Apache 2.0",
     "MIT and / or Apache 2.0",
+    "GPL-3.0 and MIT or MIT/Apache-2.0",
+    "MIT/Apache-2.0 or MIT and GPL-3.0",
+    "CC0/ISC or ISC",
+    "ISC or ISC/CC0",
+    "MIT or MIT/ISC",
+    "(GPL-3.0 and MIT or MIT)/ISC",
+    "(MIT)or(MIT), ISC",
   ])("%p says both that all apply and that one is chosen, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
@@ -1095,6 +1102,11 @@ describe("normalizeRaw — joined license names", () => {
     ["CC0/Zlib and Libpng License", "CC0-1.0 AND Zlib"],
     ["MIT/Zlib and Libpng License/CC0", "CC0-1.0 AND MIT AND Zlib"],
     ["GPL 2 or later/MIT", "GPL-2.0-or-later AND MIT"],
+    ["MIT/X11 or MIT", "MIT OR X11"],
+    ["X11/MIT or MIT", "MIT OR X11"],
+    ["MIT or X11/MIT", "MIT OR X11"],
+    ["MIT/X11 and ISC", "ISC AND X11"],
+    ["ISC and zlib/libpng and MIT", "ISC AND MIT AND Zlib"],
     ["MIT/GPL 2 or later", "GPL-2.0-or-later AND MIT"],
   ])("a listed name with a connective stays whole beside any other: %p is %p", (raw, expected) => {
     expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
@@ -1171,6 +1183,94 @@ describe("normalizeRaw — joined license names", () => {
     "MIT, Apache 2.0,",
   ])("%p lacks a name beside a connective, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test("a license on both sides hides no other license and no other kind of connective", () => {
+    const names = ["MIT", "ISC", "CC0", "ISC License", "Apache 2.0", "GPL 2 or later"];
+    const marks = [", ", "; ", "/", " & ", " and ", ", and "];
+    const connectives = [
+      ...marks.map((text) => ({ text, operator: "AND" })),
+      ...[" or ", ", or "].map((text) => ({ text, operator: "OR" })),
+    ];
+    const idOf = (name: string): string => normalizeRaw(asRawLicense(name)).expression!;
+    const pairs = names.flatMap((a) => names.map((b) => [a, b] as const));
+    const wrong = pairs.flatMap(([a, b]) =>
+      connectives.flatMap((first) =>
+        connectives.flatMap((second) =>
+          [
+            [a, b, a],
+            [a, b, b],
+            [b, b, a],
+          ].flatMap((parts) => {
+            const label = [parts[0], first.text, parts[1], second.text, parts[2]].join("");
+            const ids = parts.map((name) => idOf(name!));
+            const expected =
+              first.operator === second.operator
+                ? canonicalizeExpression(asRawLicense(ids.join(` ${first.operator} `)))
+                : null;
+            const { expression, source } = normalizeRaw(asRawLicense(label));
+            // SPDX itself says how `MIT and ISC or MIT` groups.
+            const isExpression = expression !== null && source === "generator";
+
+            return expression ===
+              (isExpression ? canonicalizeExpression(asRawLicense(label)) : expected)
+              ? []
+              : [{ label, expression }];
+          }),
+        ),
+      ),
+    );
+
+    expect(wrong).toEqual([]);
+  });
+
+  test.each([
+    "MIT, GPL-2.0, ...",
+    "MIT, Apache-2.0...",
+    "MIT/Apache-2.0...",
+    "MIT, Apache-2.0, etc.",
+    "MIT, Apache-2.0…",
+    "MIT, …",
+    "MIT, Apache-2.0, . . .",
+    "MIT, ..., ISC",
+    "MIT and Apache-2.0 ...",
+    "MIT or Apache 2.0...",
+    "(MIT, Apache-2.0, ...)",
+  ])("%p is a list cut off, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each([
+    ["MIT...", "MIT"],
+    ["MIT ...", "MIT"],
+    ["MIT, ...", "MIT"],
+    ["Apache License 2.0...", "Apache-2.0"],
+    ["MIT/X11...", "X11"],
+    ["MIT…", null],
+  ])("dots after the single name %p leave its reading, %p", (raw, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
+  });
+
+  test("an exception after a list belongs to the last license", () => {
+    expect(
+      widen(normalizeRaw(asRawLicense("GPL 2, LGPL 2.1 with Classpath exception")).expression),
+    ).toBe("GPL-2.0-only AND LGPL-2.1-only WITH Classpath-exception-2.0");
+  });
+
+  test("a label of eight names is read when they have sixteen parts, not when seventeen", () => {
+    const threeParts =
+      "Historical Permission Notice and Disclaimer - University of California, US export warning";
+    const joined = (twoParts: number, others: readonly string[]): NormalizeResult =>
+      normalizeRaw(
+        asRawLicense(
+          [...Array<string>(twoParts).fill("Zlib and Libpng License"), ...others].join("/"),
+        ),
+      );
+
+    expect(widen(joined(6, ["MIT", threeParts]).expression)).toBe(
+      "HPND-UC-export-US AND MIT AND Zlib",
+    );
+    expect(joined(7, [threeParts])).toEqual(UNKNOWN);
   });
 
   test.each([" and ", ", ", "/", "; ", " & "])(

@@ -605,7 +605,7 @@ export function readJoinedNames(label: string): NormalizeResult {
   const joined =
     label.length > MAX_LABEL_LENGTH
       ? undefined
-      : joinedLicenses(withoutEnclosingPair(label), (name) => readWhole(name).expression);
+      : joinedLicenses(withoutEnclosingPair(label), readWhole);
 
   if (joined === undefined) {
     return UNKNOWN_RESULT;
