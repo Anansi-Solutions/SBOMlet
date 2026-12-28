@@ -17,7 +17,7 @@ import {
   type ExpressionNode,
 } from "../normalize/expression";
 import { expressionInFamily } from "../normalize/family";
-import { normalizeRaw } from "../normalize/label/reader";
+import { readLabel } from "../normalize/label";
 import { electedOf, isBareConnective } from "./claims";
 
 /** True if a parseable SPDX expression elects a copyleft branch (defensive). */
@@ -74,22 +74,22 @@ function quickCheckClaims(claims: ReadonlyArray<LicenseClaim>): LicenseClaim[] {
  * must become a visible conflict, never be silently decided in either direction.
  */
 function claimAgreesWithAssessment(claim: LicenseClaim, assessed: CanonicalLicense): boolean {
-  const result = normalizeRaw(claim.raw);
+  const reading = readLabel(claim.raw);
 
-  if (result.expression !== null) {
-    if (canonicalizeExpression(result.expression) === canonicalizeExpression(assessed)) {
+  if (reading.kind === "license") {
+    if (canonicalizeExpression(reading.expression) === canonicalizeExpression(assessed)) {
       return true;
     }
 
     try {
-      return satisfies(result.expression, [assessed]);
+      return satisfies(reading.expression, [assessed]);
     } catch {
       return false; // compound/unparseable allowlist entry → fail closed
     }
   }
 
-  if (result.imprecise === true && result.impreciseFamily !== undefined) {
-    return expressionInFamily(assessed, result.impreciseFamily);
+  if (reading.kind === "family") {
+    return expressionInFamily(assessed, reading.family);
   }
 
   return false; // genuinely-unknown non-empty claim: a human must look
@@ -101,17 +101,16 @@ function claimAgreesWithAssessment(claim: LicenseClaim, assessed: CanonicalLicen
  * can offer.
  */
 function disagreeingLabel(claim: LicenseClaim): string {
-  const result = normalizeRaw(claim.raw);
+  const reading = readLabel(claim.raw);
 
-  if (result.expression !== null) {
-    return result.expression;
+  switch (reading.kind) {
+    case "license":
+      return reading.expression;
+    case "family":
+      return reading.family;
+    case "unrecognized":
+      return claim.raw.trim();
   }
-
-  if (result.imprecise === true && result.impreciseFamily !== undefined) {
-    return result.impreciseFamily;
-  }
-
-  return claim.raw.trim();
 }
 
 /**
@@ -210,15 +209,14 @@ export function applyScancodeAssessment(
     return base;
   }
 
-  const result = normalizeRaw(scancode.raw);
+  const reading = readLabel(scancode.raw);
 
-  if (result.expression !== null) {
-    return assessPrecise(result.expression, claims, base);
+  switch (reading.kind) {
+    case "license":
+      return assessPrecise(reading.expression, claims, base);
+    case "family":
+      return assessImprecise(reading.family, base);
+    case "unrecognized":
+      return base;
   }
-
-  if (result.imprecise === true && result.impreciseFamily !== undefined) {
-    return assessImprecise(result.impreciseFamily, base);
-  }
-
-  return base;
 }

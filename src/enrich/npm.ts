@@ -18,7 +18,7 @@
  * (compute-gcd, memorystream, svg-tags, the validate.io-* family - all MIT there, nothing at the
  * top level), so the version block must cover the legacy shapes too or they become false negatives.
  *
- * Returns ONLY the RAW string + a `via` tag - never parse/correct (normalizeRaw is the single SPDX
+ * Returns ONLY the RAW string + a `via` tag - never parse/correct (readLabel is the single SPDX
  * resolution authority downstream). Returns null when no license is found anywhere. A malformed
  * packument narrows to null, never a throw (ASVS V5 boundary).
  */

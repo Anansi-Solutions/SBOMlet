@@ -7,9 +7,9 @@ import satisfies from "spdx-satisfies";
 
 import { canonicalizeExpression, leafIds, type ExpressionNode } from "../normalize/expression";
 import { expressionInFamily } from "../normalize/family";
-import { normalizeRaw } from "../normalize/label/reader";
+import { readLabel } from "../normalize/label";
 import { matchesPackage } from "../selectors/match";
-import { electedOf } from "./claims";
+import { electedOf, familiesNamedBy } from "./claims";
 import { DETECTED_LANES, type DetectedSignal, type ObservedSignal } from "./signals";
 import type {
   CanonicalLicense,
@@ -105,7 +105,7 @@ function unaccountedMember(
   // raw side where folding belongs).
   const recordedCanonical = new Set(recorded.map((value) => canonicalizeExpression(value)));
   const recordedRaw = new Set(recorded.map(rawFold));
-  const recordedFamilies = new Set(recorded.map((value) => normalizeRaw(value).impreciseFamily));
+  const recordedFamilies = new Set(familiesNamedBy(recorded.map(readLabel)));
   const isRecorded = (value: RawLicense): boolean =>
     recordedCanonical.has(canonicalizeExpression(value)) || recordedRaw.has(rawFold(value));
 
@@ -114,16 +114,16 @@ function unaccountedMember(
       continue;
     }
 
-    const read = normalizeRaw(member);
+    const reading = readLabel(member);
 
-    if (read.expression === null) {
-      const family = read.impreciseFamily;
+    // No license and no family: a proprietary/UNLICENSED marker or other genuinely-unknown claim
+    // not recorded in `detected`. It contradicts a permissive assertion - fail closed.
+    if (reading.kind === "unrecognized") {
+      return member;
+    }
 
-      // No family at all: a proprietary/UNLICENSED marker or other genuinely-unknown claim not
-      // recorded in `detected`. It contradicts a permissive assertion - fail closed.
-      if (family === undefined) {
-        return member;
-      }
+    if (reading.kind === "family") {
+      const { family } = reading;
 
       // A family label is accounted only when the entry recorded that family or the assertion falls
       // within it; otherwise the appended family obligation is unaccounted.
@@ -134,7 +134,7 @@ function unaccountedMember(
       continue;
     }
 
-    if (!accountsFor(expression, read.expression)) {
+    if (!accountsFor(expression, reading.expression)) {
       return member;
     }
   }

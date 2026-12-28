@@ -136,10 +136,9 @@ The module graph is fully acyclic, so `no-circular` is enforced at error.
 
 Getting there meant untangling one genuine runtime cycle and several type-only
 ones. The runtime cycle used to couple `policy` and `normalize` into a single
-unit: `statedLicense` and `EVERYWHERE_SCOPE` were the value imports that closed
-the loop through the schema and the package matcher. Both now live in leaf
-modules — `EVERYWHERE_SCOPE` in `selectors/match`, `statedLicense` in
-`policy/statedLicense` — that either side imports without importing the other.
+unit, through the policy schema and the package matcher. The matcher now lives in
+`selectors` and the code that combines claims in `findings`, and `normalize`
+imports only the foundation.
 
 The rest were type-only: dependency-cruiser counts an `import type` as an edge
 even though TypeScript erases it at compile time, so none was a runtime cycle,

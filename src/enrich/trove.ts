@@ -8,7 +8,7 @@
  *
  * This map is the PyPI resolver's Layer 3, consulted only after `info.license_expression` and
  * `info.license` fail. Resolvers return the RAW SPDX string from this map; they never parse it
- * - normalizeRaw owns resolution downstream (the single SPDX resolution path).
+ * - readLabel owns resolution downstream (the single SPDX resolution path).
  *
  * AMBIGUITY: the broad "BSD License", "Apache Software License" and versionless LGPL classifiers do
  * NOT carry a precise SPDX id ("BSD License" could be 2- or 3-Clause). They are

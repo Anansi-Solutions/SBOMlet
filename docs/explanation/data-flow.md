@@ -293,7 +293,7 @@ Source: `enrich/assess.ts` (`assessPackages`, `scanFullSet`, `replayMemo`),
 `annotateFindings` runs unconditionally, even with no policy loaded, and attaches
 one [`LicenseFinding`](../glossary.md#license-finding) to every package,
 including the packages with no claims at all. For each package it runs every raw
-claim string through `normalizeRaw`. A string over 500 characters is license text
+claim string through `readLabel`. A string over 500 characters is license text
 rather than a name: it is unknown unless it is an SPDX expression, which may have
 up to 5,000. A registry key in front of the name (`License :: OSI Approved ::`,
 `license:`, `license=`, `SPDX-License-Identifier:`) is dropped. A label
@@ -304,7 +304,7 @@ that family. A parenthetical that only qualifies the name (`GPL 2.0 (or later)`,
 `BSD (3 clause)`) is read with it, if need be without a `license` that ends the
 name (`BSD License (3-clause)`). A name followed by a web address (`MIT License:
 https://opensource.org/licenses/MIT`) is read like a name and its
-parenthetical. Otherwise `normalizeRaw` tries, in order:
+parenthetical. Otherwise `readLabel` tries, in order:
 
 1. an exact SPDX parse, kept verbatim;
 2. an exact lookup in the few names this project adds

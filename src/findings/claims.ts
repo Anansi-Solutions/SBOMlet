@@ -21,7 +21,7 @@ import {
   type ExpressionNode,
 } from "../normalize/expression";
 import { COULD_BE_COPYLEFT_FAMILIES, coversFamily } from "../normalize/family";
-import { normalizeRaw, type NormalizeResult } from "../normalize/label/reader";
+import { readLabel, type LabelReading } from "../normalize/label";
 
 /**
  * Bare SPDX CONNECTIVE tokens. syft tokenizes a compound license ("GPL-2.0-only AND MIT") into
@@ -81,17 +81,17 @@ export function findingFromClaims(
     return UNKNOWN_FINDING;
   }
 
-  const results = distinct.map((c) => normalizeRaw(c.raw));
-  // A genuinely-unknown claim is expression null AND not imprecise (an imprecise family is its own
-  // present-but-needs-clarify lane, never an "unrecognized token"). Pair each genuinely-unknown
-  // result with its trimmed raw so the finding can surface the faithful token.
+  const readings = distinct.map((c) => readLabel(c.raw));
+  // An imprecise family is its own present-but-needs-clarify lane, never an "unrecognized token".
+  // Pair each unrecognized claim with its trimmed raw so the finding can surface the faithful
+  // token.
   const unknownTokens = distinct
-    .map((c, i) => ({ raw: c.raw.trim(), result: results[i]! }))
-    .filter(({ result }) => result.expression === null && result.imprecise !== true)
+    .map((c, i) => ({ raw: c.raw.trim(), reading: readings[i]! }))
+    .filter(({ reading }) => reading.kind === "unrecognized")
     .map(({ raw }) => raw)
     .filter((raw) => raw !== "");
 
-  const known = combineKnown(results);
+  const known = combineKnown(readings);
 
   if (unknownTokens.length === 0 || known === UNKNOWN_FINDING) {
     return known;
@@ -118,26 +118,26 @@ function unknownAsAWhole(known: LicenseFinding): LicenseFinding {
 }
 
 /** The distinct families the labels name without a version, sorted. */
-export function familiesNamedBy(results: ReadonlyArray<NormalizeResult>): LicenseFamily[] {
-  return [...new Set(results.flatMap((r) => r.impreciseFamily ?? []))].sort(compareCodeUnits);
+export function familiesNamedBy(readings: ReadonlyArray<LabelReading>): LicenseFamily[] {
+  const families = readings.flatMap((r) => (r.kind === "family" ? [r.family] : []));
+
+  return [...new Set(families)].sort(compareCodeUnits);
 }
 
 /**
- * Combine every KNOWN part of a result set into one finding: the precise expressions joined by AND,
- * plus each imprecise family they do not cover. A bare `GPL` beside `GPL-3.0-only` states the same
- * license less precisely. The result is the same for every claim order. Genuinely-unknown results
- * (expression null AND not imprecise) are skipped; without a known part the result is
- * UNKNOWN_FINDING itself.
+ * Combine every KNOWN part of the claims' readings into one finding: the precise expressions joined
+ * by AND, plus each imprecise family they do not cover. A bare `GPL` beside `GPL-3.0-only` states
+ * the same license less precisely. The result is the same for every claim order. Unrecognized
+ * readings are skipped; without a known part the result is UNKNOWN_FINDING itself.
  */
-function combineKnown(results: ReadonlyArray<NormalizeResult>): LicenseFinding {
-  const preciseExpressions = results
-    .map((r) => r.expression)
-    .filter((expression): expression is CanonicalLicense => expression !== null);
-  const confidence = results.some((r) => r.source === "named") ? "named" : "exact";
+function combineKnown(readings: ReadonlyArray<LabelReading>): LicenseFinding {
+  const licenses = readings.filter((r) => r.kind === "license");
+  const preciseExpressions = licenses.map((r) => r.expression);
+  const confidence = licenses.some((r) => r.statedAs === "name") ? "named" : "exact";
   const precise =
     preciseExpressions.length === 0 ? undefined : combinePrecise(preciseExpressions, confidence);
   const expression = precise?.expression ?? null;
-  const families = familiesNamedBy(results).filter(
+  const families = familiesNamedBy(readings).filter(
     (family) => expression === null || !coversFamily(expression, family),
   );
   const impreciseFamily = leadingFamily(families);

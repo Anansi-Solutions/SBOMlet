@@ -14,7 +14,7 @@ import {
   type RawLicense,
 } from "../model/dependencies";
 import { coversFamily } from "../normalize/family";
-import { normalizeRaw } from "../normalize/label/reader";
+import { readLabel } from "../normalize/label";
 import { familiesNamedBy } from "./claims";
 
 /**
@@ -70,9 +70,9 @@ function rawSignalValues(claims: ReadonlyArray<LicenseClaim>): RawLicense[] {
 
 /** True when this claim on its own normalizes to the family token. */
 function yieldsFamily(claim: LicenseClaim, family: LicenseFamily): boolean {
-  const result = normalizeRaw(claim.raw);
+  const reading = readLabel(claim.raw);
 
-  return result.imprecise === true && result.impreciseFamily === family;
+  return reading.kind === "family" && reading.family === family;
 }
 
 /** One lane's view: its own claims, plus each family token a claim of that lane yields. */
@@ -108,7 +108,7 @@ function familiesBehind(
     return families;
   }
 
-  const covered = familiesNamedBy(claims.map((c) => normalizeRaw(c.raw))).filter((family) =>
+  const covered = familiesNamedBy(claims.map((c) => readLabel(c.raw))).filter((family) =>
     coversFamily(expression, family),
   );
 
@@ -137,7 +137,7 @@ export function observedSignalBySource(
 }
 
 /**
- * Every observed per-claim normalized PRECISE expression. Runs normalizeRaw over each claim and
+ * Every observed per-claim normalized PRECISE expression. Runs readLabel over each claim and
  * collects the non-null precise results, deduped and sorted by compareCodeUnits. Genuinely-unknown
  * and imprecise-family claims contribute nothing (no precise license to deny). The deny terminal
  * consults this set so a denied claim is seen however the claims combine. Empty → caller omits the
@@ -149,10 +149,10 @@ export function observedExpressions(
   const seen = new Set<CanonicalLicense>();
 
   for (const c of claims) {
-    const precise = normalizeRaw(c.raw).expression;
+    const reading = readLabel(c.raw);
 
-    if (precise !== null) {
-      seen.add(precise);
+    if (reading.kind === "license") {
+      seen.add(reading.expression);
     }
   }
 

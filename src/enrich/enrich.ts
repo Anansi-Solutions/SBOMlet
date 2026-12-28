@@ -17,7 +17,7 @@
  * enrichment is a stale condition - the purl is returned in `staleUnknowns` so the gate can map it
  * to exit 2. A fetch stubbed to throw proves check is hermetic against the committed cache.
  *
- * The appended claim flows through the SAME normalizeRaw as a generator claim (it is just another
+ * The appended claim flows through the SAME readLabel as a generator claim (it is just another
  * claim), so `clarify > registry > generator` precedence holds for free via annotateFindings
  * downstream. The input model is never mutated: new entries are produced via object spread, like
  * annotateFindings.
@@ -33,7 +33,7 @@ import {
   type Purl,
   type RawLicense,
 } from "../model/dependencies";
-import { normalizeRaw } from "../normalize/label/reader";
+import { readLabel } from "../normalize/label";
 import { writeArtifact } from "../pipeline/paths";
 import { getEntry, putEntry, readCache, serializeCache, type CacheEntry } from "./cache";
 import { fetchGithubLicense, fetchJsonOr404, mapLimit } from "./fetch";
@@ -138,7 +138,7 @@ function needsEnrichment(entry: PackageEntry): boolean {
     return true;
   }
 
-  return distinct.some((c) => normalizeRaw(c.raw).expression === null);
+  return distinct.some((c) => readLabel(c.raw).kind !== "license");
 }
 
 /** The npm packument URL: the decoded scoped name re-encoded for the path. */

@@ -872,7 +872,7 @@ export async function buildOutputs(opts: GenerateOptions): Promise<BuiltOutputs>
   const graphTargets = checkedDependencyGraphTargets(model, inputs);
 
   // ENRICH stage - runs BEFORE annotate so an appended source:"registry" claim flows through the
-  // SAME normalizeRaw as a generator claim (one SPDX path), and clarify > registry > generator
+  // SAME readLabel as a generator claim (one SPDX path), and clarify > registry > generator
   // precedence holds for free. generate may fetch on a cache miss and write the committed cache;
   // check NEVER fetches or writes - a miss-needing-enrichment surfaces as a stale unknown (exit 2).
   const mode = opts.mode ?? "check";

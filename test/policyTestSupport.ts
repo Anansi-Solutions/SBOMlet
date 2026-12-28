@@ -220,7 +220,7 @@ export interface PackageSpec {
 
 /**
  * Hand-built CanonicalDependencies literal (merge.test.ts idiom). The claim `kind`
- * is inert in normalization — only `raw` flows through normalizeRaw — so a
+ * is inert in normalization — only `raw` flows through readLabel — so a
  * cosmetic heuristic is enough here.
  */
 export function makeModel(specs: ReadonlyArray<PackageSpec>): CanonicalDependencies {

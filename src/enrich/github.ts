@@ -11,8 +11,8 @@
  * branch is invalid. See {@link githubRepoFor} for the segment-count mapping.
  *
  * Like pypi.ts/npm.ts the resolver returns ONLY the RAW string (+ a `via` tag and the raw-LICENSE
- * `downloadUrl`) - it NEVER parses/corrects; normalizeRaw is the single SPDX authority downstream.
- * A NOASSERTION/null spdx_id or a malformed body → null (a DEFINITIVE no-license answer, distinct
+ * `downloadUrl`) - it NEVER parses/corrects; readLabel is the single SPDX authority downstream. A
+ * NOASSERTION/null spdx_id or a malformed body → null (a DEFINITIVE no-license answer, distinct
  * from a retrieval failure, which the orchestrator surfaces loudly). The resolver does NOT fetch
  * - it consumes an already-fetched body (the pypi/npm contract); fetch wiring + ordered-ref
  * fallback live in enrich.ts.

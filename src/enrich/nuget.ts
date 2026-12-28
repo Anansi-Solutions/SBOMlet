@@ -61,7 +61,7 @@ export interface NugetResolution {
 /**
  * Resolve a raw license from a NuGet catalogEntry document - the pure four-class metadata ladder
  * (the pypi.ts shape: narrow-first, null never throw). Each class maps to an HONEST outcome; this
- * module never guesses, and normalizeRaw downstream stays the single SPDX resolution authority:
+ * module never guesses, and readLabel downstream stays the single SPDX resolution authority:
  *
  *   1. `licenseExpression` non-empty → the expression verbatim, HIGH.
  *   2. `licenseFile` present (embedded file) → NULL. The license TEXT lives inside the nupkg, out

@@ -361,9 +361,9 @@ export interface LicenseFinding {
   /**
    * The SET of EVERY observed per-claim normalized PRECISE expression (deny must see every observed
    * claim, not only the lossy COMBINED expression). Produced by annotateFindings by running
-   * normalizeRaw over each license claim and collecting the non-null precise results (deduped,
-   * sorted by {@link compareCodeUnits}). Genuinely-unknown and imprecise-family claims contribute
-   * nothing (they carry no precise license to deny).
+   * readLabel over each license claim and collecting the non-null precise results (deduped, sorted
+   * by {@link compareCodeUnits}). Genuinely-unknown and imprecise-family claims contribute nothing
+   * (they carry no precise license to deny).
    *
    * WHY: combining simplifies the claims, and an override replaces the result. The deny terminal
    * also consults THIS set, which keeps each claim as stated: if ANY observed precise expression is
