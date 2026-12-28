@@ -79,16 +79,19 @@ parentheses, resolves when both stand for the same license and is unknown when
 they stand for two.
 
 An exception after "with" is attached to its license only when the text is the
-name of one registered exception and nothing more. "GPL 2 with Classpath
-Exception, CC0" is unknown, because reading only the exception would hide CC0.
+name of one registered exception, its words in their order and no others among
+them. A leading "the" or "GNU", a trailing "license" and the word "version" make
+no difference. "GPL 2 with Classpath Exception, CC0" is unknown, because reading
+only the exception would hide CC0. For the same reason a family such as "BSD" is
+not the answer when the label also names another license ("BSD-style, CC0").
 
 A label no step reads as a whole may join names by the word "and" or "or", such
-as "MIT and Apache 2.0". It resolves when it uses only one of the two words and
-every part names a precise license on its own; otherwise it is unknown. "or" is
-read as `OR` and "and" as `AND`. Some packages write "and" where they offer a
-choice. Reading it as both licenses drops no obligation, and a `[[clarify]]`
-entry can state the choice. "/" and "," are not read this way, because they are
-written both for a choice and for a list.
+as "MIT and Apache 2.0". It resolves when it uses only one of the two words,
+joins at most eight names, and every part names a precise license on its own;
+otherwise it is unknown. "or" is read as `OR` and "and" as `AND`. Some packages
+write "and" where they offer a choice. Reading it as both licenses drops no
+obligation, and a `[[clarify]]` entry can state the choice. "/" and "," are not
+read this way, because they are written both for a choice and for a list.
 
 A listed name that could mean two licenses, or states a term its license does not
 carry, is left out by hand, with a reason. Tests find most such names. The

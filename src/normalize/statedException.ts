@@ -30,8 +30,16 @@ const VERSION_TOKEN = /^v?(\d+(?:\.\d+)*)$/;
  */
 const LABEL_TOKEN = /[a-z0-9]+(?:\.\d+)*|[^\s\-_,."'“”‘’();:]/gu;
 
-/** Words that add nothing to the name of an exception, wherever they stand in it. */
-const EMPTY_WORDS: ReadonlySet<string> = new Set(["exception", "exceptions", "version", "v"]);
+/**
+ * A mark that ends a name, so that what follows it is something else: `linking exception, GPL-3.0`.
+ * The dot of a version or at the very end is none.
+ */
+const LIST_MARK = /[,;:()]|\.(?!\d|\s*$)/;
+
+/** True when `phrase` holds a mark that no name of an exception has. */
+export function holdsListMark(phrase: string): boolean {
+  return LIST_MARK.test(phrase);
+}
 
 /** A version token without its `v` and trailing `.0` (`v2.0` is 2), or undefined for a word. */
 function versionOf(token: string): string | undefined {
@@ -59,51 +67,63 @@ export function registeredExceptionTerms(id: string): RegisteredExceptionTerms {
   return version === undefined ? { words } : { words, version };
 }
 
-const wordsKey = (words: readonly string[]): string => [...words].sort().join(" ");
+/**
+ * The phrases that name the exception `id`, as {@link phraseKey} writes them. With its version:
+ * `classpath exception 2`, `classpath 2 exception`, `classpath 2` and the id itself; without it:
+ * `classpath exception` and `classpath`.
+ */
+function phrasesNaming(id: string): ReadonlySet<string> {
+  const { words, version } = registeredExceptionTerms(id);
+  const name = words.join(" ");
+  const own = id.toLowerCase().split("-").map(withoutTrailingZeros);
+  const unversioned = [`${name} exception`, name, own.filter((word) => word !== version).join(" ")];
+  const versioned = [`${name} exception ${version}`, `${name} ${version} exception`];
 
-const REGISTERED_EXCEPTIONS = [...new Set(CANONICAL_EXCEPTION_ID.values())].map((id) => ({
-  id,
-  ...registeredExceptionTerms(id),
-}));
+  return new Set(
+    version === undefined
+      ? unversioned
+      : [...unversioned, ...versioned, `${name} ${version}`, own.join(" ")],
+  );
+}
 
-/** How many registered ids share each set of words: two for gcc (2.0 and 3.1), one for llvm. */
-const IDS_SHARING_WORDS = REGISTERED_EXCEPTIONS.reduce(
-  (counts, { words }) => counts.set(wordsKey(words), (counts.get(wordsKey(words)) ?? 0) + 1),
-  new Map<string, number>(),
-);
+/** Every phrase that names a registered exception, with the ids it can stand for. */
+const IDS_BY_PHRASE = [...new Set(CANONICAL_EXCEPTION_ID.values())].reduce((byPhrase, id) => {
+  for (const phrase of phrasesNaming(id)) {
+    byPhrase.set(phrase, [...(byPhrase.get(phrase) ?? []), id]);
+  }
+
+  return byPhrase;
+}, new Map<string, readonly string[]>());
 
 /**
- * The words and versions of an exception's name, without a leading `the`, a trailing `license` and
- * the words that add nothing.
+ * The words of `phrase` in their order, without a leading `the`, a trailing `license` and the
+ * `version` before a number. `the Classpath Exceptions v2.0` is `classpath exception 2`.
  */
-function exceptionWords(phrase: string): readonly string[] {
-  const tokens = Array.from(phrase.toLowerCase().matchAll(LABEL_TOKEN), ([token]) => token);
-  const start = tokens[0] === "the" ? 1 : 0;
-  const end = /^licen[cs]e$/.test(tokens.at(-1) ?? "") ? -1 : undefined;
-
-  return tokens
-    .slice(start, end)
-    .filter((token) => !EMPTY_WORDS.has(token))
-    .map((token) => versionOf(token) ?? token);
+function phraseKey(phrase: string): string {
+  return Array.from(
+    phrase.toLowerCase().matchAll(LABEL_TOKEN),
+    ([token]) => versionOf(token) ?? token,
+  )
+    .join(" ")
+    .replace(/^the /, "")
+    .replace(/ licen[cs]e$/, "")
+    .replace(/\bexceptions\b/g, "exception")
+    .replace(/\bv(?:ersion)? (?=\d)/g, "");
 }
 
 /**
  * The one registered exception id whose name `phrase` is, or undefined when it is none or could be
- * several. The phrase must hold the id's words and no others, but for a leading `GNU`. Without a
- * version it is an id only when no other id has its words, so an unversioned GCC exception is
- * neither GCC-exception-2.0 nor GCC-exception-3.1.
+ * several: an unversioned GCC exception is neither GCC-exception-2.0 nor GCC-exception-3.1. The
+ * words must stand in the order of the name with no others among them, but for a leading `GNU`.
  */
 export function registeredExceptionNamedBy(phrase: string): string | undefined {
-  const words = exceptionWords(phrase);
-  const spellings = [words, words[0] === "gnu" ? words.slice(1) : words].map(wordsKey);
-  const matches = REGISTERED_EXCEPTIONS.filter(({ words: idWords, version }) => {
-    const unversioned = wordsKey(idWords);
+  if (holdsListMark(phrase)) {
+    return undefined;
+  }
 
-    return (
-      (version !== undefined && spellings.includes(wordsKey([...idWords, version]))) ||
-      (spellings.includes(unversioned) && IDS_SHARING_WORDS.get(unversioned) === 1)
-    );
-  });
+  const key = phraseKey(phrase);
+  const [id, ...others] =
+    IDS_BY_PHRASE.get(key) ?? IDS_BY_PHRASE.get(key.replace(/^gnu /, "")) ?? [];
 
-  return matches.length === 1 ? matches[0]!.id : undefined;
+  return others.length === 0 ? id : undefined;
 }

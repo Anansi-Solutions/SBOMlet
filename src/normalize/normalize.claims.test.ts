@@ -618,9 +618,10 @@ describe("normalizeRaw — text after a stated exception", () => {
   test.each([
     "GPLv2 with the GNU Classpath Exception",
     "GPLv2 with Classpath Exceptions",
-    "GPLv2 with Classpath Exception, version 2.0",
-    "GPLv2 with Classpath Exception (v2.0)",
+    "GPLv2 with Classpath Exception version 2.0",
+    "GPLv2 with Classpath Exception v2.0",
     "GPLv2 with Classpath 2.0 Exception",
+    "GPLv2 with Classpath Exception.",
     "GPLv2 with Classpath Exception License",
     "GPLv2 (with Classpath Exception)",
   ])("%p names the Classpath exception and nothing more", (raw) => {
@@ -628,6 +629,85 @@ describe("normalizeRaw — text after a stated exception", () => {
       expression: canon("GPL-2.0-only WITH Classpath-exception-2.0"),
       source: "named",
     });
+  });
+
+  /** The label a mark makes of two texts: `a, b`, `a (b)`, or `a b` for a space. */
+  const markedWith = (mark: string, first: string, second: string): string =>
+    mark === "(" ? `${first} (${second})` : `${first}${mark.trim()} ${second}`;
+  const MARKS = [",", ";", ":", ".", " ", "("];
+
+  test.each([...CANONICAL_EXCEPTION_ID.values()])(
+    "the words of %p apart from each other do not name it",
+    (id) => {
+      const { words } = registeredExceptionTerms(id);
+      const unversioned = id.toLowerCase().replace(/-\d+\.\d+(?=-|$)/, "");
+
+      const phrases = words.slice(1).flatMap((_, at) => {
+        const before = words.slice(0, at + 1).join(" ");
+        const after = words.slice(at + 1).join(" ");
+
+        return MARKS.flatMap((mark) => [
+          markedWith(mark, `${before} exception`, after),
+          markedWith(mark, `${after} exception`, before),
+        ]);
+      });
+
+      for (const phrase of phrases.filter((p) => p.replaceAll(" ", "-") !== unversioned)) {
+        expect(normalizeRaw(asRawLicense(`GPL 2 with ${phrase}`))).toEqual(UNKNOWN);
+      }
+    },
+  );
+
+  test.each([...CANONICAL_EXCEPTION_ID.values()])(
+    "no license beside %p is hidden, whatever mark sets it apart",
+    (id) => {
+      const seconds = [...SECOND_LICENSES.map(([name]) => name), "GPL-3.0", "LGPL-3.0"];
+
+      for (const license of ["GPL 2", "Apache 2.0", "MIT", "GPL"]) {
+        for (const second of [...seconds, "OpenSSL", "Apache 2.0"]) {
+          for (const mark of MARKS) {
+            const stated = `${license} with ${id.replaceAll("-", " ")}`;
+
+            expect(normalizeRaw(asRawLicense(markedWith(mark, stated, second)))).toEqual(UNKNOWN);
+          }
+        }
+      }
+    },
+  );
+
+  test.each([
+    "GPL-2.0 with linking exception, GPL-3.0",
+    "LGPL-2.1 with linking exception, GPL-3.0",
+    "Apache-2.0 with linking exception; LGPL-3.0",
+    "MIT with linking exception, GPL-3.0",
+    "GPL-2.0 with linking exception (GPL-3.0)",
+    "GPL-2.0 with linking exception. GPL-3.0",
+    "GPL-2.0 with linking exception\nGPL-3.0",
+    "GPL-2.0 with linking exception GPL-3.0",
+    "GPL 2 with linking source exception, GPL 3",
+    "GPL 2 with font exception, PS or PDF",
+    "GPL 2 with cryptsetup exception, OpenSSL",
+    "GPL 2 with Classpath Exception, version 2.0",
+    "GPL 2 with Classpath Exception (v2.0)",
+  ])("%p is a list, not the name of one exception", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each([
+    "Apache 2.0 with GPL",
+    "Apache 2.0 with AGPL",
+    "BSD 3-Clause with GPL",
+    "GPL with Classpath exception and CC0",
+    "Apache License with GPL 3 dependencies",
+    "BSD with GPL parts",
+    "Apache 2.0 with GPL LLVM exception",
+    "GPL 2 with MIT Classpath exception",
+    "GPL 2 with Apache 2.0 Classpath exception",
+    "GPL 2 with foo CC0 exception",
+    "GPL 2 with foo LicenseRef-Example exception",
+    "GPL 2 with OpenSSL exception",
+  ])("%p names a second license or family after its with, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
   test.each([
@@ -677,6 +757,10 @@ describe("normalizeRaw — text after a hedged family", () => {
     "BSD-style with CC0",
     "BSD-like (CC0)",
     "CC0 (BSD-like)",
+    "BSD style SSPL-1.0",
+    "CC0 BSD-like",
+    "BSD (modified) CC0",
+    "AMPAS BSD-Style License SSPL",
   ])("%p names a second license, so it is not the BSD family", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
@@ -686,6 +770,9 @@ describe("normalizeRaw — text after a hedged family", () => {
     ["GPL-style, version 2", "GPL"],
     ["BSD-style (see LICENSE)", "BSD"],
     ["BSD-like (BSD-3-Clause)", "BSD"],
+    ["Affero General Public License v3 (modified)", "AGPL"],
+    ["GNU Lesser General Public License v3 (modified)", "LGPL"],
+    ["AMPAS BSD-Style License", "BSD"],
   ] as const)("%p names no other license than the %p family", (raw, family) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual({
       ...UNKNOWN,
@@ -710,6 +797,9 @@ describe("normalizeRaw — license names joined by and or or", () => {
     ["MIT or BSD 3-Clause or Apache 2.0", "Apache-2.0 OR BSD-3-Clause OR MIT"],
     ["zlib and Boost", "BSL-1.0 AND Zlib"],
     ["zlib and libpng", "Libpng AND Zlib"],
+    ["Zlib and Libpng License and MIT", "Libpng AND MIT AND Zlib"],
+    ["(MIT and Apache 2.0)", "Apache-2.0 AND MIT"],
+    ["(MIT) or (Apache 2.0)", "Apache-2.0 OR MIT"],
     ["MIT and CMU License", "MIT AND MIT-CMU"],
     ["GPL 2 and LGPL 2.1 (or later)", "GPL-2.0-only AND LGPL-2.1-or-later"],
     ["MIT, and Apache 2.0", "Apache-2.0 AND MIT"],
@@ -797,6 +887,19 @@ describe("normalizeRaw — license names joined by and or or", () => {
     "MIT and/or Apache 2.0",
   ])("%p is joined by a mark, not by a word, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each([
+    "MIT OR (Apache-2.0",
+    "(MIT and Apache 2.0",
+    "MIT and Apache 2.0)",
+    "(MIT and Apache 2.0) and (CC0",
+  ])("%p leaves a parenthesis open, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test("a comma inside a listed name is no separator", () => {
+    expect(widen(normalizeRaw(asRawLicense("Intel, BSD")).expression)).toBe("BSD-3-Clause-acpica");
   });
 
   test.each(["and", "or", "MIT and", "and MIT", "MIT and and Apache 2.0"])(

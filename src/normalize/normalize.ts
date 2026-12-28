@@ -44,8 +44,14 @@ import {
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense, namesSomethingElse } from "./labelGuards";
 import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licenseAddress";
-import { excludedNameOf, foldLicenseName, ownNameOf, publishedNameOf } from "./licenseNames";
-import { registeredExceptionNamedBy, statesException } from "./statedException";
+import {
+  excludedNameOf,
+  foldLicenseName,
+  isHedgedName,
+  ownNameOf,
+  publishedNameOf,
+} from "./licenseNames";
+import { holdsListMark, registeredExceptionNamedBy, statesException } from "./statedException";
 import { withoutTrailingZeros } from "./version";
 
 /**
@@ -102,7 +108,10 @@ const OR_LATER_GRANT = /\w\+|\bor[\s-]+(?:any[\s-]+)?(?:later|greater)\b/i;
 /**
  * An exception no registered id names: words that end in `exception` and any version, or one word.
  */
-const UNREGISTERED_EXCEPTION = /^(?:.*\bexceptions?\b[\s\-,v]*(?:version\s*)?[\d.]*|\W*\w+\W*)$/i;
+const UNREGISTERED_EXCEPTION = /^(?:.*\bexceptions?\b[\s\-v]*(?:version\s*)?[\d.]*|\W*\w+\W*)$/i;
+
+/** The most words a phrase beside a license is searched for other licenses; longer is prose. */
+const MAX_PHRASE_WORDS = 40;
 
 /** The connector that sets a label's exception apart from its license: `with`, `w/`. */
 const EXCEPTION_CONNECTOR = /\bwith\b|\bw\//i;
@@ -256,54 +265,116 @@ export function keepsStatedTerms(label: string, license: string): boolean {
   return [...statedTerms(label)].every((term) => kept.has(term));
 }
 
-/**
- * A hedged label is the one imprecise family it names (`BSD-like`), else unknown: `MIT-like`,
- * `BSD-like and CC0`.
- */
-function hedgedResult(label: string): NormalizeResult {
-  if (namesSomethingElse(label)) {
-    return UNKNOWN_RESULT;
+/** What `text` is in the names alone, whatever the guards say of it, or undefined for no name. */
+function listedReading(text: string): NormalizeResult | undefined {
+  const family = bareFamilyOf(text);
+  const excluded = excludedNameOf(text);
+
+  if (family !== undefined || excluded !== undefined) {
+    return familyResult(family ?? excluded?.family);
   }
 
+  const expression = (ownNameOf(text) ?? publishedNameOf(text))?.expression;
+
+  return expression === undefined ? exactExpression(text) : { expression, source: "named" };
+}
+
+/** True when `reading` is `family` or a license of it. */
+function isWithinFamily(reading: NormalizeResult, family: LicenseFamily): boolean {
+  return reading.expression === null
+    ? reading.impreciseFamily === family
+    : expressionInFamily(reading.expression, family);
+}
+
+/**
+ * True when some words of `text` in a row name a license or family, other than `family` and its
+ * licenses: `foo CC0 exception` does. The longest name at each word counts, so the GPL inside the
+ * full name of the AGPL is no other license.
+ */
+function namesLicenseBeside(text: string, family?: LicenseFamily): boolean {
+  const words = text.split(/[\s\-_,;:()"']+/).filter((word) => word !== "");
+
+  if (words.length > MAX_PHRASE_WORDS || /\b(?:LicenseRef|DocumentRef)-/i.test(text)) {
+    return true;
+  }
+
+  let start = 0;
+
+  while (start < words.length) {
+    const from = start;
+    const ends = words.slice(from).map((_, at) => words.length - at);
+    const readings = ends.map((end) => listedReading(words.slice(from, end).join(" ")));
+    const longest = readings.findIndex((reading) => reading !== undefined);
+    const reading = readings[longest];
+
+    if (reading !== undefined && (family === undefined || !isWithinFamily(reading, family))) {
+      return true;
+    }
+
+    start = ends[longest] ?? start + 1;
+  }
+
+  return false;
+}
+
+/**
+ * A hedged label is the one imprecise family it names (`BSD-like`), else unknown: `MIT-like`,
+ * `BSD-like and CC0`, `CC0 BSD-like`. The AMPAS of the published `AMPAS BSD-Style License` is no
+ * second license.
+ */
+function hedgedResult(label: string): NormalizeResult {
   const [family, ...others] = statedFamilies(label);
   const imprecise =
     others.length === 0 && family !== undefined ? HEDGEABLE_FAMILY.get(family) : undefined;
+  const hidesLicense =
+    namesSomethingElse(label) || (!isHedgedName(label) && namesLicenseBeside(label, imprecise));
 
-  return familyResult(imprecise);
+  return hidesLicense ? UNKNOWN_RESULT : familyResult(imprecise);
+}
+
+/** The two sides of the `with` of a label, or undefined when it has none. */
+function splitAtException(label: string): readonly [license: string, phrase: string] | undefined {
+  const connector = EXCEPTION_CONNECTOR.exec(label);
+
+  if (connector === null) {
+    return undefined;
+  }
+
+  const license = label.slice(0, connector.index).trimEnd();
+  const phrase = label.slice(connector.index + connector[0].length).trim();
+
+  // The parentheses of `GPL 2 (with Classpath exception)` hold the phrase and are no part of it.
+  return license.endsWith("(") && phrase.endsWith(")")
+    ? [license.slice(0, -1), phrase.slice(0, -1)]
+    : [license, phrase];
 }
 
 /**
  * The result for a label that attaches an exception to a license: the license named before the
  * `with`, `WITH` the one registered exception id the words after it name. `GPL 2.0 with Classpath
- * Exception` is `GPL-2.0-only WITH Classpath-exception-2.0`. Some licenses carry their exception in
- * their own id: `MPL 2.0 with no copyleft exception` is `MPL-2.0-no-copyleft-exception`. An
- * exception that names no single registered id leaves only the family of the license. Text that is
- * more than an exception, `with Classpath Exception and CC0`, leaves the label unknown.
+ * Exception` is `GPL-2.0-only WITH Classpath-exception-2.0`. An exception that names no single
+ * registered id leaves only the family of the license. Text that is more than an exception, such as
+ * `Classpath Exception and CC0`, leaves the label unknown.
  */
 function withStatedException(label: string): NormalizeResult {
-  const connector = EXCEPTION_CONNECTOR.exec(label);
-  const licensePart = connector === null ? label : label.slice(0, connector.index);
-  const exceptionPart =
-    connector === null ? "" : label.slice(connector.index + connector[0].length);
-  const read = byName(licensePart) ?? UNKNOWN_RESULT;
-  const license = read.expression === null ? undefined : singleLicense(read.expression);
+  const [licensePart, phrase] = splitAtException(label) ?? ["", ""];
 
-  if (license === undefined) {
-    return read.imprecise ? read : UNKNOWN_RESULT;
+  if (holdsListMark(phrase)) {
+    return UNKNOWN_RESULT;
   }
 
-  const exception = registeredExceptionNamedBy(exceptionPart);
+  const read = byName(licensePart) ?? UNKNOWN_RESULT;
+  const license = read.expression === null ? undefined : singleLicense(read.expression);
+  const exception = registeredExceptionNamedBy(phrase);
+
+  if (license === undefined) {
+    const isException = exception !== undefined || onlyStatesException(phrase);
+
+    return read.imprecise && isException ? read : UNKNOWN_RESULT;
+  }
 
   if (exception === undefined) {
-    const combined = statesException(exceptionPart)
-      ? publishedNameOf(`${license.license} ${exceptionPart}`)
-      : undefined;
-
-    if (combined !== undefined) {
-      return { expression: combined.expression, source: "named" };
-    }
-
-    return onlyStatesException(exceptionPart) ? hedgedResult(license.license) : UNKNOWN_RESULT;
+    return withUnregisteredException(license.license, phrase);
   }
 
   const text = renderNode({ ...license, exception });
@@ -314,14 +385,27 @@ function withStatedException(label: string): NormalizeResult {
     : UNKNOWN_RESULT;
 }
 
-/** True for the words of an exception and nothing more: `linking exception`, `CPE`; not `CC0`. */
-function onlyStatesException(text: string): boolean {
-  const phrase = text.replace(/[\s)]+$/, "");
+/**
+ * The result for a license with a phrase that names no registered exception. Some licenses carry
+ * their exception in their own id: `MPL 2.0 with no copyleft exception` is
+ * `MPL-2.0-no-copyleft-exception`. Any other exception leaves the license's family, if it has one.
+ */
+function withUnregisteredException(license: string, phrase: string): NormalizeResult {
+  const combined = statesException(phrase) ? publishedNameOf(`${license} ${phrase}`) : undefined;
 
+  if (combined !== undefined) {
+    return { expression: combined.expression, source: "named" };
+  }
+
+  return onlyStatesException(phrase) ? hedgedResult(license) : UNKNOWN_RESULT;
+}
+
+/** True for the words of an exception and nothing more: `linking exception`, `CPE`; not `CC0`. */
+function onlyStatesException(phrase: string): boolean {
   return (
     UNREGISTERED_EXCEPTION.test(phrase) &&
     !namesSomethingElse(phrase) &&
-    byName(phrase)?.expression == null
+    !namesLicenseBeside(phrase)
   );
 }
 
@@ -567,6 +651,21 @@ function readWhole(name: string): NormalizeResult {
   return exactExpression(name) ?? byOwnName(name) ?? readWithoutOwnName(name);
 }
 
+/** True when every parenthesis `text` opens is closed in it, and the other way round. */
+function closesParentheses(text: string): boolean {
+  let open = 0;
+
+  for (const mark of text.replace(/[^()]/g, "")) {
+    open += mark === "(" ? 1 : -1;
+
+    if (open < 0) {
+      return false;
+    }
+  }
+
+  return open === 0;
+}
+
 /**
  * The expression a label of license names joined by one word states: `MIT and Apache 2.0` is
  * `Apache-2.0 AND MIT`. Unknown when it mixes `and` with `or`, or when a part is no precise license
@@ -577,12 +676,16 @@ export function readJoinedNames(label: string): NormalizeResult {
     return UNKNOWN_RESULT;
   }
 
-  const pieces = label.split(CONNECTIVE);
+  const pieces = label.replace(/^\(([^()]*)\)$/, "$1").split(CONNECTIVE);
   const names = pieces.filter((_, at) => at % 2 === 0);
   const connectives = new Set(pieces.filter((_, at) => at % 2 === 1).map((w) => w.toUpperCase()));
   const [connective, ...others] = connectives;
 
   if (connective === undefined || others.length > 0 || names.length > MAX_JOINED_NAMES) {
+    return UNKNOWN_RESULT;
+  }
+
+  if (!names.every(closesParentheses)) {
     return UNKNOWN_RESULT;
   }
 

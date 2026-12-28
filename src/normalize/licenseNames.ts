@@ -289,6 +289,18 @@ export function publishedNameOf(label: string): PublishedName | undefined {
   return LICENSE_NAME_TABLE.published.get(lookupKey(label));
 }
 
+/** The published names a hedge keeps out of the table, such as `AMPAS BSD-Style License`. */
+const HEDGED_NAME_KEYS: ReadonlySet<string> = new Set(
+  [...[...SCANCODE_LICENSE_NAMES.values()].flat(), ...ORT_LICENSE_NAMES.keys()]
+    .filter(hedgesResemblance)
+    .map(lookupKey),
+);
+
+/** True when `label`, hedge included, is the published name of one license. */
+export function isHedgedName(label: string): boolean {
+  return HEDGED_NAME_KEYS.has(lookupKey(label));
+}
+
 /** The name left out of the table that `label` spells, unless another source's name settles it. */
 export function excludedNameOf(label: string): ExcludedName | undefined {
   return publishedNameOf(label) ? undefined : EXCLUDED_BY_KEY.get(lookupKey(label));
