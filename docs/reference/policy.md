@@ -310,9 +310,18 @@ justification = "dual-license-choice"
 expression = "Apache-2.0 OR MIT"
 ```
 
-The package is then judged on the choice. The expression has to offer exactly the
-licences the label joins, each with its exception: one more or one fewer fails as
-`clarify:invalid[i]`. A label that changes makes the entry stale. A `[[deny]]` entry
+The package is then judged on the choice. When the declared label reads as a join of
+licences, the expression has to offer exactly those, each with its exception: one
+more or one fewer fails as `clarify:invalid[i]`. Without an in-depth scan, a label
+that reads as a single licence fails too, because it joins nothing.
+
+A label the tool reads as unknown or only as a family states no precise licence, so
+there is nothing to compare: `MIT/Apache` is unknown, because `Apache` names no
+version, and an entry recording it is accepted even with `ISC OR MIT`. Only the
+in-depth scan, if it reads licences, is then checked against the expression. Read
+such a label yourself before you record a choice for it.
+
+A label that changes makes the entry stale. A `[[deny]]` entry
 still sees every licence the label names.
 
 Each of these is a claim about what a source reported, so the lane it speaks

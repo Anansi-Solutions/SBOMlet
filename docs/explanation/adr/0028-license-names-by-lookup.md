@@ -71,13 +71,14 @@ slash, or a final `.html` or `.txt`.
 
 A comma or semicolon in a label can set two licenses apart, so it counts: the
 label is a listed name only when that name has the same mark between the same
-words. "Intel, BSD" is not the listed "Intel BSD". A comma before a version, "or
-later" or "only", as in "Apache License, Version 2.0" or "GPL 2, or later", makes no
-difference. A label may leave out a comma the listed name has, because published
-lists write such names both ways.
+words. "Intel, BSD" is not the listed "Intel BSD". A comma that is only a pause makes
+no difference: before a version ("Apache License, Version 2.0"), before "or later" or
+"only" ("GPL 2, or later"), and before the "and" or "or" inside a name ("Zlib, and
+Libpng License"). A label may leave out a comma the listed name has, because
+published lists write such names both ways.
 
 "BSD" followed by a number written as a version ("BSD 2.0", "BSD v3") is the BSD
-family with the version unknown, because "BSD License 2.0" is also a name of the
+family with the version unknown, with or without a comma ("BSD, (3)"), because "BSD License 2.0" is also a name of the
 3-clause license. A clause count ("BSD 2", "BSD-3") is read as one.
 
 "GNU" before GPL, LGPL or AGPL adds nothing, so "GNU GPL v2" is read as "GPL v2".
@@ -103,14 +104,23 @@ names a precise license on its own and closes each parenthesis it opens; otherwi
 it is unknown. One pair of parentheses around the whole label is ignored.
 
 The word "or" is read as `OR`. The word "and" and the marks "/", ",", ";" and "&"
-are read as `AND`, and may be mixed with each other. A label that uses "or" beside
-any of them is unknown, and so is "and/or".
+are read as `AND`, and may be mixed with each other. A comma before "and" or "or"
+belongs to the word. A label that uses "or" beside any of them between its names is
+unknown, and so is "and/or". What counts is the label's own words and marks, not the
+simplified result: "GPL-3.0 and MIT or MIT/Apache-2.0" is unknown although "GPL-3.0
+and MIT or MIT" is a valid SPDX expression that simplifies to MIT. A label that is an
+SPDX expression as a whole is never split; SPDX says how it groups.
+
+A list cut off by dots ("MIT, GPL-2.0, ...", with "..." or "…", at its end or between
+names) is unknown, because some of its names are missing. Dots after a single name
+("MIT...") change nothing.
 
 A listed name can hold a word or mark that joins others. Of all ways to put the
 label's parts together into names, the one with the fewest licenses is taken, so a
 listed name stays whole whatever stands beside it. "Zlib and Libpng License/CC0" is
 Zlib and CC0, not Libpng too; "MIT/X11, ISC" is X11 and ISC, as "MIT/X11" is X11;
-"GPL 2 or later/MIT" is GPL-2.0-or-later and MIT.
+"GPL 2 or later/MIT" is GPL-2.0-or-later and MIT. When two such ways name different
+licenses, the label is unknown. So is one of more than sixteen parts.
 
 A mark inside a web address, a comma before a version, "or later" or "only", and the
 slash of "w/" join nothing.
@@ -135,8 +145,18 @@ resolved table is committed, so new data shows as a diff of the names it changes
   either named or unknown, and the `(corrected from "…")` note is gone from the
   report. Unknown can fail the policy until a `[[clarify]]` entry states the
   license. "GNU GPLv3", guessed as `-or-later` before, is now `-only`.
-- **Bad / cost:** some unknown labels now resolve. A `[[clarify]]` entry justified
-  by `license-not-found` then becomes stale, which rejects the policy.
+- **Bad / cost:** some unknown labels now resolve, such as "MIT/Apache-2.0" and
+  "Python Software Foundation". A `[[clarify]]` entry justified by
+  `license-not-found` that records one is rejected when the policy is read:
+  `justification "license-not-found" says no source states a licence, but
+  detected.registry records "MIT/Apache-2.0", which states Apache-2.0 AND MIT.` Drop
+  the entry if the new reading is right. If the label means a choice, change the
+  justification to `dual-license-choice` and the expression to that choice.
+- **Bad / cost:** two justifications are checked more strictly, and an entry that
+  fails is `clarify:invalid[i]`. A `dual-license-choice` entry is invalid when the
+  label is a single license or joins others than the recorded ones. A
+  `declared-more-complete` entry is invalid when its expression leaves out a license
+  the label requires.
 - **Bad / cost:** a clear label that no list spells the same way is unknown until
   it is added, such as "Mozilla Public License v2 (MPL)".
 - **Bad / cost:** vendored files to refresh, and exclusions to review.

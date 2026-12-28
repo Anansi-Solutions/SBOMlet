@@ -323,7 +323,7 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
    words such as "the" and "version", and "GNU" before `GPL`, `LGPL` or `AGPL`. Here
    and in every other lookup by name, a comma or semicolon in the label must stand
    in the listed name too (`Intel, BSD` is not `Intel BSD`), except a comma before a
-   version, `or later` or `only`;
+   version, `or later`, `only`, or an `and` or `or` inside the name;
 7. the guards: a use restriction or a version range (`GPL (>= 2.0)`) is unknown, and
    a hedged family label (`BSD-like`) is imprecise. It is unknown when a word or mark
    such as `and`, `with`, `,` or `/` adds something to it, when it holds a listed
@@ -342,9 +342,11 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
    whatever stands beside it (`Zlib and Libpng License/CC0` is `CC0-1.0 AND Zlib`):
    of all ways to put the parts together into names, the one with the fewest
    licenses is taken. One pair of parentheses around the whole label is removed
-   first. The label is unknown when it uses `or` beside `and` or a mark, joins more
-   than eight names, or has a part that is unknown, imprecise, or holds only one of
-   a pair of parentheses;
+   first. The label is unknown when it uses `or` beside `and` or a mark between its
+   names, is a list cut off by dots (`MIT, GPL-2.0, ...`), joins more than eight names
+   or holds more than sixteen parts, can be put together into different licenses
+   equally well, or has a part that is unknown, imprecise, or holds only one of a pair
+   of parentheses;
 10. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
