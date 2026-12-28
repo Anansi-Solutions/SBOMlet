@@ -1658,8 +1658,8 @@ function preciseVerdict(
 
 /**
  * The verdict on the precise part, and the one on the references it requires beside a copyleft
- * license. What silences the copyleft obligation, a suppression or an ignored scope, says nothing
- * of terms the tool cannot read.
+ * license, which get the verdict they would get alone. A license rule that accepts the whole part
+ * settles its references too, whichever alternative it accepts.
  */
 function preciseVerdicts(
   entry: PackageEntry,
@@ -1671,7 +1671,7 @@ function preciseVerdicts(
   const base = { purl: entry.purl, occurrenceTarget: occurrence.target };
   const verdict = preciseVerdict(base, entry, occurrence, assessment, licenseRule, policy);
   const whole = { precise: [{ part: assessment.expression, verdict }] };
-  const references = besideCopyleft(assessment);
+  const references = licenseRule === undefined ? besideCopyleft(assessment) : undefined;
 
   if (!hasExpression(references) || assessment.electedNode === null) {
     return whole;
@@ -2063,12 +2063,15 @@ function outrankedLicenseRules(
     for (const occurrence of entry.occurrences) {
       const rule = decidedBy.get(`${entry.purl}\u0000${occurrence.target}`) ?? "";
       const subject = licenseRuleSubject(rule, assessment, isExempted, policy);
-      const judged = subject === undefined ? [] : [subject, besideCopyleft(subject)];
-      const matched = judged
+      const references = subject === undefined ? undefined : besideCopyleft(subject);
+      const matched = [subject, references]
         .filter(hasExpression)
-        .flatMap(({ expression }) => licenseRuleFor(expression, occurrence.target, policy) ?? []);
+        .map(({ expression }) => licenseRuleFor(expression, occurrence.target, policy))
+        .find((licenseRule) => licenseRule !== undefined);
 
-      matched.forEach(({ index }) => outranked.add(index));
+      if (matched !== undefined) {
+        outranked.add(matched.index);
+      }
     }
   }
 

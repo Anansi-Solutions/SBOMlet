@@ -583,6 +583,48 @@ describe("evaluate - a license reference beside a copyleft license", () => {
     },
   );
 
+  test.each([
+    [
+      "(GPL-3.0-only AND LicenseRef-Vendor) OR (AGPL-3.0-only AND LicenseRef-Other)",
+      "GPL-3.0-only OR LicenseRef-Vendor",
+    ],
+    [
+      "(GPL-3.0-only AND LicenseRef-Vendor) OR (GPL-2.0-only AND LicenseRef-Other)",
+      "GPL-3.0-only OR LicenseRef-Vendor",
+    ],
+    [
+      "(LGPL-2.1-only AND LicenseRef-Vendor) OR (MPL-2.0 AND LicenseRef-Other)",
+      "MPL-2.0 OR LicenseRef-Other",
+    ],
+  ])("%s is settled by a rule that accepts one alternative whole", (claim, pattern) => {
+    const other = pattern.includes("LicenseRef-Other") ? "LicenseRef-Vendor" : "LicenseRef-Other";
+    const accepting = `${UNKNOWN_FAILS}\n\n${licenseRuleFixture(pattern)}`;
+
+    for (const place of ["project", "development", "container"] as const) {
+      const alone = judgeClaims([claim], place, accepting).verdicts[0]!;
+      const both = judgeClaims([claim], place, `${accepting}\n\n${licenseRuleFixture(other)}`);
+
+      expect([alone.status, alone.rule]).toEqual(["ok", "compatible[0]"]);
+      expect(alone.reason).toStartWith(
+        `"${canonicalizeExpression(asRawLicense(claim))}" satisfies compatible license pattern "${pattern}"`,
+      );
+      expect(both.verdicts[0]!).toEqual(alone);
+      expect(unusedRuleIds(both.policy, both.model, both.verdicts, new Set())).toEqual([
+        "compatible[1]",
+      ]);
+    }
+  });
+
+  test("beside a copyleft license is not accepted by a rule for that license alone", () => {
+    const { verdicts } = judgeClaims(
+      ["GPL-3.0-only AND LicenseRef-Vendor"],
+      "project",
+      licenseRuleFixture("GPL-3.0-only"),
+    );
+
+    expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual(["fail", "default:copyleft"]);
+  });
+
   test("beside a permissive license keeps the unknown license's verdict", () => {
     for (const [place, policy] of IGNORED_OR_SUPPRESSED) {
       const { verdicts } = judgeClaims(["MIT", "LicenseRef-Vendor"], place, policy);
