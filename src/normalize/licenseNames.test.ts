@@ -165,7 +165,7 @@ describe("the license name table", () => {
       joining.filter(
         ({ name }) =>
           normalizeRaw(asRawLicense(name)).expression !==
-          (publishedNameOf(name)?.expression ?? null),
+          ((ownNameOf(name) ?? publishedNameOf(name))?.expression ?? null),
       ),
     ).toEqual([]);
   });
@@ -578,6 +578,9 @@ describe("the project's own license names", () => {
     ["Zlib and Libpng License", "Zlib"],
     ["The zlib and libpng licence", "Zlib"],
     ["Zero-Clause BSD", "0BSD"],
+    ['BSD 2-Clause "Simplified" or "FreeBSD" License', "BSD-2-Clause"],
+    ["BSD 2-clause &quot;Simplified&quot; or &quot;FreeBSD&quot; License", "BSD-2-Clause"],
+    ['BSD 2-clause \\"Simplified\\" or \\"FreeBSD\\" License', "BSD-2-Clause"],
     ["Affero General Public License v3", "AGPL-3.0-only"],
     ["Affero General Public License v3 or later", "AGPL-3.0-or-later"],
     ["https://www.eclipse.org/legal/epl-2.0/", "EPL-2.0"],

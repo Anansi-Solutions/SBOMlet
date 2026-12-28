@@ -128,6 +128,21 @@ export const OWN_LICENSE_NAMES: readonly OwnLicenseName[] = [
     needsLicenseWord: true,
   },
   {
+    name: 'BSD 2-Clause "Simplified" or "FreeBSD" License',
+    id: "BSD-2-Clause",
+    reason: "SPDX's former full name for BSD-2-Clause; both titles are of one license",
+  },
+  {
+    name: "BSD 2-Clause &quot;Simplified&quot; or &quot;FreeBSD&quot; License",
+    id: "BSD-2-Clause",
+    reason: "the former SPDX name with its quotation marks escaped for HTML",
+  },
+  {
+    name: 'BSD 2-Clause \\"Simplified\\" or \\"FreeBSD\\" License',
+    id: "BSD-2-Clause",
+    reason: "the former SPDX name with its quotation marks escaped by backslashes",
+  },
+  {
     name: "Zero-Clause BSD",
     id: "0BSD",
     reason: "SPDX's name BSD Zero Clause License in another word order",
