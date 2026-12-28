@@ -374,6 +374,8 @@ export interface NormalizeResult {
   source: "generator" | "named";
   imprecise?: true;
   impreciseFamily?: LicenseFamily;
+  /** Families the label offers as a choice beside `expression`, distinct and sorted. */
+  alternativeFamilies?: readonly LicenseFamily[];
   /** Set for a label that joins a family to other names; `expression` is then null. */
   combination?: CombinedParts;
 }
@@ -613,11 +615,14 @@ function joinedResult({ licenses, families, operator }: JoinedLicenses): Normali
     return { expression, source: "named" };
   }
 
-  if (operator === "OR") {
-    return UNKNOWN_RESULT;
-  }
-
   const distinct = [...new Set(families)].sort(compareCodeUnits);
+
+  if (operator === "OR") {
+    // Families alone leave nothing that can be judged.
+    return expression === null
+      ? UNKNOWN_RESULT
+      : { expression, source: "named", alternativeFamilies: distinct };
+  }
 
   return expression === null && distinct.length === 1
     ? familyResult(distinct[0])
@@ -626,8 +631,8 @@ function joinedResult({ licenses, families, operator }: JoinedLicenses): Normali
 
 /**
  * What a label of joined names states: `MIT and Apache 2.0` and `MIT/Apache-2.0` are `Apache-2.0
- * AND MIT`, and `MIT/BSD` is MIT and the BSD family. Unknown when {@link joinedLicenses} finds
- * none.
+ * AND MIT`, `MIT/BSD` is MIT and the BSD family, and `MIT or BSD` is MIT with that family as an
+ * alternative. Unknown when {@link joinedLicenses} finds none, or for a choice of families only.
  */
 export function readJoinedNames(label: string): NormalizeResult {
   const joined =

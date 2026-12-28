@@ -12,6 +12,7 @@ import {
 } from "../model/dependencies";
 import {
   canonicalizeExpression,
+  conjunctionLabel,
   elect,
   isCopyleft,
   type ExpressionNode,
@@ -103,7 +104,7 @@ function agreesWithAssessment(reading: LabelPart, assessed: CanonicalLicense): b
 function disagreeingLabel(claim: LicenseClaim, part: LabelPart): string {
   switch (part.kind) {
     case "license":
-      return part.expression;
+      return conjunctionLabel({ ...part, families: [] });
     case "family":
       return part.family;
     case "unrecognized":

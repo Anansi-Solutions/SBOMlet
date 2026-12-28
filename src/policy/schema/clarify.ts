@@ -253,7 +253,7 @@ function statedLicense(label: RawLicense): string | null {
 
   switch (reading.kind) {
     case "license":
-      return reading.expression;
+      return conjunctionLabel({ ...reading, families: [] });
     case "combination":
       return reading.expression === null ? null : conjunctionLabel(reading);
     case "family":

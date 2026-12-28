@@ -17,23 +17,18 @@
 import parseSpdx from "spdx-expression-parse";
 
 import {
-  asRawLicense,
-  type CanonicalLicense,
-  type LicenseFamily,
-  type RawLicense,
-} from "../../model/dependencies";
-import {
   andLeaves,
-  canonicalizeExpression,
+  covers,
   leafIds,
   orLeaves,
   type ExpressionNode,
 } from "../../normalize/expression";
 import { coversFamily, isInFamily } from "../../normalize/family";
 import { readLabel } from "../../normalize/label";
-import { partsOf } from "../../findings/labelParts";
+import { expressionAgainst, partsOf } from "../../findings/labelParts";
 import { accountsFor } from "../../findings/overrides";
 import { JUSTIFICATION_LANES, type DetectedSource, type Justification } from "../schema/clarify";
+import type { CanonicalLicense, LicenseFamily, RawLicense } from "../../model/dependencies";
 import type { ObservedSignal } from "../../findings/signals";
 
 /** What a validity check reads off an entry: its stated reason and the expression it records. */
@@ -76,11 +71,17 @@ function unnecessary(detail: string, justification: Justification): Justificatio
   };
 }
 
-/** Every precise expression a lane member states, in lane order. */
-function preciseMembers(lane: ReadonlyArray<RawLicense>): CanonicalLicense[] {
+/**
+ * Every precise expression a lane member states, in lane order. A family it offers as a choice
+ * stands for the licences of it the entry records.
+ */
+function preciseMembers(
+  lane: ReadonlyArray<RawLicense>,
+  { expression }: JustifiedExpression,
+): CanonicalLicense[] {
   return lane
     .flatMap((member) => partsOf(readLabel(member)))
-    .flatMap((part) => (part.kind === "license" ? [part.expression] : []));
+    .flatMap((part) => (part.kind === "license" ? [expressionAgainst(part, expression)] : []));
 }
 
 /** Every family a lane member names without a version, in lane order. */
@@ -195,7 +196,7 @@ function dualLicenseChoice(
   }
 
   const chosen = leavesOf(choice);
-  const scanned = leavesOf(preciseMembers(signal.intensive));
+  const scanned = leavesOf(preciseMembers(signal.intensive, rule));
   const scannedFamilies = joinedFamiliesOf(signal.intensive);
   const isScanned = scanned.size + scannedFamilies.length > 0;
 
@@ -206,7 +207,7 @@ function dualLicenseChoice(
     );
   }
 
-  const claims = preciseMembers(signal.registry);
+  const claims = preciseMembers(signal.registry, rule);
   const families = joinedFamiliesOf(signal.registry);
   const declarationJoins = families.length > 0 || claims.some((claim) => claim.includes(" AND "));
 
@@ -238,7 +239,7 @@ function scanOverdetection(
   rule: JustifiedExpression,
   signal: ObservedSignal,
 ): JustificationValidity {
-  const scanned = leavesOf(preciseMembers(signal.intensive));
+  const scanned = leavesOf(preciseMembers(signal.intensive, rule));
 
   if (scanned.size === 0) {
     return OK;
@@ -266,7 +267,9 @@ function adoptsScanReading(
   signal: ObservedSignal,
 ): JustificationValidity {
   const unaccounted = [
-    ...preciseMembers(signal.intensive).filter((member) => !accountsFor(rule.expression, member)),
+    ...preciseMembers(signal.intensive, rule).filter(
+      (member) => !accountsFor(rule.expression, member),
+    ),
     ...joinedFamiliesOf(signal.intensive).filter(
       (family) => !coversFamily(rule.expression, family),
     ),
@@ -281,16 +284,6 @@ function adoptsScanReading(
 }
 
 /**
- * True when keeping to `expression` also keeps to `claim`: joining the claim to it adds nothing.
- * `MIT` covers `Apache-2.0 OR MIT`, but not `Apache-2.0 AND MIT`.
- */
-function covers(expression: CanonicalLicense, claim: CanonicalLicense): boolean {
-  const canonical = (text: string): CanonicalLicense => canonicalizeExpression(asRawLicense(text));
-
-  return canonical(`(${expression}) AND (${claim})`) === canonical(expression);
-}
-
-/**
  * The entry adopts the declared claim, which therefore has to still name every leaf it took, or the
  * family that leaf belongs to. In turn the expression has to cover the claim: a licence or a family
  * it leaves out is not the declared reading.
@@ -299,7 +292,7 @@ function declaredMoreComplete(
   rule: JustifiedExpression,
   signal: ObservedSignal,
 ): JustificationValidity {
-  const claims = preciseMembers(signal.registry);
+  const claims = preciseMembers(signal.registry, rule);
   const families = familiesOf(signal.registry);
   const declared = leavesOf(claims);
 
@@ -343,8 +336,8 @@ function contradictoryClaims(
   rule: JustifiedExpression,
   signal: ObservedSignal,
 ): JustificationValidity {
-  const declared = leavesOf(preciseMembers(signal.registry));
-  const scanned = leavesOf(preciseMembers(signal.intensive));
+  const declared = leavesOf(preciseMembers(signal.registry, rule));
+  const scanned = leavesOf(preciseMembers(signal.intensive, rule));
 
   if (declared.size === 0 || scanned.size === 0) {
     return OK;
@@ -363,7 +356,10 @@ function contradictoryClaims(
  * person has to read, whether or not it agrees with what was researched.
  */
 function licenseNotFound(rule: JustifiedExpression, signal: ObservedSignal): JustificationValidity {
-  const stated = [...preciseMembers(signal.registry), ...preciseMembers(signal.intensive)];
+  const stated = [
+    ...preciseMembers(signal.registry, rule),
+    ...preciseMembers(signal.intensive, rule),
+  ];
 
   return stated.length === 0
     ? OK

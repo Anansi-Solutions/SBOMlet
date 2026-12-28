@@ -16,6 +16,7 @@
 import parseSpdx from "spdx-expression-parse";
 
 import {
+  asRawLicense,
   asSpdxLicenseLeaf,
   compareCodeUnits,
   impreciseFamilyLabel,
@@ -111,6 +112,13 @@ export function withoutLicenses(
   }
 
   return node.conjunction === "or" ? undefined : (left ?? right);
+}
+
+/** Every leaf of the tree as written, a `WITH` exception included. */
+export function leafTexts(node: ExpressionNode): string[] {
+  return "license" in node
+    ? [renderLeaf(node)]
+    : [...leafTexts(node.left), ...leafTexts(node.right)];
 }
 
 /** Every copyleft leaf in the tree, by exact COPYLEFT_IDS membership; other leaves are omitted. */
@@ -275,17 +283,25 @@ function asConjunct(text: string): string {
 
 /**
  * A license as a reader sees it, all its parts joined: `MPL-2.0 AND GPL (imprecise)`, or "unknown"
- * without any. Labels that were not recognized follow, as in `GPL-2.0-only (+ tok, tok)`. Not an
- * SPDX expression as soon as it names a family or a label.
+ * without any. Families offered as a choice follow, as in `MIT (imprecise alternative: BSD)`, then
+ * labels that were not recognized, as in `GPL-2.0-only (+ tok, tok)`. Not an SPDX expression as
+ * soon as it names a family or a label.
  */
 export function conjunctionLabel(license: {
   readonly expression: string | null;
   readonly families: readonly LicenseFamily[];
+  readonly alternativeFamilies?: readonly LicenseFamily[];
   readonly unrecognizedLabels?: readonly string[];
 }): string {
-  const { expression, families, unrecognizedLabels = [] } = license;
+  const { expression, families, alternativeFamilies = [], unrecognizedLabels = [] } = license;
   const labels = families.map(impreciseFamilyLabel);
-  const suffix = unrecognizedLabels.length > 0 ? ` (+ ${unrecognizedLabels.join(", ")})` : "";
+  const alternatives = alternativeFamilies.length > 1 ? "alternatives" : "alternative";
+  const offered =
+    alternativeFamilies.length > 0
+      ? ` (imprecise ${alternatives}: ${alternativeFamilies.join(", ")})`
+      : "";
+  const unrecognized = unrecognizedLabels.length > 0 ? ` (+ ${unrecognizedLabels.join(", ")})` : "";
+  const suffix = `${offered}${unrecognized}`;
 
   if (expression === null) {
     return `${labels.length === 0 ? "unknown" : labels.join(" AND ")}${suffix}`;
@@ -447,4 +463,14 @@ export function canonicalizeExpression(text: RawLicense | CanonicalLicense): Can
   }
 
   return serializeCanonical(canonicalizeNode(parsed)) as CanonicalLicense;
+}
+
+/**
+ * True when keeping to `expression` also keeps to `claim`: joining the claim to it adds nothing.
+ * `MIT` covers `Apache-2.0 OR MIT`, but not `Apache-2.0 AND MIT`.
+ */
+export function covers(expression: CanonicalLicense, claim: CanonicalLicense): boolean {
+  const joined = canonicalizeExpression(asRawLicense(`(${expression}) AND (${claim})`));
+
+  return joined === canonicalizeExpression(expression);
 }

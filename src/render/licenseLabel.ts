@@ -4,8 +4,9 @@ import { canonicalizeExpression, conjunctionLabel } from "../normalize/expressio
 /**
  * A package's license as both rendered documents spell it, so the two never disagree: every part of
  * its finding, the precise one canonicalized and each family marked ("MPL-2.0 AND GPL
- * (imprecise)"), then the labels that were not recognized ("GPL-2.0-only (+ tok, tok)"), or
- * "unknown" when the finding holds none. A package without a finding shows its declared labels.
+ * (imprecise)"), then the families it only offers, then the labels that were not recognized
+ * ("GPL-2.0-only (+ tok, tok)"), or "unknown" when the finding holds none. A package without a
+ * finding shows its declared labels.
  */
 export function licenseLabelOf(pkg: PackageEntry): string {
   if (pkg.finding !== undefined) {
@@ -14,6 +15,7 @@ export function licenseLabelOf(pkg: PackageEntry): string {
 
     return conjunctionLabel({
       ...conjunction,
+      alternativeFamilies: pkg.finding.alternativeFamilies,
       expression: expression === null ? null : canonicalizeExpression(expression),
     });
   }

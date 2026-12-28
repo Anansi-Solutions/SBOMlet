@@ -289,6 +289,17 @@ describe("AGPL notices - a bare AGPL beside another license", () => {
     ]);
   });
 
+  test("a family offered instead of the AGPL is listed beside it", () => {
+    const { model, policy, verdicts } = runEngine(
+      [multiClaimSpec("demo", ["AGPL-3.0-only or BSD"], [CONTAINER], "os")],
+      ACCEPT_PACKAGE,
+    );
+
+    expect(acceptedContainerNotices(model, policy, verdicts).map(({ license }) => license)).toEqual(
+      ["AGPL-3.0-only (imprecise alternative: BSD)"],
+    );
+  });
+
   test("an obligation the policy ignores is still listed", () => {
     const { model, policy, verdicts, verdict } = judge(
       { precise: "MIT", families: ["AGPL"], isInContainer: true },
@@ -354,6 +365,65 @@ describe("system copyleft tables - a family beside a precise license", () => {
 
     expect(verdict.rule).toBe("compatible[0]");
     expect(acceptedSystemCopyleft(model, policy, verdicts)).toEqual([]);
+  });
+});
+
+describe("evaluate - a label that offers a license or a family", () => {
+  const verdictOf = (label: string, policy = ""): Verdict =>
+    runEngine([multiClaimSpec("demo", [label], [PROJECT])], policy).verdicts[0]!;
+  const NAMES_BSD = 'the alternative "BSD (imprecise)" cannot be assessed';
+
+  test.each([
+    ["Apache-2.0 or BSD", "ok", "default:ok"],
+    ["GPL-3.0-only or BSD", "fail", "default:copyleft"],
+    ["LicenseRef-Vendor or BSD", "warn", "default:unknown"],
+  ])("%p is judged on its license: %s, %s", (label, status, rule) => {
+    const verdict = verdictOf(label);
+
+    expect([verdict.status, verdict.rule]).toEqual([status, rule]);
+    expect(verdict.reason).toContain(NAMES_BSD);
+  });
+
+  test("a target judges the license and names the alternative", () => {
+    const verdict = verdictOf("GPL-3.0-only or BSD", NOT_NETWORK_DEPLOYED);
+
+    expect([verdict.status, verdict.rule]).toEqual(["fail", "target:incompatible"]);
+    expect(verdict.reason).toContain(NAMES_BSD);
+  });
+
+  test("a denied license fails, although a family is offered beside it", () => {
+    const verdict = verdictOf("SSPL-1.0 or BSD");
+
+    expect([verdict.status, verdict.rule]).toEqual(["fail", "default:source-available"]);
+    expect(verdict.reason).toContain('states "SSPL-1.0 (imprecise alternative: BSD)"');
+  });
+
+  test.each([
+    ["GPL-3.0-only or BSD", licenseRuleFixture("GPL-3.0-only"), "ok"],
+    ["GPL-3.0-only or BSD", ACCEPT_PACKAGE, "ok"],
+    ["BUSL-1.1 or BSD", EXEMPT_BUSL, "warn"],
+  ])("%p accepted by an entry still names the alternative", (label, policy, status) => {
+    const verdict = verdictOf(label, policy);
+
+    expect(verdict.status).toBe(status as Verdict["status"]);
+    expect(verdict.reason).toContain("(imprecise alternative: BSD)");
+  });
+
+  test("a stricter part decides, and the reason still names the alternative", () => {
+    const verdict = runEngine([multiClaimSpec("demo", ["MIT or BSD", "GPL"], [PROJECT])], "")
+      .verdicts[0]!;
+
+    expect(verdict.reason).toContain('"MIT (imprecise alternative: BSD)" (ok, default:ok)');
+  });
+
+  test("a development occurrence keeps the marker of its downgrade last", () => {
+    const { verdicts } = runEngine(
+      [multiClaimSpec("demo", ["GPL-3.0-only or BSD"], [{ target: PROJECT, dev: true }])],
+      '[dev_dependencies]\nhandling = "warn"',
+    );
+
+    expect(verdicts[0]!.reason).toContain(NAMES_BSD);
+    expect(verdicts[0]!.reason.endsWith(DEV_DOWNGRADE_REASON_SUFFIX)).toBe(true);
   });
 });
 

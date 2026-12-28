@@ -73,6 +73,7 @@ const PLACEMENT_PATHS = [
   "system-copyleft-accepted-by-policy",
   "system-copyleft-accepted-not-precise",
   "system-copyleft-summary-excludes-accepted",
+  "system-copyleft-family-alternative-keeps-row",
   "system-copyleft-opaque-alternative-keeps-row",
   "system-os-downgraded-unknown-keeps-row",
   "system-copyleft-reference-leaf-keeps-row",
@@ -98,6 +99,7 @@ const PLACEMENT_PATHS = [
   "unrecognized-label-beside-family",
   "licenseref-only-unknown",
   "licenseref-beside-ignored-copyleft",
+  "family-alternative-copyleft-fails",
   "opaque-alternative-copyleft-fails",
   "opaque-alternative-follows-target",
   "opaque-alternative-accepted",
@@ -1185,6 +1187,39 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
     );
   },
 
+  "system-copyleft-family-alternative-keeps-row": () => {
+    const slug = "system-copyleft-family-alternative-keeps-row";
+    const purl = asPurl("pkg:apk/alpine/choice-tool@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [{ name: "choice-tool", purl, license: "GPL-2.0-only or BSD" }],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "default:copyleft",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "choice-tool").some((cells) =>
+        cells[7]?.includes('the alternative "BSD (imprecise)" cannot be assessed'),
+      ) && summaryRows(doc).length === 0,
+      slug,
+      "a copyleft package that offers a family instead keeps its own Warnings row, whose reason names the family, and never counts in the summary",
+    );
+  },
+
   "system-copyleft-opaque-alternative-keeps-row": () => {
     const slug = "system-copyleft-opaque-alternative-keeps-row";
     const purl = asPurl("pkg:apk/alpine/dual-tool@1.0.0");
@@ -2257,6 +2292,50 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
         !doc.includes("## Imprecise licenses (review / disambiguate)"),
       slug,
       "an unassessed LicenseRef is a warn under the unknown lane: a Warnings row, never a Copyleft or Imprecise row (the empty Imprecise section is omitted entirely)",
+    );
+  },
+
+  "family-alternative-copyleft-fails": () => {
+    const slug = "family-alternative-copyleft-fails";
+    const purl = asPurl("pkg:npm/choice-lib@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [{ name: "choice-lib", purl, license: "GPL-3.0-only or BSD" }],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "fail",
+      "default:copyleft",
+    );
+    assertPlacement(
+      verdictRows(doc, "Blocking", "choice-lib").some(
+        (cells) =>
+          cells.includes("GPL-3.0-only (imprecise alternative: BSD)") &&
+          cells[7]?.includes('the alternative "BSD (imprecise)" cannot be assessed'),
+      ),
+      slug,
+      "the package is judged on GPL-3.0-only and rows in the Blocking table, whose License cell and reason name the BSD alternative",
+    );
+    assertPlacement(
+      appTableOnly(doc, "## Production dependencies").includes("choice-lib"),
+      slug,
+      "it keeps its Production dependencies row",
+    );
+    assertPlacement(
+      doc.includes("- Unknown license: 0") && !doc.includes("## Imprecise licenses"),
+      slug,
+      "a family that is only offered makes the license neither unknown nor imprecise",
     );
   },
 

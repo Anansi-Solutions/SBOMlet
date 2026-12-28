@@ -792,7 +792,6 @@ describe("normalizeRaw — text after a hedged family", () => {
   const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
 
   test.each([
-    "BSD-style or CC0",
     "BSD-style + CC0",
     "BSD-style plus CC0",
     "BSD-like (CC0)",
@@ -910,7 +909,6 @@ describe("normalizeRaw — joined license names", () => {
   });
 
   test.each([
-    "BSD or Apache License, Version 2.0",
     "Public Domain and MIT",
     "Artistic or GPL",
     "MIT-like and BSD-3-Clause",
@@ -1323,6 +1321,41 @@ describe("normalizeRaw — a family among joined names", () => {
 
     expect(joined(7).combination?.families).toEqual(["BSD"]);
     expect(joined(8)).toEqual(UNKNOWN);
+  });
+});
+
+describe("normalizeRaw — a family offered as a choice", () => {
+  const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
+
+  test.each<[string, string, LicenseFamily[]]>([
+    ["BSD or Apache License, Version 2.0", "Apache-2.0", ["BSD"]],
+    ["Apache-2.0 OR BSD", "Apache-2.0", ["BSD"]],
+    ["(MIT or GPL)", "MIT", ["GPL"]],
+    ["License :: OSI Approved :: MIT, or BSD License", "MIT", ["BSD"]],
+    ["BSD-style or CC0", "CC0-1.0", ["BSD"]],
+    ["MIT or GPL or ISC or BSD or BSD License", "ISC OR MIT", ["BSD", "GPL"]],
+    ["GPL-3.0 or GPL", "GPL-3.0-only", ["GPL"]],
+  ])("%p is %p with the alternatives %p", (raw, expression, alternativeFamilies) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expression),
+      source: "named",
+      alternativeFamilies,
+    });
+  });
+
+  test.each([
+    "BSD or GPL",
+    "BSD or BSD License",
+    "BSD or Custom License",
+    "MIT or BSD and ISC",
+    "MIT/BSD or ISC",
+    "MIT and/or BSD",
+    "MIT AND ISC or BSD",
+    "MIT or BSD with GPL",
+    "MIT or BSD, ...",
+    "MIT or GPL 2 with linking exception",
+  ])("%p stays unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 });
 

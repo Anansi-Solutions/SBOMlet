@@ -185,6 +185,8 @@ export interface Assessment {
    * never reach satisfies(); each is judged in the present-but-needs-clarify lane.
    */
   impreciseFamilies: readonly LicenseFamily[];
+  /** The families offered instead of `expression`, which the verdict reason names. */
+  alternativeFamilies: readonly LicenseFamily[];
   /** The labels judged together as one unknown license, beside at least one known part. */
   unrecognizedLabels: readonly string[];
 }
@@ -197,6 +199,7 @@ const UNKNOWN_ASSESSMENT: Assessment = {
   copyleft: false,
   opaqueAlternatives: [],
   impreciseFamilies: [],
+  alternativeFamilies: [],
   unrecognizedLabels: [],
 };
 
@@ -226,6 +229,7 @@ export function assessPackage(entry: PackageEntry, rankers: BranchRankers): Asse
   return {
     ...precise,
     impreciseFamilies: families,
+    alternativeFamilies: entry.finding?.alternativeFamilies ?? [],
     unrecognizedLabels: labelsJudgedUnknown(entry.finding),
   };
 }
@@ -237,14 +241,13 @@ function assessExpression(expression: string, rankers: BranchRankers): Assessmen
     const electedNode = elect(withBestRankedBranches(parsed, rankers.election));
 
     return {
+      ...UNKNOWN_ASSESSMENT,
       expression,
       elected: renderNode(electedNode),
       electedNode,
       rawNode: withBestRankedBranches(parsed, rankers.targetLane),
       copyleft: isCopyleft(electedNode),
       opaqueAlternatives: passedOverOpaqueBranches(parsed, rankers.election),
-      impreciseFamilies: [],
-      unrecognizedLabels: [],
     };
   } catch {
     return UNKNOWN_ASSESSMENT;
@@ -278,6 +281,7 @@ function besideExempted(assessment: Assessment, policy: Policy): Assessment | un
     electedNode: required,
     rawNode: withoutLicenses(rawNode, isExempted) ?? required,
     copyleft: isCopyleft(required),
+    alternativeFamilies: assessment.alternativeFamilies,
   };
 }
 
@@ -814,19 +818,17 @@ function quotedList(names: readonly string[]): string {
 }
 
 /**
- * Adds to a verdict reached on a known branch that the expression also offers a license the tool
- * cannot assess, and - unless the package passes anyway - how to accept the package under it.
- * Applied before the scope downgrades, whose suffix must end the reason.
+ * Adds to a verdict that the package also offers `alternatives`, which the tool cannot assess, and
+ * - unless the package passes anyway - how to accept the package under one. Applied before the
+ * scope downgrades, whose suffix must end the reason.
  */
-function namingOpaqueAlternatives(verdict: Verdict, assessment: Assessment): Verdict {
-  const { opaqueAlternatives } = assessment;
-
-  if (opaqueAlternatives.length === 0) {
+function namingAlternatives(verdict: Verdict, alternatives: readonly string[]): Verdict {
+  if (alternatives.length === 0) {
     return verdict;
   }
 
-  const several = opaqueAlternatives.length > 1;
-  const names = quotedList(opaqueAlternatives);
+  const several = alternatives.length > 1;
+  const names = quotedList(alternatives);
   const remedy =
     verdict.status === "fail" || verdict.status === "warn"
       ? ` - accept this package with a [[compatible]] entry if ` +
@@ -837,6 +839,16 @@ function namingOpaqueAlternatives(verdict: Verdict, assessment: Assessment): Ver
     ...verdict,
     reason: `${verdict.reason}; the alternative${several ? "s" : ""} ${names} cannot be assessed${remedy}`,
   };
+}
+
+/** {@link namingAlternatives} for every reference and family offered beside the judged license. */
+function namingOpaqueAlternatives(verdict: Verdict, assessment: Assessment): Verdict {
+  const { opaqueAlternatives, alternativeFamilies } = assessment;
+
+  return namingAlternatives(verdict, [
+    ...opaqueAlternatives,
+    ...alternativeFamilies.map(impreciseFamilyLabel),
+  ]);
 }
 
 /** Reason suffix of a would-be fail that `[dev_dependencies] handling = "warn"` downgraded. */
@@ -1155,12 +1167,15 @@ function refUnknownVerdict(
   assessment: Assessment,
   policy: Policy,
 ): Verdict {
-  const verdict: Verdict = {
-    ...base,
-    status: policy.unknownHandling,
-    rule: "default:unknown",
-    reason: `elected "${assessment.elected}" for "${entry.name}@${entry.version}" in "${occurrence.target}" carries an unassessed LicenseRef/DocumentRef reference whose content is unknowable to the tool ([unknown] handling = "${policy.unknownHandling}")`,
-  };
+  const verdict = namingAlternatives(
+    {
+      ...base,
+      status: policy.unknownHandling,
+      rule: "default:unknown",
+      reason: `elected "${assessment.elected}" for "${entry.name}@${entry.version}" in "${occurrence.target}" carries an unassessed LicenseRef/DocumentRef reference whose content is unknowable to the tool ([unknown] handling = "${policy.unknownHandling}")`,
+    },
+    assessment.alternativeFamilies.map(impreciseFamilyLabel),
+  );
 
   return policy.unknownHandling === "fail"
     ? applyScopeDowngrades(verdict, entry, occurrence, policy)
@@ -1525,11 +1540,24 @@ const SEVERITY: Readonly<Record<Verdict["status"], number>> = {
 /** Adds the package's whole license to a verdict reached without judging each part. */
 function namingEveryPart(verdict: Verdict, finding: LicenseFinding | undefined): Verdict {
   if (!statesSeveralParts(finding)) {
-    return verdict;
+    return namingOfferedFamilies(verdict, finding);
   }
 
+  return withWholeLicense(verdict, finding);
+}
+
+/** Adds the package's whole license to a verdict when it offers a family beside a license. */
+function namingOfferedFamilies(verdict: Verdict, finding: LicenseFinding | undefined): Verdict {
+  return finding?.alternativeFamilies === undefined ? verdict : withWholeLicense(verdict, finding);
+}
+
+/** `verdict` with a last sentence that states the package's whole license. */
+function withWholeLicense(verdict: Verdict, finding: LicenseFinding | undefined): Verdict {
   const sentence = /[.!?]$/.test(verdict.reason) ? verdict.reason : `${verdict.reason}.`;
-  const license = conjunctionLabel(conjunctionOf(finding));
+  const license = conjunctionLabel({
+    ...conjunctionOf(finding),
+    alternativeFamilies: finding?.alternativeFamilies,
+  });
 
   return { ...verdict, reason: `${sentence} The package states "${license}".` };
 }
@@ -1615,7 +1643,7 @@ function preciseVerdict(
   const target = occurrence.target;
 
   if (licenseRule !== undefined) {
-    return licenseRuleVerdict(base, assessment, licenseRule);
+    return namingOfferedFamilies(licenseRuleVerdict(base, assessment, licenseRule), entry.finding);
   }
 
   // The target-compatibility lane: below deny/stale/conflict/compatible, above copyleft/unknown.
@@ -1671,7 +1699,13 @@ function preciseVerdicts(
 ): PreciseVerdicts {
   const base = { purl: entry.purl, occurrenceTarget: occurrence.target };
   const verdict = preciseVerdict(base, entry, occurrence, assessment, licenseRule, policy);
-  const whole = { precise: [{ part: assessment.expression, verdict }] };
+  const partLabel = (expression: string): string =>
+    conjunctionLabel({
+      expression,
+      families: [],
+      alternativeFamilies: assessment.alternativeFamilies,
+    });
+  const whole = { precise: [{ part: partLabel(assessment.expression), verdict }] };
   const references = licenseRule === undefined ? besideCopyleft(assessment) : undefined;
 
   if (!hasExpression(references) || assessment.electedNode === null) {
@@ -1690,7 +1724,7 @@ function preciseVerdicts(
 
   const known = withoutLicenses(assessment.electedNode, hasRefLeaf) ?? assessment.electedNode;
 
-  return { precise: [{ part: renderNode(known), verdict }], reference };
+  return { precise: [{ part: partLabel(renderNode(known)), verdict }], reference };
 }
 
 /**
@@ -1705,7 +1739,7 @@ function exemptedPartVerdicts(
   policy: Policy,
 ): PreciseVerdicts {
   const base = { purl: entry.purl, occurrenceTarget: occurrence.target };
-  const verdict = exemptionVerdict(base, exemption);
+  const verdict = namingOfferedFamilies(exemptionVerdict(base, exemption), entry.finding);
   const others = besideExempted(assessment, policy);
 
   if (!hasExpression(others)) {
@@ -1920,6 +1954,15 @@ function acceptsAgplObligation(rule: string): boolean {
   return rule.startsWith("compatible[") || rule === "default:copyleft";
 }
 
+/** The license an accepted-AGPL notice shows, with every family it holds or offers. */
+function agplNoticeLicense(entry: PackageEntry, assessment: Assessment): string {
+  const { elected, impreciseFamilies, alternativeFamilies } = assessment;
+
+  return statesSeveralParts(entry.finding) || alternativeFamilies.length > 0
+    ? conjunctionLabel({ expression: elected, families: impreciseFamilies, alternativeFamilies })
+    : (elected ?? "AGPL");
+}
+
 /**
  * Accepted-AGPL container notices: one entry per os-scope package carrying the AGPL obligation with
  * at least one occurrence whose verdict is an acceptance - status "ok" via {@link
@@ -1983,12 +2026,7 @@ export function acceptedContainerNotices(
       purl: entry.purl,
       name: entry.name,
       version: entry.version,
-      license: statesSeveralParts(entry.finding)
-        ? conjunctionLabel({
-            expression: assessment.elected,
-            families: assessment.impreciseFamilies,
-          })
-        : (assessment.elected ?? "AGPL"),
+      license: agplNoticeLicense(entry, assessment),
       targets: [...new Set(targets)].sort(compareCodeUnits),
       rule,
       reason,

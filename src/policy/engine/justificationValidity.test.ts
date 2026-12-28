@@ -157,6 +157,24 @@ describe("justificationValidity — a label that joins licences and families", (
   });
 });
 
+describe("justificationValidity — a label that offers a family as a choice", () => {
+  test.each([
+    ["dual-license-choice", "BSD-3-Clause OR MIT", "ok"],
+    ["dual-license-choice", "BSD-2-Clause OR BSD-3-Clause OR MIT", "ok"],
+    ["dual-license-choice", "ISC OR MIT", "invalid"],
+    ["dual-license-choice", "BSD-3-Clause OR ISC OR MIT", "invalid"],
+    ["declared-more-complete", "BSD-3-Clause OR MIT", "ok"],
+    ["declared-more-complete", "BSD-3-Clause", "ok"],
+    ["declared-more-complete", "MIT", "ok"],
+    ["declared-more-complete", "ISC OR MIT", "invalid"],
+    ["license-not-found", "MIT", "invalid"],
+  ] as const)("%s: MIT or BSD recorded as %p is %s", (justification, expression, outcome) => {
+    const rule = { justification, expression: canon(expression) };
+
+    expect(justificationValidity(rule, signal(["MIT or BSD"], [])).outcome).toBe(outcome);
+  });
+});
+
 describe("justificationValidity — scan-overdetection", () => {
   const overdetected = (expression: string, s: ObservedSignal): JustificationValidity =>
     justificationValidity(

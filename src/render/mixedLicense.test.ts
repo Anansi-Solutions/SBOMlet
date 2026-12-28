@@ -127,6 +127,53 @@ describe("a package whose one label joins a license and a family", () => {
   });
 });
 
+describe("a package whose label offers a license or a family", () => {
+  const claims: LicenseClaim[] = [
+    { raw: asRawLicense("BSD or Apache License, Version 2.0"), kind: "name", source: "registry" },
+  ];
+  const offering = annotateFindings(modelWith(undefined, claims), []).model;
+
+  test("the report and the notices show the family as an alternative", () => {
+    const report = renderMarkdown(offering);
+
+    expect(report).toContain("| Apache-2.0 (imprecise alternative: BSD) |");
+    expect(report).toContain("- Unknown license: 0\n");
+    expect(report).not.toContain("## Imprecise licenses");
+    expect(renderNotices(offering)).toContain("License: Apache-2.0 (imprecise alternative: BSD)\n");
+  });
+
+  test("CycloneDX names the label and states no expression", () => {
+    const [component] = JSON.parse(renderCyclonedx(offering)).components;
+
+    expect(component.licenses).toEqual([
+      { license: { name: "BSD or Apache License, Version 2.0" } },
+    ]);
+  });
+
+  test("CycloneDX lists an unrecognized label of a system package once", () => {
+    const [entry] = offering.packages;
+    const system: CanonicalDependencies = {
+      packages: [
+        {
+          ...entry!,
+          scope: "os",
+          licenseClaims: [
+            ...claims,
+            { raw: asRawLicense("custom"), kind: "name", source: "generator" },
+          ],
+        },
+      ],
+    };
+    const [component] = JSON.parse(renderCyclonedx(annotateFindings(system, []).model)).components;
+
+    expect(component.licenses).toEqual([
+      { license: { name: "BSD or Apache License, Version 2.0" } },
+      { license: { name: "custom" } },
+    ]);
+    expect(JSON.stringify(component.properties)).not.toContain("unrecognized-license");
+  });
+});
+
 describe("a package with a known license and an unrecognized label", () => {
   const claimsOf = (...raws: string[]): LicenseClaim[] =>
     raws.map((raw) => ({ raw: asRawLicense(raw), kind: "name", source: "generator" }));

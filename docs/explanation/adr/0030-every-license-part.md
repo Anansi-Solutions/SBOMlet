@@ -56,6 +56,11 @@ One label can state several parts too: `MIT and BSD` is MIT and the BSD family
 `MIT` and `BSD` give as two claims. A `[[clarify]]` entry still records the label as it
 is written, and has to account for every part of it.
 
+A family that a label offers as a choice is not a part, because it need not apply. `MIT
+or BSD` is judged as `MIT`, and `alternativeFamilies` holds the family. The verdict's
+reason and the report name it, as they name a `LicenseRef-` alternative. CycloneDX states
+no `expression` for such a package, since `MIT` alone would hide the choice.
+
 A label that is not recognized as a license is recorded beside the parts, in
 `unrecognizedTokens`. For an application package it makes the license unknown as a
 whole: `expression` is empty and the confidence is `none`, so the package still

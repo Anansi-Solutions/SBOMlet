@@ -391,6 +391,61 @@ describe("a clarification of a package with a precise license and a family", () 
   });
 });
 
+describe("a family that a label offers as a choice", () => {
+  test("is kept beside the license, which stays the expression", () => {
+    const finding = findingOf([claim("MIT or BSD"), claim("ISC")]);
+
+    expect(widen(finding.expression)).toBe("ISC AND MIT");
+    expect(finding.alternativeFamilies).toEqual(["BSD"]);
+    expect(conjunctionOf(finding).families).toEqual([]);
+  });
+
+  test("is no alternative when another claim requires the license alone", () => {
+    const finding = findingOf([claim("MIT or BSD"), claim("MIT")]);
+
+    expect(widen(finding.expression)).toBe("MIT");
+    expect(finding.alternativeFamilies).toBeUndefined();
+  });
+
+  test("a family that another claim states still applies", () => {
+    const finding = findingOf([claim("MIT or BSD"), claim("GPL")]);
+
+    expect(conjunctionOf(finding).families).toEqual(["GPL"]);
+    expect(finding.alternativeFamilies).toEqual(["BSD"]);
+  });
+
+  test("stays beside a label that is not recognized", () => {
+    const finding = findingOf([claim("MIT or BSD"), claim("custom")]);
+
+    expect(finding.confidence).toBe("none");
+    expect(finding.alternativeFamilies).toEqual(["BSD"]);
+  });
+
+  test("a scan agrees with the license only, and a conflict names the alternative", () => {
+    const agreed = findingOf([claim("MIT or BSD"), scanned("MIT")]);
+    const { conflict } = findingOf([claim("MIT or BSD"), scanned("BSD-3-Clause")]);
+
+    expect(widen(agreed.expression)).toBe("MIT");
+    expect(agreed.conflict).toBeUndefined();
+    expect(conflict).toMatchObject({ disagreeing: ["MIT (imprecise alternative: BSD)"] });
+  });
+
+  test("an unrecorded one is accounted for by a license of the family", () => {
+    const beside = (expression: string): LicenseFinding =>
+      annotateFindings(modelOf(pkg("demo", "1.0.0", [claim("ISC"), claim("MIT or BSD")])), [
+        {
+          name: "demo",
+          detected: { registry: asRawLicense("ISC") },
+          expression: canon(expression),
+        },
+      ]).model.packages[0]!.finding!;
+
+    expect(beside("MIT").staleOverride).toBeUndefined();
+    expect(beside("BSD-3-Clause").staleOverride).toBeUndefined();
+    expect(beside("ISC").staleOverride?.unaccounted).toBe("MIT or BSD");
+  });
+});
+
 describe("a clarification that records a label joining a license and a family", () => {
   const LABEL = "MIT and BSD";
   const annotated = (recorded: string, expression: string): LicenseFinding =>

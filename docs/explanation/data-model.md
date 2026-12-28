@@ -228,6 +228,7 @@ run; without `--policy` the field is absent.
 | `impreciseFamily?`     | `string`             | The faithful ambiguous family label (`"BSD"`, `"Apache"`, `"GPL"`). The leading one when several apply: `"AGPL"`, then one that could be copyleft, then any other. |
 | `impreciseFamilies?`   | `readonly string[]`  | Every family that applies, sorted. Present only when there are several. |
 | `preciseExpression?`   | `string`             | The precise licenses that apply beside a family, or beside an unrecognized label outside scope `os`, as one SPDX expression. `expression` is then `null`. |
+| `alternativeFamilies?` | `readonly string[]`  | The families a label offers instead of the precise licenses, sorted: `["BSD"]` for `MIT or BSD`. The verdict's reason and the report name them; no verdict judges them. |
 | `overrideRule?`        | `string`             | The citation for a tool-level builtin override that decided this finding, such as `"override:builtin[3]"`. A project `[[clarify]]` keeps its own citation instead, so this is absent for those. |
 | `staleOverride?`       | `StaleOverride`      | Set when a source no longer reports what an override recorded for it. The override is not applied, and the engine fails the gate loudly.                                             |
 | `observedExpression?`  | `string`             | The pre-override observed expression, set when an override rewrote `expression`. The deny terminal reads it so a denied observed license can never be licensed back in.              |

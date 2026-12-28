@@ -10,7 +10,7 @@ import { expressionInFamily } from "../normalize/family";
 import { readLabel } from "../normalize/label";
 import { matchesPackage } from "../selectors/match";
 import { electedOf, familiesNamedBy } from "./claims";
-import { partsOf, type LabelPart } from "./labelParts";
+import { expressionAgainst, partsOf, type LabelPart } from "./labelParts";
 import { DETECTED_LANES, type DetectedSignal, type ObservedSignal } from "./signals";
 import type {
   CanonicalLicense,
@@ -113,7 +113,7 @@ function unaccountedMember(
   const isAccounted = (part: LabelPart): boolean => {
     switch (part.kind) {
       case "license":
-        return accountsFor(expression, part.expression);
+        return accountsFor(expression, expressionAgainst(part, expression));
       // A family is accounted only when the entry recorded it or the assertion falls within it;
       // otherwise the appended family obligation is unaccounted.
       case "family":

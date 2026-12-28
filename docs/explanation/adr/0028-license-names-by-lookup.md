@@ -119,8 +119,13 @@ the BSD family, "BSD and GPL" both families, and neither is written into an SPDX
 expression ([ADR-0030](0030-every-license-part.md)). Leaving the label unknown would
 hide SSPL-1.0 from a deny rule. A license whose exception names no registered one ("GPL 2
 with linking exception, CC0") is not such a name, because its family alone would leave
-out the version and the exception. A family beside "or" ("MIT or BSD") leaves the label
-unknown.
+out the version and the exception.
+
+A choice between a license and a family is read as the license, and the family is
+recorded as an alternative: "BSD or Apache License, Version 2.0" is Apache-2.0, with BSD
+as the alternative. Choosing the known license is always open to the user of the package,
+while nobody can tell which BSD license is offered. A choice of families only ("BSD or
+GPL") is unknown.
 
 "with" before exactly one name of a license or family joins it like "and": "Apache 2.0
 with GPL" is Apache-2.0 and the GPL family, "GPL 2 with CC0" both licenses. A registered
@@ -168,12 +173,14 @@ resolved table is committed, so new data shows as a diff of the names it changes
   detected.registry records "MIT/Apache-2.0", which states Apache-2.0 AND MIT.` Drop
   the entry if the new reading is right. If the label means a choice, change the
   justification to `dual-license-choice` and the expression to that choice.
-- **Bad / cost:** a label that joins a family to other names, or has one license name after
-  "with", now has the verdicts of its parts, not the one for an unknown license. It can
-  be stricter: "BSD-style and SSPL-1.0" fails a rule that denies SSPL-1.0. It can also
-  be milder: "MIT and BSD" warns as an imprecise BSD where `[unknown] handling = "fail"`
-  failed it. A `license-not-found` entry that records such a label with a precise
-  license in it is rejected as above.
+- **Bad / cost:** a label that joins a family to other names or offers one, or has one
+  license name after "with", now has the verdicts of the licenses it names, not the one
+  for an unknown license. It can be stricter: "BSD-style and SSPL-1.0" fails a rule that
+  denies SSPL-1.0, and "BSD or GPL-3.0" fails as copyleft. It can also be milder: "MIT
+  and BSD" warns as an imprecise BSD where `[unknown] handling = "fail"` failed it, and
+  "BSD or Apache 2.0" passes as Apache-2.0. A `license-not-found` entry that records such
+  a label with a precise license in it is rejected as above, and a `dual-license-choice`
+  entry has to match the licenses and families the label names.
 - **Bad / cost:** two justifications are checked more strictly, and an entry that
   fails is `clarify:invalid[i]`. A `dual-license-choice` entry is invalid when the
   label is a single license or joins others than the recorded ones. A
