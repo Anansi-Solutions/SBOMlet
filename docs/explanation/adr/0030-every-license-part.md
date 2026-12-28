@@ -36,7 +36,7 @@ unknown, a warning by default, although `GPL-3.0-only` alone fails.
 
 A finding keeps the precise licenses, joined by `AND`, and every family they do
 not cover. With both, `expression` stays empty and the precise licenses are in
-`preciseExpression`, so an `expression` that is set is always the whole license.
+`preciseExpression`, so an `expression` that is set never leaves out a family.
 `conjunctionOf` returns both parts to the policy engine and the renderers.
 
 The precise side covers a family when every alternative it offers holds a
@@ -60,19 +60,23 @@ before, and its labels are only shown.
 Each part gets its own verdict: the precise licenses as before, each family in
 the lane for imprecise families, and the unrecognized labels of an application
 package in the lane for unknown licenses. The most severe one decides, and its
-reason names every part. A `[[compatible]]` entry for a license accepts that license
-only; an entry for the package accepts the whole package. Deny rules, stale or
+reason names every part. A `[[compatible]]` entry for a license accepts that
+license only; an entry for the package accepts the whole package. Deny rules, stale or
 invalid `[[clarify]]` entries and conflicts still decide for the package.
 
 The report and the notices show every part, as in `MPL-2.0 AND GPL
-(imprecise)` or `GPL-3.0-only (+ Custom License)`. CycloneDX lists the claims by name instead of an expression.
+(imprecise)` or `GPL-3.0-only (+ Custom License)`. CycloneDX lists the claims by
+name when `expression` is empty.
 
 ## Consequences
 
 - **Good:** a license that only one source states, precisely or by family, is
-  never dropped for what another source states.
+  never dropped for what another source states, in any scope. A family that the
+  precise licenses cover is stated by them.
 - **Good:** a package's result no longer depends on the order of its claims.
-- **Neutral:** a package whose claims do not mix keeps its verdict and rows.
+- **Neutral:** a package whose claims do not mix keeps its verdict and rows, except
+  one that requires other licenses beside an exempted source-available one
+  ([ADR-0013](0013-source-available-deny.md)).
 - **Neutral:** a permissive license beside its own family, such as `BSD-3-Clause`
   and `BSD`, used to warn as an imprecise BSD and now passes as `BSD-3-Clause`.
 - **Bad / cost:** some packages that passed or warned now warn or fail until a
@@ -81,7 +85,10 @@ The report and the notices show every part, as in `MPL-2.0 AND GPL
   own.
 - **Bad / cost:** a package under two versions of one family, where one source
   names a version and another only the family, is recorded under the named version
-  only.
+  only. This holds for every license of a family, permissive or copyleft.
+- **Bad / cost:** a license with an exception covers its bare family too:
+  `GPL-2.0-only WITH Classpath-exception-2.0` with `GPL` is recorded with the
+  exception, although the source that says `GPL` names none.
 
 ## See also
 

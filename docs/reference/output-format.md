@@ -574,7 +574,8 @@ expression entry, `[{ "expression": "MIT OR Apache-2.0" }]`. When there is no
 expression for the package's whole license, as with an
 [imprecise family](../glossary.md#imprecise-family) or an application package
 with an unrecognized label, the raw
-[license claims](../glossary.md#license-claim) emit named entries, `{ "license": { "name": "Public Domain" } }`. A package with neither
+[license claims](../glossary.md#license-claim) emit named entries, `{ "license": { "name": "Public Domain" } }`.
+A package with neither
 omits the key. CycloneDX 1.6 allows either named entries or one expression entry,
 never both, so the unrecognized labels (the Markdown's `(+ …)` suffix) are
 carried by the form that fits: beside the expression of a system package, each

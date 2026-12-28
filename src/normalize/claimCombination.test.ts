@@ -290,6 +290,25 @@ describe("a clarification of a package with a precise license and a family", () 
   });
 
   test.each([
+    ["a recorded value is gone", "ISC", "MIT"],
+    ["a license is unaccounted for", "MIT", "MIT"],
+  ])(
+    "is stale with the observed values sorted, whatever the claim order: %s",
+    (_, recorded, expression) => {
+      for (const order of ordersOf(["MIT", "GPL-3.0-only", "EUPL-1.2"])) {
+        const stale = annotated(
+          order.map((raw) => claim(raw)),
+          { registry: asRawLicense(recorded) },
+          expression,
+        ).staleOverride;
+
+        expect(stale?.observed).toEqual(["EUPL-1.2", "GPL-3.0-only", "MIT"]);
+        expect(stale?.unaccounted).toBe(recorded === "MIT" ? "EUPL-1.2" : undefined);
+      }
+    },
+  );
+
+  test.each([
     [["BSD-3-Clause", "BSD License"], "BSD", "BSD-3-Clause"],
     [["BSD-3-Clause", "MIT", "BSD License"], "BSD", "BSD-3-Clause AND MIT"],
     [["GPL-3.0-only", "GPL"], "GPL-3.0-only", "GPL-3.0-only"],

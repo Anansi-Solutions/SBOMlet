@@ -18,7 +18,7 @@ import { COULD_BE_COPYLEFT_FAMILIES } from "./copyleftFamily";
 import { branchRankers, type BranchRankers } from "./deny";
 import { assessPackage, carriesAgplObligation, type Assessment } from "./evaluate";
 import type { Policy } from "../schema";
-import type { Rationale } from "../schema/compatible";
+import type { CompatibleRule, Rationale } from "../schema/compatible";
 
 /** How many of a container's packages carry one license. */
 export interface LicenseCount {
@@ -55,8 +55,10 @@ export interface AcceptedSystemCopyleft extends SystemCopyleftSummary {
 
 /** What a copyleft system package counts as in the tables. */
 interface CopyleftObligation {
-  /** Its distinct copyleft SPDX ids, then the label of each family that could be copyleft. */
+  /** Its distinct copyleft SPDX ids. */
   readonly licenses: ReadonlyArray<string>;
+  /** The label of each family that could be copyleft. */
+  readonly families: ReadonlyArray<string>;
   /** True when no part of the license is a family known without a version. */
   readonly isPrecise: boolean;
   /** True when the license requires a `LicenseRef-`, or offers one that is not denied. */
@@ -90,25 +92,25 @@ function copyleftObligation(
   const familyLabels = impreciseFamilies
     .filter((family) => COULD_BE_COPYLEFT_FAMILIES.has(family))
     .map(impreciseFamilyLabel);
-  const licenses = [...new Set(preciseLicenses), ...familyLabels];
 
-  if (licenses.length === 0) {
+  if (preciseLicenses.length + familyLabels.length === 0) {
     return undefined;
   }
 
   return {
-    licenses,
+    licenses: [...new Set(preciseLicenses)],
+    families: familyLabels,
     isPrecise: impreciseFamilies.length === 0,
     hasUnassessedReference: holdsUnassessedReference(assessment),
   };
 }
 
-/** The copyleft occurrences of system packages that `selects` keeps, by container. */
+/** The copyleft occurrences of system packages, as far as `counted` counts them, by container. */
 function occurrencesByContainer(
   model: CanonicalDependencies,
   policy: Policy,
   verdicts: ReadonlyArray<Verdict>,
-  selects: (occurrence: SystemCopyleftOccurrence) => boolean,
+  counted: (occurrence: SystemCopyleftOccurrence) => SystemCopyleftOccurrence | undefined,
 ): [TargetIdentity, SystemCopyleftOccurrence[]][] {
   const rankers = branchRankers(policy);
   const packageByPurl = new Map<Purl, Omit<SystemCopyleftOccurrence, "verdict">>();
@@ -126,10 +128,10 @@ function occurrencesByContainer(
   const byContainer = new Map<TargetIdentity, SystemCopyleftOccurrence[]>();
 
   for (const verdict of verdicts) {
-    const counted = packageByPurl.get(verdict.purl);
-    const occurrence = counted === undefined ? undefined : { ...counted, verdict };
+    const obligation = packageByPurl.get(verdict.purl);
+    const occurrence = obligation === undefined ? undefined : counted({ ...obligation, verdict });
 
-    if (occurrence === undefined || !selects(occurrence)) {
+    if (occurrence === undefined) {
       continue;
     }
 
@@ -157,7 +159,10 @@ function summaryOf(
   target: TargetIdentity,
   occurrences: ReadonlyArray<SystemCopyleftOccurrence>,
 ): SystemCopyleftSummary {
-  const licenses = occurrences.flatMap((occurrence) => occurrence.licenses);
+  const licenses = occurrences.flatMap((occurrence) => [
+    ...occurrence.licenses,
+    ...occurrence.families,
+  ]);
 
   return {
     target,
@@ -180,23 +185,38 @@ export function systemCopyleftSummaries(
   policy: Policy,
   verdicts: ReadonlyArray<Verdict>,
 ): SystemCopyleftSummary[] {
-  return occurrencesByContainer(
-    model,
-    policy,
-    verdicts,
-    ({ verdict, isPrecise, hasUnassessedReference }) =>
-      verdict.status === "warn" &&
-      verdict.rule === "default:copyleft" &&
-      isPrecise &&
-      !hasUnassessedReference,
+  return occurrencesByContainer(model, policy, verdicts, (occurrence) =>
+    occurrence.verdict.status === "warn" &&
+    occurrence.verdict.rule === "default:copyleft" &&
+    occurrence.isPrecise &&
+    !occurrence.hasUnassessedReference
+      ? occurrence
+      : undefined,
   ).map(([target, occurrences]) => summaryOf(target, occurrences));
 }
 
-/** The rationale of the `[[compatible]]` entry that accepted this occurrence, if one did. */
-function acceptingRationale(verdict: Verdict, policy: Policy): Rationale | undefined {
+/** The `[[compatible]]` entry that accepted this occurrence, if one did. */
+function acceptingRule(verdict: Verdict, policy: Policy): CompatibleRule | undefined {
   const cited = verdict.status === "ok" ? /^compatible\[(\d+)\]$/.exec(verdict.rule) : null;
 
-  return cited === null ? undefined : policy.compatible[Number(cited[1])]?.rationale;
+  return cited === null ? undefined : policy.compatible[Number(cited[1])];
+}
+
+/**
+ * What an entry accepted of an occurrence: all of it for a package entry, the precise licenses only
+ * for a license entry. Undefined when that is no copyleft license.
+ */
+function acceptedPartOf(
+  occurrence: SystemCopyleftOccurrence,
+  policy: Policy,
+): SystemCopyleftOccurrence | undefined {
+  const rule = acceptingRule(occurrence.verdict, policy);
+
+  if (rule?.match === "license") {
+    return occurrence.licenses.length === 0 ? undefined : { ...occurrence, families: [] };
+  }
+
+  return rule === undefined ? undefined : occurrence;
 }
 
 /** One block per container with an accepted copyleft system package, sorted by container. */
@@ -205,19 +225,13 @@ export function acceptedSystemCopyleft(
   policy: Policy,
   verdicts: ReadonlyArray<Verdict>,
 ): AcceptedSystemCopyleft[] {
-  const rationaleOf = (verdict: Verdict): Rationale | undefined =>
-    acceptingRationale(verdict, policy);
-
-  return occurrencesByContainer(
-    model,
-    policy,
-    verdicts,
-    ({ verdict }) => rationaleOf(verdict) !== undefined,
+  return occurrencesByContainer(model, policy, verdicts, (occurrence) =>
+    acceptedPartOf(occurrence, policy),
   ).map(([target, occurrences]) => ({
     ...summaryOf(target, occurrences),
-    rationales: tally(occurrences.flatMap(({ verdict }) => rationaleOf(verdict) ?? [])).map(
-      ([rationale, packages]) => ({ rationale, packages }),
-    ),
+    rationales: tally(
+      occurrences.flatMap(({ verdict }) => acceptingRule(verdict, policy)?.rationale ?? []),
+    ).map(([rationale, packages]) => ({ rationale, packages })),
     unassessedReferences: occurrences.filter(({ hasUnassessedReference }) => hasUnassessedReference)
       .length,
   }));

@@ -10,9 +10,9 @@ import type {
 } from "../model/dependencies";
 
 // The pre-override observed signal, split by the lane that produced it. The
-// union is what the override machinery has always consumed and stays
-// byte-identical; the two lane views exist so a recorded per-source detection
-// can be compared against the lane that would produce it.
+// union is what the override machinery sweeps; the two lane views exist so a
+// recorded per-source detection can be compared against the lane that would
+// produce it. Every view is sorted.
 
 const sourced = (raw: string, source: LicenseClaimSource): LicenseClaim => ({
   raw: asRawLicense(raw),
@@ -55,7 +55,7 @@ describe("observedSignalBySource", () => {
     ];
 
     expect(observedSignalBySource(claims, precise("MIT"))).toEqual(
-      want(["MIT", "Apache-2.0"], ["MIT AND CC0-1.0"], ["MIT", "Apache-2.0", "MIT AND CC0-1.0"]),
+      want(["Apache-2.0", "MIT"], ["MIT AND CC0-1.0"], ["Apache-2.0", "MIT", "MIT AND CC0-1.0"]),
     );
   });
 
@@ -80,7 +80,7 @@ describe("observedSignalBySource", () => {
     const claims = [sourced("BSD License", "registry"), sourced("MIT", "scancode")];
 
     expect(observedSignalBySource(claims, impreciseAs("BSD"))).toEqual(
-      want(["BSD License", "BSD"], ["MIT"], ["BSD License", "MIT", "BSD"]),
+      want(["BSD", "BSD License"], ["MIT"], ["BSD", "BSD License", "MIT"]),
     );
   });
 
@@ -88,7 +88,7 @@ describe("observedSignalBySource", () => {
     const claims = [sourced("MIT", "generator"), sourced("BSD", "scancode")];
 
     expect(observedSignalBySource(claims, impreciseAs("BSD"))).toEqual(
-      want(["MIT"], ["BSD"], ["MIT", "BSD"]),
+      want(["MIT"], ["BSD"], ["BSD", "MIT"]),
     );
   });
 

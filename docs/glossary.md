@@ -172,7 +172,8 @@ version, so it can't be turned into a precise SPDX id without guessing. The tool
 records it as imprecise and flags it for a human to pin down with a
 [clarify](#policy-lanes) override. A family can stand beside a precise licence
 that another source states; both then apply, unless every alternative the precise
-licence offers belongs to that family and so already states it.
+licence offers holds a licence of that family: `MIT AND GPL-2.0-only` already
+states a bare `GPL`.
 
 ### introduction path
 

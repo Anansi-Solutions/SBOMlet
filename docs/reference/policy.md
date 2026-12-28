@@ -318,8 +318,8 @@ more or one fewer fails as `clarify:invalid[i]`. Without an in-depth scan, a lab
 that reads as a single licence fails too, because it joins nothing.
 
 A label the tool reads as unknown or only as a family states no precise licence, so
-a recorded choice has nothing to be compared with: `MIT/Apache` is unknown, because `Apache` names no
-version, and an entry recording it is accepted even with `ISC OR MIT`. Only the
+a recorded choice has nothing to be compared with: `MIT/Apache` is unknown, because
+`Apache` names no version, and an entry recording it is accepted even with `ISC OR MIT`. Only the
 in-depth scan, if it reads licences, is then checked against the expression. Read
 such a label yourself before you record a choice for it.
 

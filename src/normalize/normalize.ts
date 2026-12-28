@@ -789,13 +789,12 @@ function expressionIsCopyleft(expression: CanonicalLicense): boolean {
   }
 }
 
-/** The family that leads a finding: AGPL, else one that could be copyleft, else the first. */
+/**
+ * The family that leads a finding, out of its sorted families: the first that could be copyleft, so
+ * AGPL before any other, else the first.
+ */
 function leadingFamily(families: readonly LicenseFamily[]): LicenseFamily | undefined {
-  return (
-    families.find((family) => family === "AGPL") ??
-    families.find((family) => COULD_BE_COPYLEFT_FAMILIES.has(family)) ??
-    families[0]
-  );
+  return families.find((family) => COULD_BE_COPYLEFT_FAMILIES.has(family)) ?? families[0];
 }
 
 /**
@@ -911,7 +910,7 @@ export interface ObservedSignal {
   union: readonly RawLicense[];
 }
 
-/** Trimmed, non-empty raw claim values, in claim order. */
+/** Trimmed, non-empty raw claim values. */
 function rawSignalValues(claims: ReadonlyArray<LicenseClaim>): RawLicense[] {
   return claims
     .map((c) => c.raw.trim())
@@ -941,7 +940,7 @@ function laneSignal(
     }
   }
 
-  return [...signal];
+  return [...signal].sort(compareCodeUnits);
 }
 
 /**
@@ -970,7 +969,8 @@ function familiesBehind(
  * The set of normalized raw claim strings (each claim's trimmed raw value) UNION the family tokens
  * behind the un-overridden finding, split by the lane that produced each member. Each recorded
  * detection is compared against the lane view that would produce it; the UNION carries the members
- * no lane owns, and is what the fail-closed guard sweeps.
+ * no lane owns, and is what the fail-closed guard sweeps. Each view is sorted, so a message that
+ * lists it never depends on the claim order.
  */
 export function observedSignalBySource(
   claims: ReadonlyArray<LicenseClaim>,
@@ -982,7 +982,7 @@ export function observedSignalBySource(
   return {
     registry: laneSignal(claims, REGISTRY_CLAIM_SOURCES, families),
     intensive: laneSignal(claims, INTENSIVE_CLAIM_SOURCES, families),
-    union: [...union],
+    union: [...union].sort(compareCodeUnits),
   };
 }
 

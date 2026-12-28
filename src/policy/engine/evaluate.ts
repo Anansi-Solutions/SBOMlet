@@ -1468,12 +1468,14 @@ const SEVERITY: Readonly<Record<Verdict["status"], number>> = {
 
 /** Adds the package's whole license to a verdict reached without judging each part. */
 function namingEveryPart(verdict: Verdict, finding: LicenseFinding | undefined): Verdict {
-  return statesSeveralParts(finding)
-    ? {
-        ...verdict,
-        reason: `${verdict.reason} The package states "${conjunctionLabel(conjunctionOf(finding))}".`,
-      }
-    : verdict;
+  if (!statesSeveralParts(finding)) {
+    return verdict;
+  }
+
+  const sentence = /[.!?]$/.test(verdict.reason) ? verdict.reason : `${verdict.reason}.`;
+  const license = conjunctionLabel(conjunctionOf(finding));
+
+  return { ...verdict, reason: `${sentence} The package states "${license}".` };
 }
 
 /**
@@ -1498,7 +1500,8 @@ function strictestVerdict(parts: readonly PartVerdict[]): Verdict {
  * The strictest of the verdicts on the precise licenses, if any, one verdict per family, and one
  * for the unrecognized labels. When two are equally severe, a bare AGPL decides, so its obligation
  * is the one cited when the policy lets every part pass; then the precise part, then a family that
- * could be copyleft, then the labels.
+ * could be copyleft, then the labels. A license held for internal use comes before the AGPL, since
+ * a hold must stay visible.
  */
 function strictestPartVerdict(
   base: { purl: Purl; occurrenceTarget: TargetIdentity },
@@ -1518,9 +1521,10 @@ function strictestPartVerdict(
   const couldBeCopyleft = (family: LicenseFamily): boolean =>
     COULD_BE_COPYLEFT_FAMILIES.has(family);
 
+  const isHeld = precise.some(({ verdict }) => verdict.rule === TARGET_RULE_INTERNAL_USE);
+
   return strictestVerdict([
-    ...judged(isAgpl),
-    ...precise,
+    ...(isHeld ? [...precise, ...judged(isAgpl)] : [...judged(isAgpl), ...precise]),
     ...judged((family) => couldBeCopyleft(family) && !isAgpl(family)),
     ...(unrecognizedLabels.length === 0
       ? []

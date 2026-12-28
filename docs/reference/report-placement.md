@@ -95,9 +95,11 @@ page states only where a package lands.
   - **System copyleft accepted by policy** — one row per container, counting
     the system packages a `[[compatible]]` entry accepts there whose elected
     license is copyleft or whose license holds an imprecise copyleft family
-    (`GPL`, `LGPL`, `EUPL`). A package with both counts under each. Unlike in
-    the system copyleft summary, a license reference or an alternative the tool
-    cannot assess does not keep a package out: it counts under its copyleft ids or family, and again under
+    (`GPL`, `LGPL`, `EUPL`). A package with both counts under each. An entry for
+    a license accepts no family beside it, so a family counts only when an entry
+    accepts the package. Unlike in the system copyleft summary, a license
+    reference or an alternative the tool cannot assess does not keep a package
+    out: it counts under its copyleft ids or family, and again under
     Unassessed references unless that alternative is denied. A copyleft
     package stays out only when it carries an AGPL obligation, which the
     notices above are for. A fail in another container does not remove a
@@ -120,7 +122,8 @@ page states only where a package lands.
   `target:incompatible` verdict, `warn` or `fail`, rows in Policy verdicts
   instead.
 - **Imprecise licenses** — every package whose license holds an imprecise family,
-  also when a precise license or an unrecognized label stands beside it, unconditionally, independent of its
+  also when a precise license or an unrecognized label stands beside it,
+  unconditionally, independent of its
   verdict. This overlaps Policy verdicts by design: a bare-`AGPL` system package that fails
   `default:agpl-container`, or a bare-`GPL` package that warns
   `default:imprecise-copyleft`, rows in both.
@@ -200,8 +203,9 @@ helpers).
   is in Policy verdicts when `[os_dependencies]` leaves it a `warn` or `fail`.
 - A `target:internal-use` row always renders in Target compatibility's held
   list — never silently absorbed into a bare inventory row. A held license with
-  an imprecise family or an unrecognized label beside it takes the more severe
-  verdict of that part instead, and the reason of that row in Policy verdicts names the hold.
+  an imprecise family or an unrecognized label beside it takes the verdict of
+  that part instead when it is more severe, and the reason of that row in Policy
+  verdicts names the hold.
 - Absent a `[target]` table, the Target compatibility section never renders
   at all, and every other section's bytes are identical to the same run with
   no `[target]` table.
@@ -210,7 +214,7 @@ helpers).
 
 ## Path index (verified end to end)
 
-The same 69 paths as
+The same 70 paths as
 [dependency-classification.md](./dependency-classification.md#path-index-verified-end-to-end),
 one row each, stating where the package lands in the markdown report instead
 of its Stage-1/Stage-2 outcome — the two tables share one slug set, verified
@@ -275,6 +279,7 @@ named where a package counts there instead.
 | `target-proprietary-boundary-external` | LGPL-2.1-only dep under a (proprietary, network=true, external) target | Warnings + Production dependencies (app table) |
 | `target-unknown-pair-residual` | a matrix-uncovered pair, `unknown_pair` absent then `"fail"` | Warnings with `unknown_pair` absent, Blocking with `unknown_pair = "fail"` |
 | `target-internal-holds-gpl` | GPL-3.0-only dep under a (MIT, network=false, internal) target | Target compatibility (held-for-internal-use list) + Production dependencies (app table) |
+| `target-internal-hold-beside-family` | GPL-3.0-only and a bare `AGPL`, dev occurrence, under a (MIT, network=false, internal) target, `[unknown] handling = "fail"`, `dev_dependencies = "ignore"` | Target compatibility (held-for-internal-use list) + Imprecise licenses + Development-only dependencies (app table) |
 | `target-internal-network-agpl-fails` | AGPL-3.0-only dep under a (MIT, network=true, internal) target | Blocking |
 | `target-network-agpl-absorbed` | AGPL-3.0-only dep under an (AGPL-3.0-only, network=true, external) target, container occurrence | Production dependencies (app table) + that container's Application packages table |
 | `target-network-false-agpl-internal-held` | AGPL-3.0-only dep under a (MIT, network=false, internal) target | Target compatibility (held-for-internal-use list) |

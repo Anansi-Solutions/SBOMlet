@@ -225,6 +225,37 @@ describe("evaluate - how the parts of one package are weighed", () => {
     expect(verdict.reason).toEndWith('The package states "BUSL-1.1 AND AGPL (imprecise)".');
   });
 
+  test("the package's license is a sentence of its own in the reason", () => {
+    const { verdict } = judge({ precise: "MPL-2.0", families: ["GPL"] }, ACCEPT_PACKAGE);
+
+    expect(verdict.reason).toEndWith(
+      'license-reviewed. The package states "MPL-2.0 AND GPL (imprecise)".',
+    );
+  });
+
+  test("the reason names two permissive families, each with its verdict", () => {
+    const { verdicts } = runEngine([multiClaimSpec("demo", ["Apache", "BSD"], [PROJECT])], "");
+
+    expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual(["warn", "default:imprecise"]);
+    expect(verdicts[0]!.reason).toStartWith(
+      'strictest of "Apache (imprecise)" (warn, default:imprecise) and "BSD (imprecise)" (warn, default:imprecise): ',
+    );
+  });
+
+  test("a held license stays the one cited beside a bare AGPL that also passes", () => {
+    const { verdict } = judge(
+      { precise: "GPL-3.0-only", families: ["AGPL"], isDevDependency: true },
+      [
+        '[unknown]\nhandling = "fail"',
+        '[dev_dependencies]\nhandling = "ignore"',
+        '[target]\nlicense = "MIT"\nnetwork = false\ndistribution = "internal"',
+      ].join("\n"),
+    );
+
+    expect([verdict.status, verdict.rule]).toEqual(["ok", "target:internal-use"]);
+    expect(verdict.reason).toContain('"AGPL (imprecise)" (ok, default:imprecise-copyleft)');
+  });
+
   test("a license entry whose license a family outweighs is not unused", () => {
     const { model, policy, verdicts } = judge(
       { precise: "MPL-2.0", families: ["GPL"] },
@@ -292,6 +323,36 @@ describe("system copyleft tables - a family beside a precise license", () => {
       { license: "GPL-2.0-only", packages: 1 },
       { license: "LGPL (imprecise)", packages: 1 },
     ]);
+  });
+
+  test("a family beside a license that alone was accepted is not counted as accepted", () => {
+    const { model, policy, verdicts, verdict } = judge(
+      { precise: "GPL-2.0-or-later", families: ["LGPL"], isInContainer: true },
+      [
+        '[unknown]\nhandling = "fail"',
+        '[os_dependencies]\nhandling = "ignore"',
+        licenseRuleFixture("GPL-2.0-or-later"),
+      ].join("\n"),
+    );
+
+    expect([verdict.status, verdict.rule]).toEqual(["ok", "compatible[0]"]);
+    expect(acceptedSystemCopyleft(model, policy, verdicts)[0]?.licenses).toEqual([
+      { license: "GPL-2.0-or-later", packages: 1 },
+    ]);
+  });
+
+  test("a package whose only copyleft is an unaccepted family is not counted", () => {
+    const { model, policy, verdicts, verdict } = judge(
+      { precise: "MIT", families: ["LGPL"], isInContainer: true },
+      [
+        '[unknown]\nhandling = "fail"',
+        '[os_dependencies]\nhandling = "ignore"',
+        licenseRuleFixture("MIT"),
+      ].join("\n"),
+    );
+
+    expect(verdict.rule).toBe("compatible[0]");
+    expect(acceptedSystemCopyleft(model, policy, verdicts)).toEqual([]);
   });
 });
 

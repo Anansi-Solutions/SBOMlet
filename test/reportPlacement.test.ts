@@ -115,6 +115,7 @@ const PLACEMENT_PATHS = [
   "target-proprietary-boundary-external",
   "target-unknown-pair-residual",
   "target-internal-holds-gpl",
+  "target-internal-hold-beside-family",
   "target-internal-network-agpl-fails",
   "target-network-agpl-absorbed",
   "target-network-false-agpl-internal-held",
@@ -2938,6 +2939,43 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       appTableOnly(doc, "## Production dependencies").includes("target-internal-holds-gpl"),
       slug,
       "it also keeps a normal inventory row in Production dependencies (ok, never gating)",
+    );
+  },
+
+  "target-internal-hold-beside-family": () => {
+    const slug = "target-internal-hold-beside-family";
+    const name = "target-hold-beside-family";
+    const purl = asPurl(`pkg:npm/${name}@1.0.0`);
+    const policy = [
+      '[unknown]\nhandling = "fail"',
+      '[dev_dependencies]\nhandling = "ignore"',
+      ...targetProfileLines("MIT", false, "internal"),
+    ].join("\n");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [{ name, purl, license: "GPL-3.0-only", extraLabels: ["AGPL"], dev: true }],
+        },
+      ],
+      policy,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "ok",
+      "target:internal-use",
+    );
+    assertPlacement(
+      section(doc, "## Target compatibility").includes(name) &&
+        section(doc, "## Imprecise licenses").includes(name),
+      slug,
+      "a held license keeps its row in the held-for-internal-use list beside a family that passes too, and the family rows in Imprecise licenses",
     );
   },
 

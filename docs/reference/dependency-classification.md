@@ -123,7 +123,8 @@ highest to lowest:
 
    A license rule accepts only the license it names. When the finding also
    names a family or a label that is not recognized, the rule settles the
-   precise part and the rest is judged on its own (see [A package with several license parts](#a-package-with-several-license-parts)).
+   precise part and the rest is judged on its own (see
+   [A package with several license parts](#a-package-with-several-license-parts)).
 6. **The target-compatibility lane** — entered only when a target profile
    governs this occurrence *and* the finding has a precise part. The tree
    below.
@@ -161,7 +162,9 @@ family gets the imprecise-family lane, and the unrecognized labels together get
 the unknown lane. The most severe verdict decides (fail, warn, suppressed, ok),
 and the reason names every part with its outcome. When two are equally severe,
 a bare `AGPL` is cited first, then the precise part, then a family that could be
-copyleft, then the unrecognized labels.
+copyleft, then the unrecognized labels. A license held for internal use
+(`target:internal-use`) is cited before an `AGPL` that passes too, so the hold
+stays listed.
 
 A package of scope `os` is judged on what is known of its license. Its
 unrecognized labels are shown in the report and get no verdict.
@@ -309,7 +312,7 @@ surfacing it on the finding).
 
 ## Path index (verified end to end)
 
-The same 69 paths as
+The same 70 paths as
 [report-placement.md](./report-placement.md#path-index-verified-end-to-end),
 one row each, stating the Stage-1/Stage-2 outcome (scope, verdict status,
 rule) instead of the markdown destination — the two tables share one slug
@@ -374,6 +377,7 @@ tables are about slug coverage, not about every classification being unique.
 | `target-proprietary-boundary-external` | LGPL-2.1-only dep under a (proprietary, network=true, external) target | `app · warn · target:boundary` |
 | `target-unknown-pair-residual` | a matrix-uncovered pair, `unknown_pair` absent then `"fail"` | `app · warn · target:unknown-pair` then `app · fail · target:unknown-pair` |
 | `target-internal-holds-gpl` | GPL-3.0-only dep under a (MIT, network=false, internal) target | `app · ok · target:internal-use` |
+| `target-internal-hold-beside-family` | GPL-3.0-only and a bare `AGPL`, dev occurrence, under a (MIT, network=false, internal) target, `[unknown] handling = "fail"`, `dev_dependencies = "ignore"` | `app · ok · target:internal-use` |
 | `target-internal-network-agpl-fails` | AGPL-3.0-only dep under a (MIT, network=true, internal) target | `app · fail · target:incompatible` |
 | `target-network-agpl-absorbed` | AGPL-3.0-only dep under an (AGPL-3.0-only, network=true, external) target, container occurrence | `app · ok · target:ok` |
 | `target-network-false-agpl-internal-held` | AGPL-3.0-only dep under a (MIT, network=false, internal) target | `app · ok · target:internal-use` |
