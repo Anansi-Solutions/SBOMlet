@@ -8,3 +8,10 @@ export function withoutTrailingZeros(version: string): string {
 
   return version.slice(0, end);
 }
+
+/**
+ * The start of a version, with its `version` or `v`: the 2.0 of `Apache License, Version 2.0`, the
+ * 3 of `BSD, 3-Clause`; not the 0 of `MIT, 0BSD`. For a lookahead right after a mark.
+ */
+export const VERSION_AHEAD =
+  /[\s-]*(?:v(?:ersion|\.)?\s*)?(?:\d+(?:\.\d+)+[a-z]?|\d+)(?!\.?[a-z\d])/;

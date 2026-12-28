@@ -21,7 +21,7 @@ import { OWN_LICENSE_NAMES } from "./ownLicenseNames";
 import { stemOfOnlyVersion } from "./registeredVersions";
 import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
 import { statesException } from "./statedException";
-import { withoutTrailingZeros } from "./version";
+import { VERSION_AHEAD, withoutTrailingZeros } from "./version";
 
 /** Characters that only separate words; a dot between two digits belongs to a version. */
 const SEPARATORS = /(?:[\s\-_"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
@@ -30,8 +30,7 @@ const SEPARATORS = /(?:[\s\-_"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
 const DIVIDERS = /[();:,]/g;
 
 /** A comma right before a version, as in `Apache License, Version 2.0`: no list, only a pause. */
-const COMMA_BEFORE_VERSION =
-  /,(?=[\s-]*(?:v(?:ersion|\.)?\s*)?\d+(?:\.\d+)*(?:(?<=\.\d+)[a-z])?(?!\.?[a-z\d]))/g;
+const COMMA_BEFORE_VERSION = new RegExp(`,(?=${VERSION_AHEAD.source})`, "g");
 
 /** A comma among the words of {@link foldWithCommas}. */
 const COMMA_WORD = /(?:^| ),(?= |$)/g;

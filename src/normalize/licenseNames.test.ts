@@ -157,10 +157,12 @@ describe("the license name table", () => {
     expect(unresolved).toEqual([]);
   });
 
-  test("a published name that holds the word and or or is read whole, never as two names", () => {
-    const joining = PUBLISHED_NAMES.filter(({ name }) => /\s(?:and|or)\s/i.test(name));
+  test("a listed name or address that holds a connective is read whole, never as two names", () => {
+    const joining = [...PUBLISHED_NAMES, ...OWN_NAMES.values()].filter(({ name }) =>
+      /\s(?:and|or)\s|[/,;&]/i.test(name),
+    );
 
-    expect(joining.length).toBeGreaterThan(50);
+    expect(joining.length).toBeGreaterThan(200);
     expect(
       joining.filter(
         ({ name }) =>
@@ -168,6 +170,29 @@ describe("the license name table", () => {
           ((ownNameOf(name) ?? publishedNameOf(name))?.expression ?? null),
       ),
     ).toEqual([]);
+  });
+
+  test("a listed name beside another license is never read without either of them", () => {
+    const names = [...LICENSE_NAME_TABLE.published.values(), ...OWN_NAMES.values()].filter(
+      ({ name }) => !isWebAddress(name),
+    );
+    const labels = names.flatMap(({ name, expression }) =>
+      // The slash binds tightest, so it sets the words of a name with a connective apart too.
+      [", ", "; ", " & ", ...(/\s(?:and|or)\s|\//i.test(name) ? [] : ["/"])].map((mark) => ({
+        label: `${name}${mark}CC0`,
+        both: canonicalizeExpression(asRawLicense(`(${expression}) AND CC0-1.0`)),
+      })),
+    );
+    const results = labels.map(({ label, both }) => ({
+      label,
+      both,
+      ...normalizeRaw(asRawLicense(label)),
+    }));
+    const joined = results.filter(({ expression }) => expression !== null);
+
+    expect(joined.length).toBeGreaterThan(6_000);
+    expect(joined.filter(({ expression, both }) => expression !== both)).toEqual([]);
+    expect(results.filter(({ imprecise }) => imprecise === true)).toEqual([]);
   });
 
   test("no name stands for two licenses unless an exclusion settles it", () => {
@@ -438,7 +463,6 @@ describe("the license name table", () => {
     ["AL 2.0", undefined],
     ["AL-2.0", undefined],
     ["Eclipse Public License", undefined],
-    ["MIT, 2-clause BSD", undefined],
     ["http://www.gnu.org/copyleft/lesser.html", undefined],
     ["Creative Commons License Attribution-NoDerivs 3.0 Unported", undefined],
     ["Apache Software License", "Apache"],
@@ -531,7 +555,6 @@ describe("a comma or semicolon in a label", () => {
     "BSD, License 2.0",
     "GNU, General Public License",
     "GPL 2, or later",
-    "MIT, X11",
     "MPL 2.0, no copyleft exception",
     "Berkeley Software, License Agreement",
     "BSD, 4.3RENO",

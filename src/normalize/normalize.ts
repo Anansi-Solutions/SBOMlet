@@ -3,10 +3,10 @@
  *
  * Pipeline per claim: raw → exact SPDX parse → this project's own names → web address →
  * imprecise-family intercept → literal fixups → SPDX's license names → use-restriction and hedge
- * guards → the names of the other sources, in the order of NAME_SOURCES → names joined by `and` or
- * `or`, each read by the steps before → unknown. A label that states an exception has the license
- * before its `with` read by the same steps. Every step is an exact lookup; none picks a license
- * that is only close to the label.
+ * guards → the names of the other sources, in the order of NAME_SOURCES → names joined by `and`,
+ * `or` or a mark, each read by the steps before → unknown. A label that states an exception has the
+ * license before its `with` read by the same steps. Every step is an exact lookup; none picks a
+ * license that is only close to the label.
  *
  * License strings are third-party-controlled data. Hostile or malformed input degrades to an
  * unknown finding - the run never crashes (skip-don't-throw).
@@ -43,6 +43,7 @@ import {
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense, namesSomethingElse } from "./labelGuards";
+import { joinedLicenses } from "./joinedNames";
 import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licenseAddress";
 import { type LicenseMention, mentionFinder, wordsOf } from "./licenseMentions";
 import {
@@ -83,12 +84,6 @@ const TRAILING_LICENSE_WORD = /\blicen[cs]e\s*$/i;
 /** A word that qualifies a license name: `version`, `v2.0`, `3 clause`, `only`, `or later`, `+`. */
 const QUALIFIER =
   /\bor[\s-]+(?:any[\s-]+)?later\b|\bv?\d+(?:\.\d+)*(?:[\s-]?clause\b)?|\b(?:version|v|only)\b|[+-]/gi;
-
-/** A word that joins two license names, `MIT and Apache 2.0`; the group keeps it in a split. */
-const CONNECTIVE = /\s(and|or)\s/i;
-
-/** The most licenses a label may join by `and` or `or`. */
-const MAX_JOINED_NAMES = 8;
 
 /** Spelled-out GNU family words, keyed to the short family name they stand for. */
 const SPELLED_GNU_FAMILY: ReadonlyMap<string, string> = new Map([
@@ -600,59 +595,28 @@ function readWhole(name: string): NormalizeResult {
   return exactExpression(name) ?? byOwnName(name) ?? readWithoutOwnName(name);
 }
 
-/** True when every parenthesis `text` opens is closed in it, and the other way round. */
-function closesParentheses(text: string): boolean {
-  let open = 0;
-
-  for (const mark of text.replace(/[^()]/g, "")) {
-    open += mark === "(" ? 1 : -1;
-
-    if (open < 0) {
-      return false;
-    }
-  }
-
-  return open === 0;
-}
-
 /**
- * The expression a label of license names joined by one word states: `MIT and Apache 2.0` is
- * `Apache-2.0 AND MIT`. Unknown when it mixes `and` with `or`, or when a part is no precise license
- * on its own.
+ * The expression a label of joined license names states: `MIT and Apache 2.0` and `MIT/Apache-2.0`
+ * are `Apache-2.0 AND MIT`. Unknown when {@link joinedLicenses} finds none.
  */
 export function readJoinedNames(label: string): NormalizeResult {
-  if (label.length > MAX_LABEL_LENGTH) {
+  const joined =
+    label.length > MAX_LABEL_LENGTH
+      ? undefined
+      : joinedLicenses(withoutEnclosingPair(label), (name) => readWhole(name).expression);
+
+  if (joined === undefined) {
     return UNKNOWN_RESULT;
   }
 
-  const pieces = withoutEnclosingPair(label).split(CONNECTIVE);
-  const names = pieces.filter((_, at) => at % 2 === 0);
-  const connectives = new Set(pieces.filter((_, at) => at % 2 === 1).map((w) => w.toUpperCase()));
-  const [connective, ...others] = connectives;
+  const text = joined.licenses.map((license) => `(${license})`).join(` ${joined.operator} `);
 
-  if (connective === undefined || others.length > 0 || names.length > MAX_JOINED_NAMES) {
-    return UNKNOWN_RESULT;
-  }
-
-  if (!names.every(closesParentheses)) {
-    return UNKNOWN_RESULT;
-  }
-
-  // Without its final comma, `MIT, CMU,` is the list it is, not the name MIT-CMU.
-  const licenses = names.map((name) => readWhole(name.trim().replace(/[\s,;:]+$/, "")).expression);
-
-  if (licenses.includes(null)) {
-    return UNKNOWN_RESULT;
-  }
-
-  const joined = licenses.map((license) => `(${license})`).join(` ${connective} `);
-
-  return { expression: canonicalizeExpression(asRawLicense(joined)), source: "named" };
+  return { expression: canonicalizeExpression(asRawLicense(text)), source: "named" };
 }
 
 /**
  * Normalize one raw license string: what its name says, else the license and exception it states,
- * else the licenses it joins by `and` or `or`, else unknown. A registry key before the name is
+ * else the licenses it joins by a word or a mark, else unknown. A registry key before the name is
  * ignored. `[[clarify]]` is the escape hatch.
  *
  * Every non-null result is CANONICAL: the resolved text flows through {@link

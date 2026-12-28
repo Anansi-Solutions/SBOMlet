@@ -334,11 +334,15 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
    names ORT lists; a name the table leaves out on purpose
    (`normalize/excludedLicenseNames.ts`) is unknown, or the imprecise family it
    reads as;
-9. for names joined by the word `and` or `or` (`MIT and Apache 2.0`), each name on
-   its own by the steps above, joined with `AND` or `OR`. One pair of parentheses
-   around the whole label is removed first. The label is unknown when
-   it uses both words, joins more than eight names, or has a part that is unknown,
-   imprecise, or holds only one of a pair of parentheses;
+9. for joined names (`normalize/joinedNames.ts`), each name on its own by the steps
+   above. The word `or` joins them with `OR`; the word `and` and the marks `/`, `,`,
+   `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A mark inside
+   a web address, a comma before a version and the slash of `w/` join nothing. The
+   label is split at `,`, `;` and `&`, then at the words, then at `/`; a part the
+   steps above read is not split further. One pair of parentheses around the whole
+   label is removed first. The label is unknown when it uses `or` beside `and` or a
+   mark, joins more than eight names, or has a part that is unknown, imprecise, or
+   holds only one of a pair of parentheses;
 10. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
@@ -350,11 +354,12 @@ listed name of a license is an exception only with the word `exception` or as an
 exact SPDX id. Text that ends in `exception`, with or without a version, or is a
 single word, but names no registered exception (`with linking exception`) leaves the
 imprecise family of that license, or unknown where the license has no family, such
-as MIT. In any other case the label is unknown: when the text holds a comma,
-semicolon, colon, parenthesis or full stop between words, holds the listed name of a
-license or family but names no registered exception (`with OpenSSL exception`), or is
-anything else (`with extra terms`). A license that no list holds cannot be seen:
-`GPL 2 with Foobar exception` is the GPL family.
+as MIT. In any other case only step 9 can read the label (`GPL 2 with Classpath
+exception, CC0` joins two licenses): when the text holds a comma, semicolon, colon,
+parenthesis or full stop between words, holds the listed name of a license or family
+but names no registered exception (`with OpenSSL exception`), or is anything else
+(`with extra terms`). A license that no list holds cannot be seen: `GPL 2 with Foobar
+exception` is the GPL family.
 
 Step 4 applies the [honest-residual](../glossary.md#honest-residual) rule: the
 tool surfaces "this is some BSD" as a visible gap rather than inventing a clause

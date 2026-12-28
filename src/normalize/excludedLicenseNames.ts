@@ -447,15 +447,6 @@ const EXCLUSIONS: readonly Exclusion[] = [
       ["icu-unicode license", "ICU"],
     ],
   },
-  {
-    source: "ort",
-    reason: "a list that does not say whether both licenses apply or one is chosen",
-    names: [
-      ["MIT, 2-clause BSD", "BSD-2-Clause AND MIT"],
-      ["MIT, 3-clause BSD", "BSD-3-Clause AND MIT"],
-      ["MPLv2.0, MIT Licences", "MIT AND MPL-2.0"],
-    ],
-  },
   // ORT: the name is not a license's.
   {
     source: "ort",

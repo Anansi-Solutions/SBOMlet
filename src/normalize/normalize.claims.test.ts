@@ -255,15 +255,13 @@ describe("normalizeRaw — guards", () => {
   });
 
   test.each([
-    "MIT,Apache-2.0",
-    "MIT, CMU",
-    "HPND, DOC",
-    "MIT; CMU",
-    "MIT: CMU",
-    "HPND; DOC",
-    "Apache-2.0; MIT",
-  ])("the list %p is unknown, never the one license its words also spell", (raw) => {
-    expect(normalizeRaw(asRawLicense(raw))).toEqual({ expression: null, source: "generator" });
+    ["MIT, CMU", "MIT AND MIT-CMU"],
+    ["MIT; CMU", "MIT AND MIT-CMU"],
+    ["MIT: CMU", null],
+    ["HPND, DOC", "DOC AND HPND"],
+    ["HPND; DOC", "DOC AND HPND"],
+  ])("the list %p is never the one license its words also spell, but %p", (raw, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
   });
 });
 
@@ -476,7 +474,7 @@ describe("normalizeRaw — nothing the label states is lost", () => {
     expect(ids.filter((id) => registeredExceptionTerms(id).words.length === 0)).toEqual([]);
   });
 
-  test.each(["Dual MIT/GPL", "MIT/GPL", "CDDL/GPLv2+CE", "Unlicense/MIT"])(
+  test.each(["Dual MIT/GPL", "MIT/GPL", "CDDL/GPLv2+CE"])(
     "%p names more than one family, so it is unknown",
     (raw) => {
       expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
@@ -601,7 +599,7 @@ describe("normalizeRaw — text after a stated exception", () => {
     "a second license after %p is never dropped, with %p before it",
     (id, filler) => {
       const stated = `GPL 2 with ${filler}${id.replaceAll("-", " ")}`;
-      // The or of "PS or PDF font exception" is a connective too, so that name cannot be joined.
+      // The or of "PS or PDF font exception" is a connective too, tighter than a comma or `&`.
       const joinable = !id.includes("-or-");
 
       for (const [name, license] of SECOND_LICENSES) {
@@ -613,13 +611,11 @@ describe("normalizeRaw — text after a stated exception", () => {
         expect(read(` or ${name}`)).toBe(joinable ? either : null);
         expect(read(` and ${name}`)).toBe(joinable ? both : null);
 
-        for (const rest of [
-          ` plus ${name}`,
-          `, ${name}`,
-          `; ${name}`,
-          ` (${name})`,
-          ` + ${name}`,
-        ]) {
+        for (const mark of [", ", ",", "; ", ";", " / ", "/", " & ", "&"]) {
+          expect(read(`${mark}${name}`)).toBe(joinable || !mark.includes("/") ? both : null);
+        }
+
+        for (const rest of [` plus ${name}`, ` (${name})`, ` + ${name}`]) {
           expect(normalizeRaw(asRawLicense(`${stated}${rest}`))).toEqual(UNKNOWN);
         }
       }
@@ -689,8 +685,8 @@ describe("normalizeRaw — text after a stated exception", () => {
   test.each([
     "GPL 2 with Classpath Exception, version 3.0",
     "GPL 2 with Classpath Exception (v3.0)",
-    "GPL 2 with Classpath Exception (v2.0), CC0",
-    "GPL 2 with Classpath Exception, 2.0, CC0",
+    "GPL 2 with Classpath Exception, version 3.0, CC0",
+    "GPL 2 with Classpath Exception (v3.0), CC0",
     "GPL 2 with linking exception, 3.0",
     "GPL 2 with linking exception (v3)",
     "GPL 2 with linking exception, version 2",
@@ -734,7 +730,9 @@ describe("normalizeRaw — text after a stated exception", () => {
   /** The label a mark makes of two texts: `a, b`, `a (b)`, or `a b` for a space. */
   const markedWith = (mark: string, first: string, second: string): string =>
     mark === "(" ? `${first} (${second})` : `${first}${mark.trim()} ${second}`;
-  const MARKS = [",", ";", ":", ".", " ", "("];
+  /** The marks that join two names, and those that do not. */
+  const JOINING_MARKS = [",", ";", "/", "&"];
+  const MARKS = [...JOINING_MARKS, ":", ".", " ", "("];
 
   test.each([...CANONICAL_EXCEPTION_ID.values()])(
     "the words of %p apart from each other do not name it",
@@ -767,10 +765,25 @@ describe("normalizeRaw — text after a stated exception", () => {
         ["", "a "].map((filler) => `${license} with ${filler}${id.replaceAll("-", " ")}`),
       );
 
+      /** The two licenses joined, or unknown where one of them is no precise license. */
+      const joined = (stated: string, second: string): NormalizeResult => {
+        const licenses = [stated, second].map(
+          (name) => normalizeRaw(asRawLicense(name)).expression,
+        );
+
+        return licenses.includes(null)
+          ? UNKNOWN
+          : { expression: canon(licenses.join(" AND ")), source: "named" };
+      };
+
       for (const stated of statements) {
         for (const second of [...seconds, "OpenSSL", "Apache 2.0"]) {
           for (const mark of MARKS) {
-            expect(normalizeRaw(asRawLicense(markedWith(mark, stated, second)))).toEqual(UNKNOWN);
+            const isJoined = JOINING_MARKS.includes(mark) && !(mark === "/" && id.includes("-or-"));
+
+            expect(normalizeRaw(asRawLicense(markedWith(mark, stated, second)))).toEqual(
+              isJoined ? joined(stated, second) : UNKNOWN,
+            );
           }
         }
       }
@@ -778,7 +791,36 @@ describe("normalizeRaw — text after a stated exception", () => {
   );
 
   test.each([
+    [
+      "GPL 2 with Classpath Exception, CC0",
+      "CC0-1.0 AND GPL-2.0-only WITH Classpath-exception-2.0",
+    ],
+    [
+      "GPL 2 with Classpath Exception; CC0",
+      "CC0-1.0 AND GPL-2.0-only WITH Classpath-exception-2.0",
+    ],
+    [
+      "GPL 2 with Classpath Exception / CC0",
+      "CC0-1.0 AND GPL-2.0-only WITH Classpath-exception-2.0",
+    ],
+    ["GPL 2 w/ Classpath Exception, CC0", "CC0-1.0 AND GPL-2.0-only WITH Classpath-exception-2.0"],
+    [
+      "GPL 2 with Classpath Exception, 2.0, CC0",
+      "CC0-1.0 AND GPL-2.0-only WITH Classpath-exception-2.0",
+    ],
+    [
+      "GPL 2 with Classpath Exception (v2.0), CC0",
+      "CC0-1.0 AND GPL-2.0-only WITH Classpath-exception-2.0",
+    ],
+  ])("%p keeps the license after the exception: %p", (raw, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
+  });
+
+  test.each([
     "GPL-2.0 with linking exception, GPL-3.0",
+    "GPL-2.0 with linking exception / GPL-3.0",
+    "GPL-2.0 with linking exception & CC0",
+    "GPL2 w/ CPE, CC0",
     "LGPL-2.1 with linking exception, GPL-3.0",
     "Apache-2.0 with linking exception; LGPL-3.0",
     "MIT with linking exception, GPL-3.0",
@@ -902,7 +944,7 @@ describe("normalizeRaw — text after a hedged family", () => {
   });
 });
 
-describe("normalizeRaw — license names joined by and or or", () => {
+describe("normalizeRaw — joined license names", () => {
   const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
 
   test.each([
@@ -923,6 +965,10 @@ describe("normalizeRaw — license names joined by and or or", () => {
     ["MIT and CMU License", "MIT AND MIT-CMU"],
     ["GPL 2 and LGPL 2.1 (or later)", "GPL-2.0-only AND LGPL-2.1-or-later"],
     ["MIT, and Apache 2.0", "Apache-2.0 AND MIT"],
+    ["MIT, or Apache 2.0", "Apache-2.0 OR MIT"],
+    ["MIT, CMU, and ISC License", "ISC AND MIT AND MIT-CMU"],
+    ["MIT and Apache License, Version 2.0", "Apache-2.0 AND MIT"],
+    ["MIT/X11 or Apache 2.0", "Apache-2.0 OR X11"],
     ["MIT or https://www.apache.org/licenses/LICENSE-2.0", "Apache-2.0 OR MIT"],
     [
       "Eclipse Public License 2.0 or GNU General Public License, version 2 with the GNU Classpath Exception",
@@ -985,29 +1031,118 @@ describe("normalizeRaw — license names joined by and or or", () => {
     "MIT or Apache 2.0 for non-commercial use only",
     "MIT and proprietary",
     "MIT or see LICENSE",
-    "MIT, CMU, and ISC License",
     "MIT (X11 and ISC License)",
   ])("%p has a part that is no precise license, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
-  test.each(["MIT and Apache 2.0 or GPL 2", "GPL 2 or later and MIT"])(
-    "%p mixes and with or, so it is unknown",
-    (raw) => {
-      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  test.each([
+    "MIT and Apache 2.0 or GPL 2",
+    "GPL 2 or later and MIT",
+    "MIT, Apache 2.0 or GPL 2",
+    "MIT, BSD-3-Clause, or Apache 2.0",
+    "MIT/Apache-2.0 or GPL 2",
+    "MIT or GPL 2, Apache 2.0",
+    "MIT or ISC, Apache 2.0",
+    "MIT -or- Apache License 2.0, ISC",
+    "MIT or Apache-2.0 & GPL 2",
+    "MIT and/or Apache 2.0",
+    "MIT and / or Apache 2.0",
+  ])("%p says both that all apply and that one is chosen, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each([
+    ["MIT/Apache-2.0", "Apache-2.0 AND MIT"],
+    ["MIT, Apache-2.0", "Apache-2.0 AND MIT"],
+    ["MIT,Apache-2.0", "Apache-2.0 AND MIT"],
+    ["MIT; Apache 2.0", "Apache-2.0 AND MIT"],
+    ["MIT & Apache 2.0", "Apache-2.0 AND MIT"],
+    ["MIT&Apache-2.0", "Apache-2.0 AND MIT"],
+    ["Apache 2.0 / MIT", "Apache-2.0 AND MIT"],
+    ["(MIT, Apache 2.0)", "Apache-2.0 AND MIT"],
+    ["License :: MIT, Apache 2.0", "Apache-2.0 AND MIT"],
+    ["MIT, X11", "MIT AND X11"],
+    ["MIT, CMU", "MIT AND MIT-CMU"],
+    ["Unlicense/MIT", "MIT AND Unlicense"],
+    ["GPLv2+ / LGPLv2+", "GPL-2.0-or-later AND LGPL-2.0-or-later"],
+    ["MPL 1.1/GPL 2.0/LGPL 2.1", "GPL-2.0-only AND LGPL-2.1-only AND MPL-1.1"],
+    ["MIT, BSD-3-Clause and Apache 2.0", "Apache-2.0 AND BSD-3-Clause AND MIT"],
+    ["MIT, 3-clause BSD", "BSD-3-Clause AND MIT"],
+    ["Apache 2.0, 3-clause BSD", "Apache-2.0 AND BSD-3-Clause"],
+    ["MIT, 0BSD", "0BSD AND MIT"],
+    ["Apache License, Version 2.0, MIT License", "Apache-2.0 AND MIT"],
+    ["MIT, LaTeX Project Public License, v1.3c", "LPPL-1.3c AND MIT"],
+    ["MIT, https://www.apache.org/licenses/LICENSE-2.0", "Apache-2.0 AND MIT"],
+    ["https://opensource.org/licenses/MIT, Apache 2.0", "Apache-2.0 AND MIT"],
+    ["https://opensource.org/licenses/MIT; https://spdx.org/licenses/ISC", "ISC AND MIT"],
+  ])("a mark between two names says both apply: %p is %p", (raw, expected) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      expression: canon(expected),
+      source: "named",
+    });
+  });
+
+  test.each([
+    ["MIT/X11, BSD-3-Clause", "BSD-3-Clause AND X11"],
+    ["GPL 2 or later, MIT", "GPL-2.0-or-later AND MIT"],
+    ["MIT, GPL 2 or later", "GPL-2.0-or-later AND MIT"],
+    ["GPL v2 or any later version & MIT", "GPL-2.0-or-later AND MIT"],
+    ["Zlib and Libpng License, MIT", "MIT AND Zlib"],
+    ["MIT/X11 & Apache 2.0", "Apache-2.0 AND X11"],
+    ["zlib/libpng License; MIT", "MIT AND Zlib"],
+    ["Apache-2.0/MIT/X11", "Apache-2.0 AND MIT AND X11"],
+  ])(
+    "a listed name with a connective stays whole beside a looser one: %p is %p",
+    (raw, expected) => {
+      expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
     },
   );
 
   test.each([
-    "MIT/Apache-2.0",
-    "MIT, Apache-2.0",
-    "MIT; Apache 2.0",
-    "MIT + Apache 2.0",
-    "MIT & Apache 2.0",
-    "MIT and/or Apache 2.0",
-  ])("%p is joined by a mark, not by a word, so it is unknown", (raw) => {
+    "Unicode/ICU License",
+    "CDDL/GPLv2+CE",
+    "CDDL v1.1 / GPL v2 dual license",
+    "Public Domain, MIT",
+    "MIT/BSD",
+    "Intel, BSD",
+    "Intel; BSD",
+    "LGPL/MIT",
+    "ISC/BSD License",
+    "Dual MIT/GPL",
+    "MIT/ISC-like",
+    "MIT, UNLICENSED",
+    "MIT, see LICENSE",
+    "MIT/Apache-2.0 for non-commercial use only",
+    "Apache-2.0 (MIT, ISC)",
+    "MIT (see a/b)",
+    "MIT &amp; Apache 2.0",
+  ])("%p has a part that is no precise license on its own, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
+
+  test.each([
+    "CC-BY-SA 3.0/4.0",
+    "GPL 2/3",
+    "GPL 2, 3",
+    "GPL-2.0/3.0",
+    "BSD-2/3-Clause",
+    "N/A",
+    "MIT, N/A",
+    "https://example.com/MIT/ISC",
+    "https://opensource.org/licenses/MIT/ISC",
+    "https://opensource.org/licenses/MIT,ISC",
+    "https://opensource.org/licenses/MIT;https://opensource.org/licenses/ISC",
+  ])("the mark in %p stands inside a version, an abbreviation or an address", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each(["MIT + Apache 2.0", "MIT+Apache-2.0", "MIT | Apache 2.0", "MIT: Apache 2.0"])(
+    "%p has a mark that joins no names, so it is unknown",
+    (raw) => {
+      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+    },
+  );
 
   test.each([
     "MIT OR (Apache-2.0",
@@ -1018,19 +1153,41 @@ describe("normalizeRaw — license names joined by and or or", () => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
-  test.each(["and", "or", "MIT and", "and MIT", "MIT and and Apache 2.0"])(
-    "%p lacks a name beside a connective, so it is unknown",
-    (raw) => {
-      expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  test.each([
+    "and",
+    "or",
+    "MIT and",
+    "and MIT",
+    "MIT and and Apache 2.0",
+    "/",
+    ",",
+    "& MIT",
+    "/MIT",
+    "MIT,, Apache 2.0",
+    "MIT // Apache 2.0",
+    "MIT, / Apache 2.0",
+    "MIT & and Apache 2.0",
+    "MIT, Apache 2.0,",
+  ])("%p lacks a name beside a connective, so it is unknown", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each([" and ", ", ", "/", "; ", " & "])(
+    "eight names joined by %p are read, nine not",
+    (by) => {
+      const joined = (count: number): NormalizeResult =>
+        normalizeRaw(asRawLicense(Array<string>(count).fill("MIT License").join(by)));
+
+      expect(joined(8)).toEqual({ expression: canon("MIT"), source: "named" });
+      expect(joined(9)).toEqual(UNKNOWN);
     },
   );
 
-  test("eight names are read, nine are not", () => {
-    const joined = (count: number): NormalizeResult =>
-      normalizeRaw(asRawLicense(Array<string>(count).fill("MIT License").join(" and ")));
+  test("eight names is the bound however they are joined", () => {
+    const four = "MIT, ISC, Zlib, X11";
 
-    expect(joined(8)).toEqual({ expression: canon("MIT"), source: "named" });
-    expect(joined(9)).toEqual(UNKNOWN);
+    expect(normalizeRaw(asRawLicense(`${four} and ${four}`)).expression).not.toBeNull();
+    expect(normalizeRaw(asRawLicense(`${four} and ${four}/CC0`))).toEqual(UNKNOWN);
   });
 });
 
@@ -1543,7 +1700,7 @@ describe("normalizeRaw — imprecise family labels", () => {
   });
 
   test("imprecise is distinct from unknown — garbage stays unknown (no impreciseFamily)", () => {
-    for (const garbage of ["", "   ", "total garbage xyz", "MIT,Apache-2.0"]) {
+    for (const garbage of ["", "   ", "total garbage xyz", "MIT,garbage"]) {
       const result = normalizeRaw(asRawLicense(garbage));
 
       expect(result.expression).toBeNull();
