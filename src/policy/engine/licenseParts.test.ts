@@ -560,13 +560,21 @@ describe("evaluate - an exemption for one of several required licenses", () => {
     expect(verdicts[0]!.reason).not.toContain("strictest of");
   });
 
-  test("a license rule for the other required license is in use", () => {
+  test.each([
+    [["BUSL-1.1", "GPL-3.0-only"], "GPL-3.0-only", []],
+    [["BUSL-1.1 AND GPL-3.0-only"], "GPL-3.0-only", []],
+    [["BUSL-1.1", "GPL-3.0-only", "BSD"], "GPL-3.0-only", []],
+    [["BUSL-1.1"], "BUSL-1.1", ["compatible[0]"]],
+    [["BUSL-1.1", "BSD"], "BUSL-1.1", ["compatible[0]"]],
+    [["BUSL-1.1", "GPL-3.0-only"], "BUSL-1.1", ["compatible[0]"]],
+    [["BUSL-1.1 OR GPL-3.0-only"], "GPL-3.0-only", ["compatible[0]"]],
+  ])("%j with a license rule for %s leaves %j unused", (claims, license, unused) => {
     const { model, policy, verdicts } = runEngine(
-      [multiClaimSpec("demo", ["BUSL-1.1", "GPL-3.0-only"], [PROJECT])],
-      `${EXEMPT_BUSL}\n${ACCEPT_GPL}`,
+      [multiClaimSpec("demo", claims, [PROJECT])],
+      `${EXEMPT_BUSL}\n${licenseRuleFixture(license)}`,
     );
 
-    expect(unusedRuleIds(policy, model, verdicts, new Set())).toEqual([]);
+    expect(unusedRuleIds(policy, model, verdicts, new Set())).toEqual(unused);
   });
 });
 

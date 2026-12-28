@@ -1001,6 +1001,15 @@ function denyDecision(
   return lifted === undefined ? undefined : { rule: lifted, exempted: true };
 }
 
+/** The deny lane's decision on the license as stated, else on the branch elected from it. */
+function denialOf(
+  rules: ExemptionAwareDenyRules,
+  entry: PackageEntry,
+  { expression, elected }: Assessment,
+): DenyDecision | undefined {
+  return denyDecision(rules, entry, expression) ?? exemptedElection(rules, entry, elected);
+}
+
 /** How a deny rule's pattern reads in a verdict reason. */
 function denyPatternText({ rule }: IndexedDenyRule): string {
   return rule.match === "license"
@@ -1736,9 +1745,7 @@ export function evaluate(
     // of how combine rendered the finding (precise/imprecise/unknown), in every scope. Name-mode
     // (passed null here) is inert per observed expression - it already matched via entry.name
     // above.
-    const denied =
-      denyDecision(denyRules, entry, assessment.expression) ??
-      exemptedElection(denyRules, entry, assessment.elected);
+    const denied = denialOf(denyRules, entry, assessment);
     // Decided once per package: the clarify entry governing it is the same at every occurrence.
     const clarifyDecided = clarifyDecision(entry, policy);
 
@@ -1926,22 +1933,29 @@ function denyingRuleIds(model: CanonicalDependencies, policy: Policy): Set<strin
   return ids;
 }
 
-/** True when `rule` can have decided over a license-form rule that matched the package too. */
-function outranksLicenseRules(
+/**
+ * The part of the license the license-form rules were consulted for under a verdict citing `rule`,
+ * or would have been had a package-form rule not come first. Null when they never were.
+ */
+function licenseRuleSubject(
   rule: string,
-  finding: LicenseFinding | undefined,
+  assessment: Assessment,
+  isExempted: boolean,
   policy: Policy,
-): boolean {
+): string | null {
   const cited = /^compatible(?::voided)?\[(\d+)\]$/.exec(rule);
 
   if (cited !== null) {
-    return policy.compatible[Number(cited[1])]?.match === "package";
+    return policy.compatible[Number(cited[1])]?.match === "package" ? assessment.expression : null;
   }
 
-  return (
-    rule.startsWith("allow_source_available[") ||
-    (statesSeveralParts(finding) && rule.startsWith("default:") && rule !== BUILTIN_DENY_RULE_ID)
-  );
+  if (isExempted) {
+    return besideExempted(assessment, policy)?.expression ?? null;
+  }
+
+  return rule.startsWith("default:") && rule !== BUILTIN_DENY_RULE_ID
+    ? assessment.expression
+    : null;
 }
 
 /**
@@ -1956,27 +1970,18 @@ function outrankedLicenseRules(
 ): Set<number> {
   const decidedBy = new Map(verdicts.map((v) => [`${v.purl}\u0000${v.occurrenceTarget}`, v.rule]));
   const rankers = branchRankers(policy);
+  const denyRules = exemptionAwareDenyRules(policy);
   const outranked = new Set<number>();
 
   for (const entry of model.packages) {
     const assessment = assessPackage(entry, rankers);
-    const { expression } = assessment;
-
-    if (expression === null) {
-      continue;
-    }
+    const isExempted = denialOf(denyRules, entry, assessment)?.exempted === true;
 
     for (const occurrence of entry.occurrences) {
       const rule = decidedBy.get(`${entry.purl}\u0000${occurrence.target}`) ?? "";
-
-      if (!outranksLicenseRules(rule, entry.finding, policy)) {
-        continue;
-      }
-
-      const beside = besideExempted(assessment, policy)?.expression ?? expression;
+      const subject = licenseRuleSubject(rule, assessment, isExempted, policy);
       const licenseRule =
-        licenseRuleFor(expression, occurrence.target, policy) ??
-        licenseRuleFor(beside, occurrence.target, policy);
+        subject === null ? undefined : licenseRuleFor(subject, occurrence.target, policy);
 
       if (licenseRule !== undefined) {
         outranked.add(licenseRule.index);
