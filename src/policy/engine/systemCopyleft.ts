@@ -6,12 +6,14 @@
  */
 import {
   compareCodeUnits,
+  impreciseFamilyLabel,
   type CanonicalDependencies,
   type Purl,
   type TargetIdentity,
   type Verdict,
 } from "../../model/dependencies";
-import { copyleftLeafTexts, hasRefLeaf, type ExpressionNode } from "../../normalize/expression";
+import { copyleftLeafTexts, hasRefLeaf } from "../../normalize/expression";
+import { COULD_BE_COPYLEFT_FAMILIES } from "./copyleftFamily";
 import { branchRankers } from "./deny";
 import { assessPackage, carriesAgplObligation, type Assessment } from "./evaluate";
 import type { Policy } from "../schema";
@@ -19,7 +21,7 @@ import type { Rationale } from "../schema/compatible";
 
 /** How many of a container's packages carry one license. */
 export interface LicenseCount {
-  /** One SPDX id, with its exception when it has one. */
+  /** One SPDX id with its exception when it has one, or a family label like "GPL (imprecise)". */
   readonly license: string;
   readonly packages: number;
 }
@@ -46,69 +48,81 @@ export interface RationaleCount {
 export interface AcceptedSystemCopyleft extends SystemCopyleftSummary {
   /** Sorted by rationale. Each package counts once, under the entry that accepted it. */
   readonly rationales: ReadonlyArray<RationaleCount>;
+  /** How many counted packages require or offer a license reference that cannot be assessed. */
+  readonly unassessedReferences: number;
 }
 
-/** A system package the shared table text can describe. */
-interface RoutineCopyleftPackage {
-  readonly electedNode: ExpressionNode;
-  readonly hasUnrecognizedLabel: boolean;
+/** What a copyleft system package counts as in the tables. */
+interface CopyleftObligation {
+  /** Its distinct copyleft SPDX ids, or the label of its imprecise family. */
+  readonly licenses: ReadonlyArray<string>;
+  /** True when the license requires, or offers as an alternative, a `LicenseRef-`. */
+  readonly hasUnassessedReference: boolean;
 }
 
 /** A copyleft system package at one container, with the verdict it got there. */
-interface SystemCopyleftOccurrence extends RoutineCopyleftPackage {
+interface SystemCopyleftOccurrence extends CopyleftObligation {
   readonly purl: Purl;
+  readonly hasUnrecognizedLabel: boolean;
   readonly verdict: Verdict;
 }
 
-/**
- * The elected license when it is a plain copyleft obligation, else undefined.
- *
- * AGPL is excluded because it has its own escalation and notice. A `LicenseRef-` is excluded, as an
- * alternative or as a part, because its terms are unknown and may be the ones that matter.
- */
-function routineCopyleftNode(assessment: Assessment): ExpressionNode | undefined {
-  const { copyleft, electedNode, opaqueAlternatives } = assessment;
+/** The copyleft obligation of a package, or undefined for AGPL, which has its own notice. */
+function copyleftObligation(assessment: Assessment): CopyleftObligation | undefined {
+  const { copyleft, electedNode, impreciseFamily, opaqueAlternatives } = assessment;
 
-  if (!copyleft || electedNode === null || opaqueAlternatives.length > 0) {
+  if (carriesAgplObligation(assessment)) {
     return undefined;
   }
 
-  return hasRefLeaf(electedNode) || carriesAgplObligation(assessment) ? undefined : electedNode;
+  if (impreciseFamily !== undefined && COULD_BE_COPYLEFT_FAMILIES.has(impreciseFamily)) {
+    return { licenses: [impreciseFamilyLabel(impreciseFamily)], hasUnassessedReference: false };
+  }
+
+  if (!copyleft || electedNode === null) {
+    return undefined;
+  }
+
+  return {
+    licenses: [...new Set(copyleftLeafTexts(electedNode))],
+    hasUnassessedReference: hasRefLeaf(electedNode) || opaqueAlternatives.length > 0,
+  };
 }
 
-/** The routine copyleft occurrences of system packages whose verdict `selects`, by container. */
+/** The copyleft occurrences of system packages that `selects` keeps, by container. */
 function occurrencesByContainer(
   model: CanonicalDependencies,
   policy: Policy,
   verdicts: ReadonlyArray<Verdict>,
-  selects: (verdict: Verdict) => boolean,
+  selects: (occurrence: SystemCopyleftOccurrence) => boolean,
 ): [TargetIdentity, SystemCopyleftOccurrence[]][] {
   const rankers = branchRankers(policy);
-  const routineByPurl = new Map<Purl, RoutineCopyleftPackage>();
+  const packageByPurl = new Map<Purl, Omit<SystemCopyleftOccurrence, "verdict">>();
 
   for (const entry of model.packages) {
-    const electedNode =
-      entry.scope === "os" ? routineCopyleftNode(assessPackage(entry, rankers)) : undefined;
+    const obligation =
+      entry.scope === "os" ? copyleftObligation(assessPackage(entry, rankers)) : undefined;
 
-    if (electedNode !== undefined) {
+    if (obligation !== undefined) {
       const hasUnrecognizedLabel = (entry.finding?.unrecognizedTokens ?? []).length > 0;
 
-      routineByPurl.set(entry.purl, { electedNode, hasUnrecognizedLabel });
+      packageByPurl.set(entry.purl, { ...obligation, purl: entry.purl, hasUnrecognizedLabel });
     }
   }
 
   const byContainer = new Map<TargetIdentity, SystemCopyleftOccurrence[]>();
 
   for (const verdict of verdicts) {
-    const routine = routineByPurl.get(verdict.purl);
+    const counted = packageByPurl.get(verdict.purl);
+    const occurrence = counted === undefined ? undefined : { ...counted, verdict };
 
-    if (routine === undefined || !selects(verdict)) {
+    if (occurrence === undefined || !selects(occurrence)) {
       continue;
     }
 
     const occurrences = byContainer.get(verdict.occurrenceTarget) ?? [];
 
-    occurrences.push({ ...routine, purl: verdict.purl, verdict });
+    occurrences.push(occurrence);
     byContainer.set(verdict.occurrenceTarget, occurrences);
   }
 
@@ -130,9 +144,7 @@ function summaryOf(
   target: TargetIdentity,
   occurrences: ReadonlyArray<SystemCopyleftOccurrence>,
 ): SystemCopyleftSummary {
-  const licenses = occurrences.flatMap(({ electedNode }) => [
-    ...new Set(copyleftLeafTexts(electedNode)),
-  ]);
+  const licenses = occurrences.flatMap((occurrence) => occurrence.licenses);
 
   return {
     target,
@@ -143,7 +155,12 @@ function summaryOf(
   };
 }
 
-/** One summary per container with a routine copyleft warning, sorted by container. */
+/**
+ * One summary per container with a routine copyleft warning, sorted by container.
+ *
+ * A package with an unassessed reference is excluded: those terms may be the ones that matter, so
+ * its warning needs reading on its own.
+ */
 export function systemCopyleftSummaries(
   model: CanonicalDependencies,
   policy: Policy,
@@ -153,7 +170,8 @@ export function systemCopyleftSummaries(
     model,
     policy,
     verdicts,
-    ({ status, rule }) => status === "warn" && rule === "default:copyleft",
+    ({ verdict, hasUnassessedReference }) =>
+      verdict.status === "warn" && verdict.rule === "default:copyleft" && !hasUnassessedReference,
   ).map(([target, occurrences]) => summaryOf(target, occurrences));
 }
 
@@ -164,7 +182,7 @@ function acceptingRationale(verdict: Verdict, policy: Policy): Rationale | undef
   return cited === null ? undefined : policy.compatible[Number(cited[1])]?.rationale;
 }
 
-/** One block per container with an accepted routine copyleft package, sorted by container. */
+/** One block per container with an accepted copyleft system package, sorted by container. */
 export function acceptedSystemCopyleft(
   model: CanonicalDependencies,
   policy: Policy,
@@ -177,11 +195,13 @@ export function acceptedSystemCopyleft(
     model,
     policy,
     verdicts,
-    (verdict) => rationaleOf(verdict) !== undefined,
+    ({ verdict }) => rationaleOf(verdict) !== undefined,
   ).map(([target, occurrences]) => ({
     ...summaryOf(target, occurrences),
     rationales: tally(occurrences.flatMap(({ verdict }) => rationaleOf(verdict) ?? [])).map(
       ([rationale, packages]) => ({ rationale, packages }),
     ),
+    unassessedReferences: occurrences.filter(({ hasUnassessedReference }) => hasUnassessedReference)
+      .length,
   }));
 }

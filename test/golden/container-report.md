@@ -58,11 +58,11 @@ A container system package's AGPL network-copyleft obligation was accepted by po
 
 **System copyleft accepted by policy**
 
-| Container                      | Classification | System packages | Licenses             | Unrecognized labels | Rationale                 | Source                                  |
-| ------------------------------ | -------------- | --------------- | -------------------- | ------------------- | ------------------------- | --------------------------------------- |
-| docker:services/api/Dockerfile | production     | 1               | GPL-3.0-or-later (1) | 0                   | os-package-unmodified (1) | Debian 12: https://snapshot.debian.org/ |
+| Container                      | Classification | System packages | Licenses             | Unrecognized labels | Unassessed references | Rationale                 | Source                                  |
+| ------------------------------ | -------------- | --------------- | -------------------- | ------------------- | --------------------- | ------------------------- | --------------------------------------- |
+| docker:services/api/Dockerfile | production     | 1               | GPL-3.0-or-later (1) | 0                   | 0                     | os-package-unmodified (1) | Debian 12: https://snapshot.debian.org/ |
 
-One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Not counted: accepted packages with an AGPL obligation, which have their own notice in this section unless they fail in another container, and accepted packages whose license requires, or offers as an alternative, a license reference the tool cannot assess. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.
+One row per container: its system packages under a copyleft license that `[[compatible]]` entries of the policy file accept, counted per license. They are not warnings. A license marked (imprecise) is known only by its family. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize. Unassessed references counts the packages whose license requires, or offers as an alternative, a license reference the tool cannot assess. Each package and its license are listed in its container's System packages table. Not counted: packages with an AGPL obligation, which have their own notice in this section unless they fail in another container.
 
 If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
 

@@ -1619,7 +1619,7 @@ describe("the two-Dockerfile scenario end-to-end", () => {
     );
     expect(warnings).not.toContain("docker:a/Dockerfile");
     expect(notices).toContain(
-      `| docker:a/Dockerfile | production | 1 | GPL-2.0-only (1) | 0 | os-package-unmodified (1) | ${source} |`,
+      `| docker:a/Dockerfile | production | 1 | GPL-2.0-only (1) | 0 | 0 | os-package-unmodified (1) | ${source} |`,
     );
     expect(notices).not.toContain("docker:b/Dockerfile");
     expect(md.includes("1 copyleft warning(s)")).toBe(true);

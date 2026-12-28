@@ -195,14 +195,32 @@ describe("acceptedSystemCopyleft", () => {
 
   test.each([
     ["a permissive license", "MIT"],
+    ["a permissive license and an unassessable alternative", "MIT OR LicenseRef-Commercial"],
+    ["a permissive family", "BSD"],
+    ["only a license reference", "LicenseRef-Vendor"],
+    ["no license", null],
     ["an AGPL license", "AGPL-3.0-only"],
-    ["an opaque alternative", "GPL-2.0-only OR LicenseRef-Commercial"],
-    ["a license reference beside the copyleft one", "GPL-2.0-only AND LicenseRef-Vendor"],
-    ["an imprecise family", "GPL"],
+    ["an AGPL license beside another copyleft one", "GPL-3.0-only AND AGPL-3.0-only"],
+    ["the AGPL family", "AGPL"],
   ])("an accepted package with %s is not listed", (_case, claim) => {
     const specs = [debPackage("tool", claim, [API])];
 
     expect(accepted(specs, accepting("tool", "license-reviewed"))).toEqual([]);
+  });
+
+  test.each([
+    ["GPL", "GPL (imprecise)", 0],
+    ["LGPL", "LGPL (imprecise)", 0],
+    ["EUPL", "EUPL (imprecise)", 0],
+    ["GPL-2.0-only OR LicenseRef-Commercial", "GPL-2.0-only", 1],
+    ["GPL-2.0-only AND LicenseRef-Vendor", "GPL-2.0-only", 1],
+  ])("an accepted package under %s counts as %s", (claim, license, unassessedReferences) => {
+    const [block] = accepted(
+      [debPackage("tool", claim, [API])],
+      accepting("tool", "license-reviewed"),
+    );
+
+    expect(block).toMatchObject({ licenses: [{ license, packages: 1 }], unassessedReferences });
   });
 
   test("a warning, or a package os_dependencies ignores, is not an acceptance", () => {

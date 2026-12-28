@@ -275,7 +275,7 @@ surfacing it on the finding).
 
 ## Path index (verified end to end)
 
-The same 63 paths as
+The same 64 paths as
 [report-placement.md](./report-placement.md#path-index-verified-end-to-end),
 one row each, stating the Stage-1/Stage-2 outcome (scope, verdict status,
 rule) instead of the markdown destination — the two tables share one slug
@@ -296,6 +296,7 @@ tables are about slug coverage, not about every classification being unique.
 | `system-copyleft-os-ignore` | same, `os_dependencies = "ignore"` | `os · ok · default:copyleft` |
 | `system-copyleft-summary-two-containers` | one deb GPL-2.0-only package in a production and a development container, beside a `GPL-2.0-only AND LGPL-2.1-or-later` one | `os · warn · default:copyleft` (both containers) |
 | `system-copyleft-accepted-by-policy` | apk GPL-2.0-only, accepted via a `[[compatible]]` entry | `os · ok · compatible[0]` |
+| `system-copyleft-accepted-not-precise` | four apk packages, each accepted via a `[[compatible]]` entry: GPL-2.0-only, `GPL-2.0-only OR LicenseRef-Commercial`, bare `GPL`, bare `LGPL` | `os · ok · compatible[i]`, each package by its own entry |
 | `system-copyleft-summary-excludes-accepted` | one apk GPL-2.0-only package in two containers, accepted in one | `os · ok · compatible[0]` (the accepting container) and `os · warn · default:copyleft` (the other) |
 | `system-copyleft-opaque-alternative-keeps-row` | apk `GPL-2.0-only OR LicenseRef-Commercial` | `os · warn · default:copyleft` |
 | `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | `os · warn · default:unknown` |

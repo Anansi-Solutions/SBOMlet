@@ -385,16 +385,20 @@ fail is in the Blocking table.
 Last, **System copyleft accepted by policy** counts the other copyleft system
 packages that `[[compatible]]` entries accept, one row per container, so that the
 policy's acceptances can be audited. It has the columns of the
-[system copyleft summary](#system-copyleft-summary) plus Rationale, which counts
-the packages per [`rationale`](policy.md#compatible) of the entry that accepts
-them. An acceptance is not a warning, so nothing here is in the non-blocking
+[system copyleft summary](#system-copyleft-summary) plus two:
+
+| Column | Contents |
+| --- | --- |
+| Unassessed references | how many of the packages have a license that requires, or offers as an alternative, a license reference (`LicenseRef-…`) the tool cannot assess; each still counts under its copyleft ids |
+| Rationale | how many packages were accepted for each [`rationale`](policy.md#compatible) |
+
+A package whose license is known only by its family counts under the wording of
+the System packages table, such as `GPL (imprecise)`. A package
+with an AGPL obligation is not counted here; the notices above are for those.
+
+An acceptance is not a warning, so nothing here is in the non-blocking
 summary. It does not remove the source duty either, so the same paragraph follows
-the table, and so does the line on what is not checked. Only packages under a
-precisely known license are counted, on the same conditions as in the summary: an
-AGPL package has its own notice instead, and a package whose license requires, or
-offers as an alternative, a license reference the tool cannot assess is left out.
-An accepted package under a bare `GPL`, for example, is only in its container's
-System packages table.
+the table, and so does the line on what is not checked.
 
 Which packages land in each part is placement, normatively defined in
 [report-placement.md](./report-placement.md#narrative-sections-verdict--or-finding-driven-deduped).

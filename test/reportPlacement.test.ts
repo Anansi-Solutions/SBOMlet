@@ -71,6 +71,7 @@ const PLACEMENT_PATHS = [
   "system-copyleft-os-ignore",
   "system-copyleft-summary-two-containers",
   "system-copyleft-accepted-by-policy",
+  "system-copyleft-accepted-not-precise",
   "system-copyleft-summary-excludes-accepted",
   "system-copyleft-opaque-alternative-keeps-row",
   "system-os-downgraded-unknown-keeps-row",
@@ -1056,6 +1057,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
           "1",
           "GPL-2.0-only (1)",
           "0",
+          "0",
           "os-package-unmodified (1)",
           "Alpine 3.22: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable",
         ],
@@ -1072,6 +1074,65 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       containerPartition(containerSubsection(doc, PROD_CONTAINER)).system.includes("gpl-tool"),
       slug,
       "the package still rows in its container's System packages table",
+    );
+  },
+
+  "system-copyleft-accepted-not-precise": () => {
+    const slug = "system-copyleft-accepted-not-precise";
+    const licenseByName = {
+      "precise-tool": "GPL-2.0-only",
+      "dual-tool": "GPL-2.0-only OR LicenseRef-Commercial",
+      "gpl-family-tool": "GPL",
+      "lgpl-family-tool": "LGPL",
+    };
+    const components = Object.entries(licenseByName).map(([name, license]) => ({
+      name,
+      purl: asPurl(`pkg:apk/alpine/${name}@1.0.0`),
+      ...(license.startsWith("GPL-") ? { license } : { licenseName: license }),
+    }));
+    const { doc, verdicts, scoped } = buildScenario(
+      [{ targetIdentity: PROD_CONTAINER, scope: "os", components }],
+      [
+        UNKNOWN_WARN,
+        ...components.flatMap(({ name }) => acceptedOsPackageLines(name, PROD_CONTAINER)),
+      ].join("\n"),
+    );
+
+    components.forEach(({ purl }, index) => {
+      assertClassificationOutcome(
+        scoped,
+        verdicts,
+        purl,
+        PROD_CONTAINER,
+        slug,
+        "os",
+        "ok",
+        `compatible[${index}]`,
+      );
+    });
+    assertPlacement(
+      rowsEqual(acceptedRows(doc), [
+        [
+          PROD_CONTAINER,
+          "production",
+          "4",
+          "GPL (imprecise) (1), GPL-2.0-only (2), LGPL (imprecise) (1)",
+          "0",
+          "1",
+          "os-package-unmodified (4)",
+          "—",
+        ],
+      ]),
+      slug,
+      "every accepted copyleft system package counts: a family under its imprecise label, and a package with an unassessable alternative under its copyleft id and under Unassessed references",
+    );
+
+    const { system } = containerPartition(containerSubsection(doc, PROD_CONTAINER));
+
+    assertPlacement(
+      components.every(({ name }) => system.includes(name)) && verdictTable(doc, "Warnings") === "",
+      slug,
+      "each package rows in its container's System packages table and none is a warning",
     );
   },
 
@@ -1228,12 +1289,23 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "a copyleft package whose license also requires an unassessed reference keeps its own Warnings row, whose License cell shows the reference, and never counts in the summary",
     );
     assertPlacement(
-      acceptedRows(doc).length === 0 &&
+      rowsEqual(acceptedRows(doc), [
+        [
+          OTHER_CONTAINER,
+          "production",
+          "1",
+          "GPL-2.0-only (1)",
+          "0",
+          "1",
+          "os-package-unmodified (1)",
+          "—",
+        ],
+      ]) &&
         containerPartition(containerSubsection(doc, OTHER_CONTAINER)).system.includes(
           "firmware-tool",
         ),
       slug,
-      "where a policy entry accepts it, it keeps its inventory row and never counts in the accepted table",
+      "where a policy entry accepts it, it counts in the accepted table under its copyleft id and under Unassessed references, and keeps its inventory row",
     );
   },
 

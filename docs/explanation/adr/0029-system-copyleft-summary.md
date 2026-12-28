@@ -45,8 +45,11 @@ repetition back.
 
 Packages that the policy file accepts are not warnings, so they are not in that
 table. A second table of the same shape, under Copyleft and special notices,
-counts them with the rationale each acceptance gives. The duty is repeated there,
-because accepting a package does not remove it.
+counts them with the rationale each acceptance gives. It leaves out only AGPL
+packages, which have their own notice: a table for auditing acceptances has to
+show the vague ones too, so an imprecise family counts under its name, and a
+column counts the licenses with a reference the tool cannot assess. The duty is
+repeated there, because accepting a package does not remove it.
 
 ## Consequences
 
