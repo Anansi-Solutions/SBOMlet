@@ -19,7 +19,7 @@ import {
   type Purl,
 } from "../../test/brandTestSupport";
 import { assertDependencyGraphCoverage, targetsWithDependencyGraph } from "./dependencyGraphs";
-import { mergeSboms, mergeSbomsWithIntake, purlSetOf } from "./merge";
+import { mergeSboms, mergeSbomsWithIntake, purlSetOf, sanitizeEvidenceText } from "./merge";
 
 const TARGET = asTargetIdentity("libraries/iframe-rpc");
 const SYNTHETIC_TARGET = asTargetIdentity("apps/synthetic");
@@ -1585,6 +1585,12 @@ describe("mergeSboms — evidence parsing into attribution", () => {
 
     // eslint-disable-next-line no-control-regex -- deliberate control-character class: sanitizer boundary assert
     expect(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(stored)).toBe(false);
+  });
+
+  test("direction controls in evidence text are replaced with spaces, line breaks are kept", () => {
+    const override = String.fromCodePoint(0x202e);
+
+    expect(sanitizeEvidenceText(`one${override}\r\ntwo\tthree\n`)).toBe("one \ntwo\tthree\n");
   });
 
   test("Test 4c: at most 8 evidence entries are folded per package", () => {

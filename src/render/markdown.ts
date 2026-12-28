@@ -38,6 +38,7 @@
  * The normative placement spec is docs/reference/report-placement.md - update both together.
  */
 
+import { withoutControlCharacters } from "../model/controlCharacters";
 import {
   compareCodeUnits,
   comparePackages,
@@ -160,19 +161,20 @@ export interface PolicyView {
  * escaped to keep table structure and inline code intact; brackets are escaped so
  * attacker-controlled Markdown links ([text](url)) cannot form; angle brackets become HTML entities
  * so inline HTML (<script>, <img onerror=...>) and autolinks (<https://...>) are inert in renderers
- * that allow raw HTML; any CR/LF sequence collapses to a space. Exported for inline positions in
- * notices.ts.
+ * that allow raw HTML; every line break and control character except a tab becomes a space.
+ * Exported for inline positions in notices.ts.
  */
 export function escapeCell(value: string): string {
   return value
+    .replaceAll("\r\n", " ")
+    .replace(/[^\t]+/g, withoutControlCharacters)
     .replaceAll("\\", "\\\\")
     .replaceAll("|", "\\|")
     .replaceAll("`", "\\`")
     .replaceAll("[", "\\[")
     .replaceAll("]", "\\]")
     .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replace(/\r\n|\r|\n/g, " ");
+    .replaceAll(">", "&gt;");
 }
 
 /** True when at least one part of the license is a family known without a version. */

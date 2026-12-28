@@ -157,3 +157,36 @@ describe("a package with a known license and an unrecognized label", () => {
     expect(JSON.stringify(component.properties)).not.toContain("unrecognized-license");
   });
 });
+
+describe("a label that holds control characters", () => {
+  const ESCAPE = String.fromCodePoint(0x1b);
+  const RIGHT_TO_LEFT_OVERRIDE = String.fromCodePoint(0x202e);
+  const LABEL = `${ESCAPE}[2Kerase${RIGHT_TO_LEFT_OVERRIDE}me`;
+  const claims: LicenseClaim[] = [
+    { raw: asRawLicense("MIT"), kind: "spdx-id", source: "generator" },
+    { raw: asRawLicense(LABEL), kind: "name", source: "registry" },
+  ];
+  const hostile = annotateFindings(modelWith(undefined, claims), []).model;
+
+  test("reaches neither the report nor the notices with them", () => {
+    const report = renderMarkdown(hostile, {
+      policyPath: asRelativePath("policy.toml"),
+      suppressedWorkspaces: [],
+      verdicts: [{ ...verdict, reason: `also states "${LABEL}"` }],
+    });
+    const notices = renderNotices(hostile);
+
+    expect(report).toContain("| MIT (+  \\[2Kerase me) |");
+    expect(report).toContain('also states " \\[2Kerase me"');
+    expect(notices).toContain("two-licenses@1.0.0 — MIT (+  \\[2Kerase me)");
+
+    for (const output of [report, notices]) {
+      expect(output).not.toContain(ESCAPE);
+      expect(output).not.toContain(RIGHT_TO_LEFT_OVERRIDE);
+    }
+  });
+
+  test("is stated in CycloneDX as the source wrote it", () => {
+    expect(renderCyclonedx(hostile)).toContain(JSON.stringify(LABEL));
+  });
+});

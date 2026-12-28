@@ -4,6 +4,7 @@
  * erased.
  */
 
+import { withoutControlCharacters } from "../model/controlCharacters";
 import {
   conjunctionOf,
   statesSeveralParts,
@@ -59,17 +60,13 @@ const MAX_LOG_FIELD = 500;
  * TOML basic strings decode \n, \r, and \uXXXX escapes, so policy-authored reasons/descriptions
  * - and SBOM-derived names, versions, and purls baked into engine reasons - can carry control
  * characters. Unsanitized, a crafted reason forges summary lines (newline injection) or erases real
- * fail lines in ANSI-aware terminals (ESC[2K / ESC[1A). Every C0 control character (incl. \n, \r,
- * \t, and ESC 0x1B), DEL (0x7F), and the C1 range (0x80-0x9F) is replaced with a space, then the
- * field is length-capped. Plain printable text passes through unchanged, so the fixed summary
- * shapes below are unaffected. Exported for direct unit testing.
+ * fail lines in ANSI-aware terminals (ESC[2K / ESC[1A). Every control character is replaced with a
+ * space ({@link withoutControlCharacters}), then the field is length-capped. Plain printable text
+ * passes through unchanged, so the fixed summary shapes below are unaffected. Exported for direct
+ * unit testing.
  */
 export function sanitizeForLog(value: string): string {
-  const flattened = value.replace(
-    // eslint-disable-next-line no-control-regex -- deliberate control-character class: sanitizer
-    /[\u0000-\u001f\u007f-\u009f]/g,
-    " ",
-  );
+  const flattened = withoutControlCharacters(value);
 
   return flattened.length > MAX_LOG_FIELD
     ? `${flattened.slice(0, MAX_LOG_FIELD)} ...[truncated]`

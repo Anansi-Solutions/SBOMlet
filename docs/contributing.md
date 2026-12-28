@@ -97,7 +97,7 @@ Source: `model/dependencies.ts`.
 | Directory | What lives there |
 | --------- | ---------------- |
 | `src/cli.ts` | The entry point — the only module that owns process exit codes and parses argv. |
-| `src/model/` | The canonical data model, the `compareCodeUnits` comparator, and the sorted-key/LF JSON serializers. |
+| `src/model/` | The canonical data model, the `compareCodeUnits` comparator, the control-character filter, and the sorted-key/LF JSON serializers. |
 | `src/targets/` | [Target](./glossary.md#target) discovery: walking `--repo-root` for the lockfile kinds, resolving a single target, deriving workspace-member names. |
 | `src/collectors/` | The [collector](./glossary.md#collector) registry and one collector per source, plus generator selection and the npm/poetry provenance derivers. |
 | `src/merge/` | The [purl](./glossary.md#purl)-keyed [merge](./glossary.md#merge) of every collected document into one model. |

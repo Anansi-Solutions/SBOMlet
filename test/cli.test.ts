@@ -393,6 +393,23 @@ describe("sanitizeForLog — stderr injection boundary", () => {
     expect(sanitizeForLog(`a\rb\tc${DEL}d${CSI}e`)).toBe("a b c d e");
   });
 
+  test("direction controls are flattened to spaces, and other Unicode text is kept", () => {
+    for (const [first, last] of [
+      [0x202a, 0x202e],
+      [0x2066, 0x2069],
+    ] as const) {
+      for (let code = first; code <= last; code++) {
+        expect(sanitizeForLog(`a${String.fromCodePoint(code)}b`)).toBe("a b");
+      }
+
+      for (const neighbour of [first - 1, last + 1]) {
+        const text = `a${String.fromCodePoint(neighbour)}b`;
+
+        expect(sanitizeForLog(text)).toBe(text);
+      }
+    }
+  });
+
   test("plain printable text — incl. the em dash — passes through unchanged", () => {
     const clean =
       'policy fail: pkg:npm/x@1.0.0 in proj — default:copyleft: copyleft license "AGPL-3.0-only"';
