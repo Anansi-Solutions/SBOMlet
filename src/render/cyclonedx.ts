@@ -58,8 +58,8 @@ function unrecognizedTokensOf(pkg: PackageEntry): readonly string[] {
  * License dispatch, honoring licenseChoice's XOR (named entries, or exactly one expression entry):
  * a normalized expression, which is everything known of the license, emits the single expression
  * tuple, a system package's unrecognized labels going to properties instead; otherwise the raw
- * claims plus unrecognized tokens emit named entries, deduped in first-seen order; with neither,
- * the key is omitted.
+ * claims plus unrecognized tokens emit named entries, deduped and sorted; with neither, the key is
+ * omitted.
  */
 function licensesOf(pkg: PackageEntry): CdxLicense[] | undefined {
   if (pkg.finding !== undefined && pkg.finding.expression !== null) {
@@ -73,7 +73,9 @@ function licensesOf(pkg: PackageEntry): CdxLicense[] | undefined {
     ...unrecognizedTokensOf(pkg).filter((token) => !trimmed.has(token)),
   ]);
 
-  return names.size === 0 ? undefined : [...names].map((name) => ({ license: { name } }));
+  return names.size === 0
+    ? undefined
+    : [...names].sort(compareCodeUnits).map((name) => ({ license: { name } }));
 }
 
 /**

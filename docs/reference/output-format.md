@@ -579,7 +579,8 @@ omits the key. CycloneDX 1.6 allows either named entries or one expression entry
 never both, so the unrecognized labels (the Markdown's `(+ …)` suffix) are
 carried by the form that fits: beside the expression of a system package, each
 becomes a `licenses-tool:unrecognized-license` property; without an expression, each
-is a named entry like every other claim. A name is emitted once.
+is a named entry like every other claim. A name is emitted
+once, and the entries are sorted by name.
 
 `properties` carries provenance and verdicts as `{name, value}` pairs. CycloneDX
 allows duplicate property names, which is how one package records several

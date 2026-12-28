@@ -100,8 +100,8 @@ describe("a package with a precise license and a family", () => {
     const [component] = JSON.parse(renderCyclonedx(model)).components;
 
     expect(component.licenses).toEqual([
-      { license: { name: "MPL-2.0" } },
       { license: { name: "GPL" } },
+      { license: { name: "MPL-2.0" } },
     ]);
   });
 });
@@ -151,8 +151,8 @@ describe("a package with a known license and an unrecognized label", () => {
     ).components;
 
     expect(component.licenses).toEqual([
-      { license: { name: "MPL-2.0" } },
       { license: { name: " Custom License " } },
+      { license: { name: "MPL-2.0" } },
     ]);
     expect(JSON.stringify(component.properties)).not.toContain("unrecognized-license");
   });

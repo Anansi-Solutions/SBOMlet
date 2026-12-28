@@ -234,6 +234,20 @@ describe("renderCyclonedx — license dispatch", () => {
     expect(component["licenses"]).toEqual([{ license: { name: "some-custom-token" } }]);
   });
 
+  test("named entries come in the order of their names, whatever the claim order", () => {
+    const licensesFor = (claims: string[]): unknown => {
+      const { model } = annotateFindings(makeModel([osMultiSpec("libbar", claims)]), []);
+
+      return parse(renderCyclonedx(model)).components[0]!["licenses"];
+    };
+    const expected = ["BSD", "Custom-Thing", "GPL-3.0-only", "custom-thing"].map((name) => ({
+      license: { name },
+    }));
+
+    expect(licensesFor(["custom-thing", "GPL-3.0-only", "BSD", "Custom-Thing"])).toEqual(expected);
+    expect(licensesFor(["BSD", "Custom-Thing", "custom-thing", "GPL-3.0-only"])).toEqual(expected);
+  });
+
   test("a token that is also a raw claim is named once, not twice", () => {
     const { model } = annotateFindings(
       makeModel([osMultiSpec("libbar", ["BSD", "Custom-Thing"])]),
