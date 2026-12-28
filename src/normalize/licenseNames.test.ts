@@ -172,16 +172,17 @@ describe("the license name table", () => {
     ).toEqual([]);
   });
 
-  test("a listed name beside another license is never read without either of them", () => {
+  test("a listed name joined to another license gives the licenses of the two, and no other", () => {
     const names = [...LICENSE_NAME_TABLE.published.values(), ...OWN_NAMES.values()].filter(
       ({ name }) => !isWebAddress(name),
     );
     const labels = names.flatMap(({ name, expression }) =>
-      // The slash binds tightest, so it sets the words of a name with a connective apart too.
-      [", ", "; ", " & ", ...(/\s(?:and|or)\s|\//i.test(name) ? [] : ["/"])].map((mark) => ({
-        label: `${name}${mark}CC0`,
-        both: canonicalizeExpression(asRawLicense(`(${expression}) AND CC0-1.0`)),
-      })),
+      [", ", "; ", " & ", "/", " / ", " and "]
+        .flatMap((mark) => [`${name}${mark}CC0`, `CC0${mark}${name}`])
+        .map((label) => ({
+          label,
+          both: canonicalizeExpression(asRawLicense(`(${expression}) AND CC0-1.0`)),
+        })),
     );
     const results = labels.map(({ label, both }) => ({
       label,
@@ -190,7 +191,7 @@ describe("the license name table", () => {
     }));
     const joined = results.filter(({ expression }) => expression !== null);
 
-    expect(joined.length).toBeGreaterThan(6_000);
+    expect(joined.length).toBeGreaterThan(18_000);
     expect(joined.filter(({ expression, both }) => expression !== both)).toEqual([]);
     expect(results.filter(({ imprecise }) => imprecise === true)).toEqual([]);
   });

@@ -93,8 +93,8 @@ SPDX id.
 Anything more after the "with" is never dropped: "GPL 2 with Classpath Exception
 plus CC0" is unknown, because reading only the exception would hide CC0. For the
 same reason a family such as "BSD" is not the answer when the label also names
-another license that the lists hold ("BSD-style, CC0"). A license no list holds cannot be seen: "GPL 2 with Foobar exception" is
-the GPL family, whatever Foobar is.
+another license that the lists hold ("BSD-style, CC0"). A license no list holds
+cannot be seen: "GPL 2 with Foobar exception" is the GPL family, whatever Foobar is.
 
 A label no step reads as a whole may join names, such as "MIT and Apache 2.0" or
 "MIT/Apache-2.0". It resolves when it joins at most eight names, and every part
@@ -103,10 +103,13 @@ it is unknown. One pair of parentheses around the whole label is ignored.
 
 The word "or" is read as `OR`. The word "and" and the marks "/", ",", ";" and "&"
 are read as `AND`, and may be mixed with each other. A label that uses "or" beside
-any of them is unknown, and so is "and/or". The label is split at ",", ";" and "&"
-first, then at the words, then at "/", and a part that is a listed name is not split
-further. So "MIT/X11" is still X11 in "MIT/X11, ISC", and "GPL 2 or later, MIT" is
-GPL-2.0-or-later and MIT. A mark inside a web address, a comma before a version and
+any of them is unknown, and so is "and/or".
+
+A listed name can hold a word or mark that joins others. Of all ways to put the
+label's parts together into names, the one with the fewest licenses is taken, so a
+listed name stays whole whatever stands beside it. "Zlib and Libpng License/CC0" is
+Zlib and CC0, not Libpng too; "MIT/X11, ISC" is X11 and ISC, as "MIT/X11" is X11;
+"GPL 2 or later/MIT" is GPL-2.0-or-later and MIT. A mark inside a web address, a comma before a version and
 the slash of "w/" join nothing.
 
 Some packages write "and" or a mark where they offer a choice, and the label does

@@ -599,8 +599,6 @@ describe("normalizeRaw — text after a stated exception", () => {
     "a second license after %p is never dropped, with %p before it",
     (id, filler) => {
       const stated = `GPL 2 with ${filler}${id.replaceAll("-", " ")}`;
-      // The or of "PS or PDF font exception" is a connective too, tighter than a comma or `&`.
-      const joinable = !id.includes("-or-");
 
       for (const [name, license] of SECOND_LICENSES) {
         const both = canon(`GPL-2.0-only WITH ${id} AND ${license}`);
@@ -608,11 +606,11 @@ describe("normalizeRaw — text after a stated exception", () => {
         const read = (rest: string): NormalizeResult["expression"] =>
           normalizeRaw(asRawLicense(`${stated}${rest}`)).expression;
 
-        expect(read(` or ${name}`)).toBe(joinable ? either : null);
-        expect(read(` and ${name}`)).toBe(joinable ? both : null);
+        expect(read(` or ${name}`)).toBe(either);
+        expect(read(` and ${name}`)).toBe(both);
 
         for (const mark of [", ", ",", "; ", ";", " / ", "/", " & ", "&"]) {
-          expect(read(`${mark}${name}`)).toBe(joinable || !mark.includes("/") ? both : null);
+          expect(read(`${mark}${name}`)).toBe(both);
         }
 
         for (const rest of [` plus ${name}`, ` (${name})`, ` + ${name}`]) {
@@ -779,10 +777,8 @@ describe("normalizeRaw — text after a stated exception", () => {
       for (const stated of statements) {
         for (const second of [...seconds, "OpenSSL", "Apache 2.0"]) {
           for (const mark of MARKS) {
-            const isJoined = JOINING_MARKS.includes(mark) && !(mark === "/" && id.includes("-or-"));
-
             expect(normalizeRaw(asRawLicense(markedWith(mark, stated, second)))).toEqual(
-              isJoined ? joined(stated, second) : UNKNOWN,
+              JOINING_MARKS.includes(mark) ? joined(stated, second) : UNKNOWN,
             );
           }
         }
@@ -959,7 +955,10 @@ describe("normalizeRaw — joined license names", () => {
     ["MIT or BSD 3-Clause or Apache 2.0", "Apache-2.0 OR BSD-3-Clause OR MIT"],
     ["zlib and Boost", "BSL-1.0 AND Zlib"],
     ["zlib and libpng", "Libpng AND Zlib"],
-    ["Zlib and Libpng License and MIT", "Libpng AND MIT AND Zlib"],
+    ["Zlib and Libpng License and MIT", "MIT AND Zlib"],
+    ["MIT and Zlib and Libpng License", "MIT AND Zlib"],
+    ["GPL 2 or later and MIT", "GPL-2.0-or-later AND MIT"],
+    ["MIT or GPL 2 or later", "GPL-2.0-or-later OR MIT"],
     ["(MIT and Apache 2.0)", "Apache-2.0 AND MIT"],
     ["(MIT) or (Apache 2.0)", "Apache-2.0 OR MIT"],
     ["MIT and CMU License", "MIT AND MIT-CMU"],
@@ -1038,7 +1037,6 @@ describe("normalizeRaw — joined license names", () => {
 
   test.each([
     "MIT and Apache 2.0 or GPL 2",
-    "GPL 2 or later and MIT",
     "MIT, Apache 2.0 or GPL 2",
     "MIT, BSD-3-Clause, or Apache 2.0",
     "MIT/Apache-2.0 or GPL 2",
@@ -1091,13 +1089,16 @@ describe("normalizeRaw — joined license names", () => {
     ["Zlib and Libpng License, MIT", "MIT AND Zlib"],
     ["MIT/X11 & Apache 2.0", "Apache-2.0 AND X11"],
     ["zlib/libpng License; MIT", "MIT AND Zlib"],
-    ["Apache-2.0/MIT/X11", "Apache-2.0 AND MIT AND X11"],
-  ])(
-    "a listed name with a connective stays whole beside a looser one: %p is %p",
-    (raw, expected) => {
-      expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
-    },
-  );
+    ["Apache-2.0/MIT/X11", "Apache-2.0 AND X11"],
+    ["MIT/X11/Apache-2.0", "Apache-2.0 AND X11"],
+    ["Zlib and Libpng License/CC0", "CC0-1.0 AND Zlib"],
+    ["CC0/Zlib and Libpng License", "CC0-1.0 AND Zlib"],
+    ["MIT/Zlib and Libpng License/CC0", "CC0-1.0 AND MIT AND Zlib"],
+    ["GPL 2 or later/MIT", "GPL-2.0-or-later AND MIT"],
+    ["MIT/GPL 2 or later", "GPL-2.0-or-later AND MIT"],
+  ])("a listed name with a connective stays whole beside any other: %p is %p", (raw, expected) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(expected);
+  });
 
   test.each([
     "Unicode/ICU License",
@@ -1182,6 +1183,16 @@ describe("normalizeRaw — joined license names", () => {
       expect(joined(9)).toEqual(UNKNOWN);
     },
   );
+
+  test("a listed name that holds connectives counts as one of the eight", () => {
+    const joined = (count: number): NormalizeResult =>
+      normalizeRaw(
+        asRawLicense(["CC0", ...Array<string>(count).fill("Zlib and Libpng License")].join("/")),
+      );
+
+    expect(widen(joined(7).expression)).toBe("CC0-1.0 AND Zlib");
+    expect(joined(8)).toEqual(UNKNOWN);
+  });
 
   test("eight names is the bound however they are joined", () => {
     const four = "MIT, ISC, Zlib, X11";
