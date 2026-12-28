@@ -1100,17 +1100,17 @@ describe("normalizeRaw — joined license names", () => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
-  test("a license on both sides hides no other license and no other kind of connective", () => {
+  describe("a license on both sides hides no other license and no other kind of connective", () => {
     const names = ["MIT", "ISC", "CC0", "ISC License", "Apache 2.0", "GPL 2 or later"];
     const marks = [", ", "; ", "/", " & ", " and ", ", and "];
     const connectives = [
       ...marks.map((text) => ({ text, operator: "AND" })),
       ...[" or ", ", or "].map((text) => ({ text, operator: "OR" })),
     ];
-    const idOf = (name: string): string => normalizeRaw(asRawLicense(name)).expression!;
-    const pairs = names.flatMap((a) => names.map((b) => [a, b] as const));
-    const wrong = pairs.flatMap(([a, b]) =>
-      connectives.flatMap((first) =>
+    const idOf = new Map(names.map((name) => [name, normalizeRaw(asRawLicense(name)).expression!]));
+
+    test.each(names.flatMap((a) => names.map((b) => [a, b] as const)))("%s and %s", (a, b) => {
+      const wrong = connectives.flatMap((first) =>
         connectives.flatMap((second) =>
           [
             [a, b, a],
@@ -1118,7 +1118,7 @@ describe("normalizeRaw — joined license names", () => {
             [b, b, a],
           ].flatMap((parts) => {
             const label = [parts[0], first.text, parts[1], second.text, parts[2]].join("");
-            const ids = parts.map((name) => idOf(name!));
+            const ids = parts.map((name) => idOf.get(name!)!);
             const expected =
               first.operator === second.operator
                 ? canonicalizeExpression(asRawLicense(ids.join(` ${first.operator} `)))
@@ -1133,10 +1133,10 @@ describe("normalizeRaw — joined license names", () => {
               : [{ label, expression }];
           }),
         ),
-      ),
-    );
+      );
 
-    expect(wrong).toEqual([]);
+      expect(wrong).toEqual([]);
+    });
   });
 
   test.each([
