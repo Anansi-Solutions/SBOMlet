@@ -43,7 +43,7 @@ import {
 } from "./expression";
 import { FAMILY_NAME } from "./familyName";
 import { hedgesResemblance, namesNoLicense, namesSomethingElse } from "./labelGuards";
-import { joinedLicenses } from "./joinedNames";
+import { expressionOperators, joinedLicenses } from "./joinedNames";
 import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licenseAddress";
 import { type LicenseMention, mentionFinder, wordsOf } from "./licenseMentions";
 import {
@@ -432,11 +432,22 @@ function byOwnName(label: string): NormalizeResult | undefined {
   return own === undefined ? undefined : { expression: own.expression, source: "named" };
 }
 
-/** What a part of a label says as an SPDX expression, an own name or a published name. */
+/**
+ * What a part of a label says as an SPDX expression, an own name or a published name. Undefined for
+ * an expression whose canonical form has lost an operator: `GPL-3.0 and MIT or MIT` is MIT, but
+ * beside other text it has to be read as the licenses it joins.
+ */
 function byName(label: string): NormalizeResult | undefined {
   const trimmed = label.trim();
+  const exact = exactExpression(trimmed);
 
-  return exactExpression(trimmed) ?? byOwnName(trimmed) ?? byPublishedName(trimmed);
+  if (exact?.expression) {
+    const canonical = expressionOperators(exact.expression);
+
+    return expressionOperators(trimmed).length === canonical.length ? exact : undefined;
+  }
+
+  return byOwnName(trimmed) ?? byPublishedName(trimmed);
 }
 
 /**

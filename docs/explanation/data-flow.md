@@ -346,7 +346,8 @@ parenthetical. Otherwise `normalizeRaw` tries, in order:
    names, is a list cut off by dots (`MIT, GPL-2.0, ...`), joins more than eight names
    or holds more than sixteen parts, can be put together into different licenses
    equally well, or has a part that is unknown, imprecise, or holds only one of a pair
-   of parentheses;
+   of parentheses. The `and` and `or` of a part that is an SPDX expression count too,
+   also those that simplifying it removes (`ISC/GPL-3.0 and MIT or MIT` is unknown);
 10. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no

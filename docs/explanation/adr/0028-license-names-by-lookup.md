@@ -109,8 +109,10 @@ are read as `AND`, and may be mixed with each other. A comma before "and" or "or
 belongs to the word. A label that uses "or" beside any of them between its names is
 unknown, and so is "and/or". What counts is the label's own words and marks, not the
 simplified result: "GPL-3.0 and MIT or MIT/Apache-2.0" is unknown although "GPL-3.0
-and MIT or MIT" is a valid SPDX expression that simplifies to MIT. A label that is an
-SPDX expression as a whole is never split; SPDX says how it groups.
+and MIT or MIT" is a valid SPDX expression that simplifies to MIT. This holds
+too for an expression followed by a second name, an address or an exception, as in
+"GPL-3.0 and MIT or MIT (MIT License)". A label that is an SPDX expression as a whole
+is never split; SPDX says how it groups.
 
 A list cut off by dots ("MIT, GPL-2.0, ...", with "..." or "…", at its end or
 between names) is unknown, because some of its names are missing. Dots after a

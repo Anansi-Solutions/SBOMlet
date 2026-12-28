@@ -1053,6 +1053,20 @@ describe("normalizeRaw — joined license names", () => {
     "MIT or MIT/ISC",
     "(GPL-3.0 and MIT or MIT)/ISC",
     "(MIT)or(MIT), ISC",
+    "ISC/GPL-3.0 and MIT or MIT (MIT License)",
+    "GPL-3.0 and MIT or MIT (MIT License)/ISC",
+    "ISC/GPL-3.0 and MIT or MIT",
+    "GPL-3.0 and MIT or MIT/ISC",
+    "ISC, GPL-3.0 AND MIT OR MIT",
+    "ISC/(GPL-3.0 and MIT or MIT)",
+    "ISC/MIT or MIT (MIT License)",
+    "ISC/MIT License (MIT or MIT)",
+    "ISC/MIT License (GPL-3.0 and MIT or MIT)",
+    "ISC/MIT or MIT: https://opensource.org/licenses/MIT",
+    "GPL-3.0 and MIT or MIT (MIT License)",
+    "GPL-3.0 and MIT or MIT <https://opensource.org/licenses/MIT>",
+    "MIT and GPL-2.0 or GPL-2.0 with the Classpath exception",
+    "ISC/GPL-2.0 or GPL-2.0 with the Classpath exception",
   ])("%p says both that all apply and that one is chosen, so it is unknown", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
@@ -1226,6 +1240,71 @@ describe("normalizeRaw — joined license names", () => {
 
     expect(wrong).toEqual([]);
   });
+
+  test.each([
+    ["MIT or MIT (MIT License)", "MIT"],
+    ["ISC and MIT and MIT (MIT License)", "ISC AND MIT"],
+    ["MIT OR ISC (ISC OR MIT)", "ISC OR MIT"],
+    ["CC0 or MIT OR ISC (ISC OR MIT)", "CC0-1.0 OR ISC OR MIT"],
+    [
+      "GPL-2.0 or GPL-2.0 with the Classpath exception",
+      "GPL-2.0-only OR GPL-2.0-only WITH Classpath-exception-2.0",
+    ],
+  ])(
+    "an expression beside a second name or an exception keeps its operators: %p is %p",
+    (raw, id) => {
+      expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(id);
+    },
+  );
+
+  test("a valid SPDX expression that mixes both words is grouped as SPDX says", () => {
+    expect(widen(normalizeRaw(asRawLicense("MIT and ISC or MIT")).expression)).toBe("MIT");
+  });
+
+  test.each(["/", ", ", "; ", " & ", " and ", " or "])(
+    "no license of an expression is hidden beside another name after %p",
+    (by) => {
+      const words = [" and ", " or ", " AND ", " OR "];
+      const groups = [
+        ["MIT", "MIT"],
+        ["GPL-3.0", "MIT", "MIT"],
+        ["MIT", "GPL-3.0", "MIT"],
+        ["MIT", "MIT", "GPL-3.0"],
+      ].flatMap(([first, ...rest]) =>
+        rest.reduce<string[]>(
+          (texts, id) => texts.flatMap((text) => words.map((word) => `${text}${word}${id}`)),
+          [first!],
+        ),
+      );
+      const parts = groups.flatMap((group) => [
+        group,
+        `(${group})`,
+        `${group} (MIT License)`,
+        `MIT License (${group})`,
+        `${group}: https://opensource.org/licenses/MIT`,
+        `${group} with the Classpath exception`,
+      ]);
+      const labels = parts.flatMap((part) => [
+        part,
+        `ISC License${by}${part}`,
+        `${part}${by}ISC License`,
+        `ISC${by}${part}`,
+        `${part}${by}ISC`,
+      ]);
+      const hidden = labels.filter((label) => {
+        const { expression, source } = normalizeRaw(asRawLicense(label));
+
+        return (
+          expression !== null &&
+          source !== "generator" &&
+          ["GPL-3.0", "ISC", "MIT"].some((id) => label.includes(id) && !expression.includes(id))
+        );
+      });
+
+      expect(labels.length).toBeGreaterThan(1_500);
+      expect(hidden).toEqual([]);
+    },
+  );
 
   test.each([
     "MIT, GPL-2.0, ...",

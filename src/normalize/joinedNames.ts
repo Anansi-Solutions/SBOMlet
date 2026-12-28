@@ -60,6 +60,11 @@ const ADDRESS = /https?:\/\/\S*[^\s,;]/gi;
 /** An operator of an SPDX expression; the `or` of `PS-or-PDF-font-exception` is none. */
 const EXPRESSION_OPERATOR = /(?<![\w.-])(?:and|or)(?![\w.-])/gi;
 
+/** The words `and` and `or` of an SPDX expression. */
+export function expressionOperators(expression: string): string[] {
+  return expression.match(EXPRESSION_OPERATOR) ?? [];
+}
+
 /** The operator `connective` states: only the word `or` offers a choice. */
 function operatorOf(connective: string): Operator {
   return /\bor\b/i.test(connective) ? "OR" : "AND";
@@ -113,7 +118,7 @@ function operatorsWithin(run: string, license: CanonicalLicense, source: string)
 
   const stated = source === "generator" ? run : license;
 
-  return Array.from(stated.matchAll(EXPRESSION_OPERATOR), ([word]) => operatorOf(word));
+  return expressionOperators(stated).map(operatorOf);
 }
 
 /** The licenses of a text, and every operator between them. */
