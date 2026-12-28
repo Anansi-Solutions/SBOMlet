@@ -177,3 +177,5 @@ Both run dependency-cruiser, which `mise.toml` pins and `mise install` installs.
 It is kept out of `package.json` on purpose: adding it as a dependency would pull
 its transitive tree into the tool's own license inventory. It borrows the
 `typescript` already installed for typechecking, found through `NODE_PATH`.
+The tasks run it under the pinned bun, so the result does not depend on the
+Node.js version of the machine.

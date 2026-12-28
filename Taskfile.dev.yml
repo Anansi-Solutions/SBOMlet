@@ -206,16 +206,18 @@ tasks:
       `mise install`. It is deliberately kept out of package.json so its
       transitive tree never enters the tool's own dependency inventory; it
       borrows the typescript already installed for typecheck via NODE_PATH.
+      It runs under the pinned bun (`bun run --bun`), not under whatever
+      Node.js the machine has: the two find slightly different import graphs.
       Exit code is the number of error-level violations; only orphan modules
       are warnings.
     deps: [install]
     preconditions:
-      - sh: '[ "$(mise x -- depcruise --version)" = "$(mise current npm:dependency-cruiser)" ]'
+      - sh: '[ "$(mise x -- bun run --bun depcruise --version)" = "$(mise current npm:dependency-cruiser)" ]'
         msg: depcruise is not the version pinned in mise.toml; run `mise install`
     env:
       NODE_PATH: '{{.ROOT_DIR}}/node_modules'
     cmds:
-      - mise x -- depcruise --config .dependency-cruiser.cjs --output-type err src
+      - mise x -- bun run --bun depcruise --config .dependency-cruiser.cjs --output-type err src
 
   arch:graph:
     summary: |
@@ -229,4 +231,4 @@ tasks:
     env:
       NODE_PATH: '{{.ROOT_DIR}}/node_modules'
     cmds:
-      - mise x -- depcruise --config .dependency-cruiser.cjs --include-only "^src" --collapse "^src/[^/]+" --output-type mermaid src
+      - mise x -- bun run --bun depcruise --config .dependency-cruiser.cjs --include-only "^src" --collapse "^src/[^/]+" --output-type mermaid src
