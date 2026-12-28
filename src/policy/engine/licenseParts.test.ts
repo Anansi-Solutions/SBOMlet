@@ -852,22 +852,28 @@ describe("evaluate - generated claim sets", () => {
     });
   }
 
-  test.each(["project", "container"])(
-    "the claim order never changes the verdict in a %s",
-    (place) => {
-      const sets = [...LABEL_PAIRS, ...LABEL_TRIPLES].map((set) => ordersOf(set));
-      const verdicts = verdictsOf(sets.flat(), place, licenseRuleFixture("MPL-2.0"));
-      let next = 0;
+  /** The generated sets are judged in this many separate tests per place, to keep each one short. */
+  const ORDER_SHARES = 6;
 
-      for (const orders of sets) {
-        const [first, ...others] = verdicts.slice(next, (next += orders.length));
+  test.each(
+    ["project", "container"].flatMap((place) =>
+      Array.from({ length: ORDER_SHARES }, (_, share) => [place, share + 1] as const),
+    ),
+  )("the claim order never changes the verdict in a %s (share %i of the sets)", (place, share) => {
+    const sets = [...LABEL_PAIRS, ...LABEL_TRIPLES]
+      .filter((_, index) => index % ORDER_SHARES === share - 1)
+      .map((set) => ordersOf(set));
+    const verdicts = verdictsOf(sets.flat(), place, licenseRuleFixture("MPL-2.0"));
+    let next = 0;
 
-        for (const other of others) {
-          expect(other).toEqual(first!);
-        }
+    for (const orders of sets) {
+      const [first, ...others] = verdicts.slice(next, (next += orders.length));
+
+      for (const other of others) {
+        expect(other).toEqual(first!);
       }
-    },
-  );
+    }
+  });
 
   const SEVERITY: Verdict["status"][] = ["ok", "suppressed", "warn", "fail"];
   const severityOf = (verdict: Verdict): number => SEVERITY.indexOf(verdict.status);
