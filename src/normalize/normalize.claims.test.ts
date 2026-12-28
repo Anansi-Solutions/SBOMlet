@@ -578,6 +578,8 @@ describe("normalizeRaw — text after a stated exception", () => {
   // Without its hyphens this id reads as the GPL and two more words.
   const LICENSE_LIKE_NAME = "GPL-CC-1.0";
   const EXCEPTIONS = ALL_EXCEPTIONS.filter((id) => ![SHARED_NAME, LICENSE_LIKE_NAME].includes(id));
+  /** What may stand before an exception's name and says nothing about it. */
+  const FILLERS = ["", "the ", "a ", "an "];
   const SECOND_LICENSES = [
     ["CC0", "CC0-1.0"],
     ["Boost", "BSL-1.0"],
@@ -588,32 +590,43 @@ describe("normalizeRaw — text after a stated exception", () => {
   ] as const;
 
   test.each(EXCEPTIONS)("the words of %p name it, spelled with hyphens or spaces", (id) => {
-    for (const spelled of [id, id.replaceAll("-", " ")]) {
+    const spaced = id.replaceAll("-", " ");
+
+    for (const spelled of [id, ...FILLERS.map((filler) => `${filler}${spaced}`)]) {
       expect(widen(normalizeRaw(asRawLicense(`GPL 2 with ${spelled}`)).expression)).toBe(
         `GPL-2.0-only WITH ${id}`,
       );
     }
   });
 
-  test.each(EXCEPTIONS)("a second license after %p is never dropped", (id) => {
-    const stated = `GPL 2 with ${id.replaceAll("-", " ")}`;
-    // The or of "PS or PDF font exception" is a connective too, so that name cannot be joined.
-    const joinable = !id.includes("-or-");
+  test.each(EXCEPTIONS.flatMap((id) => FILLERS.map((filler) => [id, filler] as const)))(
+    "a second license after %p is never dropped, with %p before it",
+    (id, filler) => {
+      const stated = `GPL 2 with ${filler}${id.replaceAll("-", " ")}`;
+      // The or of "PS or PDF font exception" is a connective too, so that name cannot be joined.
+      const joinable = !id.includes("-or-");
 
-    for (const [name, license] of SECOND_LICENSES) {
-      const both = canon(`GPL-2.0-only WITH ${id} AND ${license}`);
-      const either = canon(`GPL-2.0-only WITH ${id} OR ${license}`);
-      const read = (rest: string): NormalizeResult["expression"] =>
-        normalizeRaw(asRawLicense(`${stated}${rest}`)).expression;
+      for (const [name, license] of SECOND_LICENSES) {
+        const both = canon(`GPL-2.0-only WITH ${id} AND ${license}`);
+        const either = canon(`GPL-2.0-only WITH ${id} OR ${license}`);
+        const read = (rest: string): NormalizeResult["expression"] =>
+          normalizeRaw(asRawLicense(`${stated}${rest}`)).expression;
 
-      expect(read(` or ${name}`)).toBe(joinable ? either : null);
-      expect(read(` and ${name}`)).toBe(joinable ? both : null);
+        expect(read(` or ${name}`)).toBe(joinable ? either : null);
+        expect(read(` and ${name}`)).toBe(joinable ? both : null);
 
-      for (const rest of [` plus ${name}`, `, ${name}`, `; ${name}`, ` (${name})`, ` + ${name}`]) {
-        expect(normalizeRaw(asRawLicense(`${stated}${rest}`))).toEqual(UNKNOWN);
+        for (const rest of [
+          ` plus ${name}`,
+          `, ${name}`,
+          `; ${name}`,
+          ` (${name})`,
+          ` + ${name}`,
+        ]) {
+          expect(normalizeRaw(asRawLicense(`${stated}${rest}`))).toEqual(UNKNOWN);
+        }
       }
-    }
-  });
+    },
+  );
 
   test("a name two registered exceptions share stands for neither", () => {
     expect(normalizeRaw(asRawLicense("GPL 2 with Autoconf exception generic"))).toEqual(UNKNOWN);
@@ -704,6 +717,8 @@ describe("normalizeRaw — text after a stated exception", () => {
 
   test.each([
     "GPLv2 with the GNU Classpath Exception",
+    "GPLv2 with a Classpath exception",
+    "GPLv2 with a GNU Classpath Exception",
     "GPLv2 with Classpath Exceptions",
     "GPLv2 with Classpath Exception version 2.0",
     "GPLv2 with Classpath Exception v2.0",
@@ -750,11 +765,13 @@ describe("normalizeRaw — text after a stated exception", () => {
     (id) => {
       const seconds = [...SECOND_LICENSES.map(([name]) => name), "GPL-3.0", "LGPL-3.0"];
 
-      for (const license of ["GPL 2", "Apache 2.0", "MIT", "GPL"]) {
+      const statements = ["GPL 2", "Apache 2.0", "MIT", "GPL"].flatMap((license) =>
+        ["", "a "].map((filler) => `${license} with ${filler}${id.replaceAll("-", " ")}`),
+      );
+
+      for (const stated of statements) {
         for (const second of [...seconds, "OpenSSL", "Apache 2.0"]) {
           for (const mark of MARKS) {
-            const stated = `${license} with ${id.replaceAll("-", " ")}`;
-
             expect(normalizeRaw(asRawLicense(markedWith(mark, stated, second)))).toEqual(UNKNOWN);
           }
         }
@@ -810,16 +827,27 @@ describe("normalizeRaw — text after a stated exception", () => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
 
-  test.each(["GPL 2 with no Classpath exception", "GPL 2 with special Classpath exception"])(
-    "%p does not name the registered exception, so only the family is known",
-    (raw) => {
-      expect(normalizeRaw(asRawLicense(raw))).toEqual({
-        ...UNKNOWN,
-        imprecise: true,
-        impreciseFamily: "GPL",
-      });
-    },
-  );
+  test('"an" before the name of an exception adds nothing', () => {
+    const { expression } = normalizeRaw(asRawLicense("GPL 2 with an OCaml LGPL linking exception"));
+
+    expect(widen(expression)).toBe("GPL-2.0-only WITH OCaml-LGPL-linking-exception");
+  });
+
+  test.each([
+    "GPL 2 with no Classpath exception",
+    "GPL 2 with special Classpath exception",
+    "GPL 2 with the special Classpath exception",
+    "GPL 2 with a special Classpath exception",
+    "GPL 2 with an Oracle Classpath exception",
+    "GPL 2 with a the Classpath exception",
+    "GPL 2 with any Classpath exception",
+  ])("%p does not name the registered exception, so only the family is known", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual({
+      ...UNKNOWN,
+      imprecise: true,
+      impreciseFamily: "GPL",
+    });
+  });
 
   test("an exception behind a comma belongs to the license right before it", () => {
     expect(

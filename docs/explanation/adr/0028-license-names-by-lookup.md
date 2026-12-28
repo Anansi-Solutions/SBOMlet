@@ -80,9 +80,10 @@ they stand for two.
 
 An exception after "with" is attached to its license only when the text is the
 name of one registered exception, its words in their order and no others among
-them. A leading "the" or "GNU", a trailing "license" and the word "version"
-before a number make no difference. Text that names a license, such as "GPL 3
-linking", is an exception only with the word "exception" or as an exact SPDX id.
+them. A leading "the", "a", "an" or "GNU", a trailing "license" and the word
+"version" before a number make no difference. Text that names a license, such as
+"GPL 3 linking", is an exception only with the word "exception" or as an exact
+SPDX id.
 "GPL 2 with Classpath Exception, CC0" is unknown, because reading only the
 exception would hide CC0. For the same reason a family such as "BSD" is not the
 answer when the label also names another license that the lists hold ("BSD-style,

@@ -108,7 +108,7 @@ const IDS_BY_PHRASE = [...new Set(CANONICAL_EXCEPTION_ID.values())].reduce((byPh
 }, new Map<string, readonly string[]>());
 
 /**
- * The words of `phrase` in their order, without a leading `the`, a trailing `license` and the
+ * The words of `phrase` in their order, without a leading article, a trailing `license` and the
  * `version` before a number. `the Classpath Exceptions v2.0` is `classpath exception 2`.
  */
 function phraseKey(phrase: string): string {
@@ -117,7 +117,7 @@ function phraseKey(phrase: string): string {
     ([token]) => versionOf(token) ?? token,
   )
     .join(" ")
-    .replace(/^the /, "")
+    .replace(/^(?:the|an?) /, "")
     .replace(/ licen[cs]e$/, "")
     .replace(/\bexceptions\b/g, "exception")
     .replace(/\bv(?:ersion)? (?=\d)/g, "");
