@@ -326,6 +326,8 @@ export interface LicenseFinding {
    * would state less than the package's whole license.
    */
   preciseExpression?: CanonicalLicense;
+  /** Families a label offers as a choice beside the precise licenses, sorted; never judged. */
+  alternativeFamilies?: readonly LicenseFamily[];
   /**
    * Distinct audit citation for a TOOL-LEVEL builtin override that decided this finding. Present
    * ONLY when a shipped BUILTIN_OVERRIDES entry (not a project [[clarify]]) replaced the finding

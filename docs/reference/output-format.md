@@ -171,6 +171,8 @@ comparisons. The variations:
 - A finding with several parts renders all of them joined by `AND`, the precise
   one first: `MPL-2.0 AND GPL (imprecise)`. A precise part that offers a choice
   keeps its parentheses, as in `(Apache-2.0 OR MIT) AND BSD (imprecise)`.
+- A family that a label only offers as a choice follows the license the package is
+  judged on: `Apache-2.0 (imprecise alternative: BSD)` for `BSD or Apache 2.0`.
 - A finding that recognized part of the license but not all of it appends the
   remainder to what is known, for example `MIT (+ tok, tok)`, so both the known
   obligation and the unrecognized labels stay visible.
@@ -572,8 +574,8 @@ Each component is a `library` with `type`, `name`, `version`, `purl`, and a
 `licenses` carries the finding. A normalized expression emits a single
 expression entry, `[{ "expression": "MIT OR Apache-2.0" }]`. When there is no
 expression for the package's whole license, as with an
-[imprecise family](../glossary.md#imprecise-family) or an application package
-with an unrecognized label, the raw
+[imprecise family](../glossary.md#imprecise-family), a family offered as an
+alternative, or an application package with an unrecognized label, the raw
 [license claims](../glossary.md#license-claim) emit named entries, `{ "license": { "name": "Public Domain" } }`.
 A package with neither
 omits the key. CycloneDX 1.6 allows either named entries or one expression entry,

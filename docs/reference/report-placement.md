@@ -53,7 +53,8 @@ page states only where a package lands.
       `default:copyleft` warning of a system package when no part of its
       license is an imprecise family and the elected license carries no AGPL
       leaf and no `LicenseRef-` or `DocumentRef-` reference, and was not
-      elected over an alternative the tool cannot assess. A warning from any other rule, such as an
+      chosen over an alternative the tool cannot assess, be it a reference or a
+      family. A warning from any other rule, such as an
       `[[allow_source_available]]` exemption, is not counted. A package whose
       license statement also holds unrecognized labels is counted, and again
       under Unrecognized labels.
@@ -216,7 +217,7 @@ helpers).
 
 ## Path index (verified end to end)
 
-The same 71 paths as
+The same 73 paths as
 [dependency-classification.md](./dependency-classification.md#path-index-verified-end-to-end),
 one row each, stating where the package lands in the markdown report instead
 of its Stage-1/Stage-2 outcome — the two tables share one slug set, verified
@@ -239,6 +240,7 @@ named where a package counts there instead.
 | `system-copyleft-accepted-by-policy` | apk GPL-2.0-only, accepted via a `[[compatible]]` entry | System copyleft accepted by policy in Copyleft and special notices + that container's System packages table; not Policy verdicts |
 | `system-copyleft-accepted-not-precise` | five apk packages, each accepted via a `[[compatible]]` entry: GPL-2.0-only, `GPL-2.0-only OR LicenseRef-Commercial`, bare `GPL`, bare `LGPL`, bare `GPL` beside `LicenseRef-Vendor-Terms` | System copyleft accepted by policy in Copyleft and special notices, all five counted, the families as `(imprecise)`, the two with a license reference also under Unassessed references + that container's System packages table; not Policy verdicts |
 | `system-copyleft-summary-excludes-accepted` | one apk GPL-2.0-only package in two containers, accepted in one | System copyleft accepted by policy (the accepting container) + system copyleft summary (the other container) |
+| `system-copyleft-family-alternative-keeps-row` | apk labelled `GPL-2.0-only or BSD` | Warnings, the reason naming the BSD alternative; no system copyleft summary |
 | `system-copyleft-opaque-alternative-keeps-row` | apk `GPL-2.0-only OR LicenseRef-Commercial` | Warnings, the reason naming `LicenseRef-Commercial`; no system copyleft summary |
 | `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | Warnings; no system copyleft summary |
 | `system-copyleft-reference-leaf-keeps-row` | apk `GPL-2.0-only AND LicenseRef-Vendor-Firmware` in two containers, accepted via a `[[compatible]]` entry in one | Warnings, the License cell naming the reference (the other container); System copyleft accepted by policy, also under Unassessed references (the accepting container); no system copyleft summary + both containers' System packages tables |
@@ -264,6 +266,7 @@ named where a package counts there instead.
 | `unrecognized-label-beside-family` | npm package that declares MIT, a bare `GPL` and a label the tool does not recognize | Warnings + Imprecise licenses, the License cell naming all three; counted under Unknown license; Production dependencies (app table) |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | counted under Unknown license; Warnings; inventory row; never Copyleft or Imprecise |
 | `licenseref-beside-ignored-copyleft` | npm package that declares GPL-3.0-only and LicenseRef-Vendor, dev occurrence, `dev_dependencies = "ignore"` | Warnings, the License cell naming both; Development-only dependencies (app table) |
+| `family-alternative-copyleft-fails` | npm package labelled `GPL-3.0-only or BSD`, no target | Blocking, the License cell and the reason naming the BSD alternative; Production dependencies (app table); never Imprecise; not counted under Unknown license |
 | `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | Blocking, the reason naming `LicenseRef-Commercial` as not assessed; Production dependencies (app table); not counted under Unknown license |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | Blocking, then Production dependencies (app table) only |
 | `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | Production dependencies (app table) only |

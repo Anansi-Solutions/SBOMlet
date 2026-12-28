@@ -10,6 +10,7 @@ import { expressionInFamily } from "../normalize/family";
 import { readLabel } from "../normalize/label";
 import { matchesPackage } from "../selectors/match";
 import { electedOf, familiesNamedBy } from "./claims";
+import { expressionAgainst, partsOf, type LabelPart } from "./labelParts";
 import { DETECTED_LANES, type DetectedSignal, type ObservedSignal } from "./signals";
 import type {
   CanonicalLicense,
@@ -81,18 +82,18 @@ function signalMatchesCanonical(signal: ReadonlyArray<RawLicense>, recorded: Raw
  * values under the same canonicalization the lane checks use, so a re-spelling of a recorded value
  * is not swept as if it were something new.
  *
- * Each swept member is re-derived through the normalizer. A precise one the assertion does not
- * account for makes the override stale. So does an IMPRECISE one whose family the entry never
- * recorded and the assertion is no part of: a bare `AGPL` appended beside a still-matching recorded
- * `MIT` names an obligation the assertion answers for nowhere, and sweeping past it is how an
- * appended copyleft gets absorbed. Recording the family, under any label that names it, is what
- * tells the two apart - a recorded `BSD` label upgraded by an assertion of `BSD-3-Clause` is the
- * ordinary disambiguation, passed over by the family check exactly as it is by the recorded-value
- * check above. A member the normalizer reads as no license AND no family - a proprietary/UNLICENSED
- * marker, or any other genuinely-unknown claim - is unaccounted too: it is not one of the recorded
- * values, and it names an obligation a permissive assertion answers for nowhere, so licensing it
- * out would mask exactly the kind of claim that leaves the un-overridden finding unknown as a
- * whole.
+ * Each swept member is re-derived through the normalizer, and every part it states has to be
+ * accounted for. A precise one the assertion does not account for makes the override stale. So does
+ * an IMPRECISE one whose family the entry never recorded and the assertion is no part of: a bare
+ * `AGPL` appended beside a still-matching recorded `MIT` names an obligation the assertion answers
+ * for nowhere, and sweeping past it is how an appended copyleft gets absorbed. Recording the
+ * family, under any label that names it, is what tells the two apart - a recorded `BSD` label
+ * upgraded by an assertion of `BSD-3-Clause` is the ordinary disambiguation, passed over by the
+ * family check exactly as it is by the recorded-value check above. A member the normalizer reads as
+ * no license AND no family - a proprietary/UNLICENSED marker, or any other genuinely-unknown claim
+ * - is unaccounted too: it is not one of the recorded values, and it names an obligation a
+ * permissive assertion answers for nowhere, so licensing it out would mask exactly the kind of
+ * claim that leaves the un-overridden finding unknown as a whole.
  */
 function unaccountedMember(
   signal: ReadonlyArray<RawLicense>,
@@ -109,32 +110,27 @@ function unaccountedMember(
   const isRecorded = (value: RawLicense): boolean =>
     recordedCanonical.has(canonicalizeExpression(value)) || recordedRaw.has(rawFold(value));
 
+  const isAccounted = (part: LabelPart): boolean => {
+    switch (part.kind) {
+      case "license":
+        return accountsFor(expression, expressionAgainst(part, expression));
+      // A family is accounted only when the entry recorded it or the assertion falls within it;
+      // otherwise the appended family obligation is unaccounted.
+      case "family":
+        return recordedFamilies.has(part.family) || expressionInFamily(expression, part.family);
+      // No license and no family: a proprietary/UNLICENSED marker or other genuinely-unknown claim
+      // not recorded in `detected`. It contradicts a permissive assertion - fail closed.
+      case "unrecognized":
+        return false;
+    }
+  };
+
   for (const member of signal) {
     if (isRecorded(member)) {
       continue;
     }
 
-    const reading = readLabel(member);
-
-    // No license and no family: a proprietary/UNLICENSED marker or other genuinely-unknown claim
-    // not recorded in `detected`. It contradicts a permissive assertion - fail closed.
-    if (reading.kind === "unrecognized") {
-      return member;
-    }
-
-    if (reading.kind === "family") {
-      const { family } = reading;
-
-      // A family label is accounted only when the entry recorded that family or the assertion falls
-      // within it; otherwise the appended family obligation is unaccounted.
-      if (!recordedFamilies.has(family) && !expressionInFamily(expression, family)) {
-        return member;
-      }
-
-      continue;
-    }
-
-    if (!accountsFor(expression, reading.expression)) {
+    if (!partsOf(readLabel(member)).every(isAccounted)) {
       return member;
     }
   }

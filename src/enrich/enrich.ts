@@ -118,8 +118,8 @@ export function parsePurl(purl: Purl): ParsedPurl | undefined {
 
 /**
  * True when a package's current claims resolve to unknown - mirrors findingFromClaims: zero
- * distinct (kind,raw) claims, or any claim that does not normalize. A package with a usable claim
- * is left untouched.
+ * distinct (kind,raw) claims, or any claim that names no license or offers a family instead. A
+ * package with a usable claim is left untouched.
  */
 function needsEnrichment(entry: PackageEntry): boolean {
   const seen = new Set<string>();
@@ -138,7 +138,11 @@ function needsEnrichment(entry: PackageEntry): boolean {
     return true;
   }
 
-  return distinct.some((c) => readLabel(c.raw).kind !== "license");
+  return distinct.some((claim) => {
+    const reading = readLabel(claim.raw);
+
+    return reading.kind !== "license" || reading.alternativeFamilies !== undefined;
+  });
 }
 
 /** The npm packument URL: the decoded scoped name re-encoded for the path. */

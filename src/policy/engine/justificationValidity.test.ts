@@ -91,6 +91,90 @@ describe("justificationValidity — dual-license-choice", () => {
   });
 });
 
+describe("justificationValidity — a label that joins licences and families", () => {
+  const outcomeOf = (
+    justification: "declared-more-complete" | "dual-license-choice" | "scan-more-precise",
+    expression: string,
+    s: ObservedSignal,
+  ): string => justificationValidity({ justification, expression: canon(expression) }, s).outcome;
+
+  test.each([
+    ["MIT and BSD", "MIT OR BSD-3-Clause", "ok"],
+    ["MIT and BSD", "MIT OR BSD-2-Clause OR BSD-3-Clause", "ok"],
+    ["MIT, ISC and BSD", "MIT OR ISC OR BSD-3-Clause", "ok"],
+    ["BSD and GPL", "BSD-3-Clause OR GPL-2.0-only", "ok"],
+    ["MIT and BSD", "MIT OR ISC", "invalid"],
+    ["MIT and BSD", "MIT OR BSD-3-Clause OR ISC", "invalid"],
+    ["MIT, ISC and BSD", "MIT OR BSD-3-Clause", "invalid"],
+    ["BSD and GPL", "BSD-2-Clause OR BSD-3-Clause", "invalid"],
+    ["MIT and BSD", "MIT AND BSD-3-Clause", "invalid"],
+  ])("dual-license-choice: %p recorded as %p is %s", (label, expression, outcome) => {
+    expect(outcomeOf("dual-license-choice", expression, signal([label], []))).toBe(outcome);
+    expect(outcomeOf("dual-license-choice", expression, signal([], [label]))).toBe(outcome);
+    expect(outcomeOf("dual-license-choice", expression, signal([label], [label]))).toBe(outcome);
+  });
+
+  test.each([
+    ["MIT AND BSD-3-Clause", "ok"],
+    ["MIT", "invalid"],
+    ["BSD-3-Clause", "invalid"],
+    ["MIT AND BSD-3-Clause AND ISC", "invalid"],
+  ])(
+    "declared-more-complete: the recorded %p is %s, as for separate claims",
+    (expression, outcome) => {
+      for (const registry of [["MIT and BSD"], ["MIT", "BSD"]]) {
+        expect(outcomeOf("declared-more-complete", expression, signal(registry, []))).toBe(outcome);
+      }
+    },
+  );
+
+  test.each([
+    ["MIT AND BSD-3-Clause", "ok"],
+    ["MIT", "invalid"],
+    ["BSD-3-Clause", "invalid"],
+  ])("scan-more-precise: the recorded %p is %s", (expression, outcome) => {
+    expect(outcomeOf("scan-more-precise", expression, signal(["MIT"], ["MIT and BSD"]))).toBe(
+      outcome,
+    );
+  });
+
+  test("scan-overdetection still corrects a family the expression leaves out", () => {
+    const validity = justificationValidity(
+      { justification: "scan-overdetection", expression: canon("MIT") },
+      signal(["MIT"], ["MIT and BSD"]),
+    );
+
+    expect(validity).toEqual({ outcome: "ok" });
+  });
+
+  test("license-not-found is disproved by the licence beside the family", () => {
+    const validity = justificationValidity(
+      { justification: "license-not-found", expression: canon("MIT") },
+      signal(["MIT and BSD"], []),
+    );
+
+    expect(validity.outcome).toBe("invalid");
+  });
+});
+
+describe("justificationValidity — a label that offers a family as a choice", () => {
+  test.each([
+    ["dual-license-choice", "BSD-3-Clause OR MIT", "ok"],
+    ["dual-license-choice", "BSD-2-Clause OR BSD-3-Clause OR MIT", "ok"],
+    ["dual-license-choice", "ISC OR MIT", "invalid"],
+    ["dual-license-choice", "BSD-3-Clause OR ISC OR MIT", "invalid"],
+    ["declared-more-complete", "BSD-3-Clause OR MIT", "ok"],
+    ["declared-more-complete", "BSD-3-Clause", "ok"],
+    ["declared-more-complete", "MIT", "ok"],
+    ["declared-more-complete", "ISC OR MIT", "invalid"],
+    ["license-not-found", "MIT", "invalid"],
+  ] as const)("%s: MIT or BSD recorded as %p is %s", (justification, expression, outcome) => {
+    const rule = { justification, expression: canon(expression) };
+
+    expect(justificationValidity(rule, signal(["MIT or BSD"], [])).outcome).toBe(outcome);
+  });
+});
+
 describe("justificationValidity — scan-overdetection", () => {
   const overdetected = (expression: string, s: ObservedSignal): JustificationValidity =>
     justificationValidity(

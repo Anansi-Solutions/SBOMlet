@@ -12,6 +12,7 @@ import {
 } from "../model/dependencies";
 import {
   canonicalizeExpression,
+  conjunctionLabel,
   elect,
   isCopyleft,
   type ExpressionNode,
@@ -19,6 +20,7 @@ import {
 import { expressionInFamily } from "../normalize/family";
 import { readLabel } from "../normalize/label";
 import { electedOf, isBareConnective } from "./claims";
+import { partsOf, type LabelPart } from "./labelParts";
 
 /** True if a parseable SPDX expression elects a copyleft branch (defensive). */
 function expressionIsCopyleft(expression: CanonicalLicense): boolean {
@@ -59,23 +61,22 @@ function quickCheckClaims(claims: ReadonlyArray<LicenseClaim>): LicenseClaim[] {
 }
 
 /**
- * True when one quick-check claim AGREES with the precise in-depth expression. A precise member P
- * agrees iff canonicalize(P) === canonicalize(S) (spelling-blind equality, the first check) or
- * satisfies(P, [S]) holds - satisfies is wrapped defensively for the spdx-satisfies allowlist edge
- * (a compound S throws for the AND/OR operators alike): ANY throw = disagree, fail closed, so a
- * compound assessment can only agree via the canonical-equality check. P and S are two independent
- * spellings of the same underlying claim (a registry's declared metadata, ScanCode's in-depth
- * read), so comparing them canonicalized means a boolean-algebra reordering never manufactures a
- * conflict the raw claims themselves would not have. The satisfies() call stays on the raw pair
- * deliberately: it already treats an OR expression as a set of alternatives independent of operand
- * order, so canonicalizing first would not change its verdict, only add redundant work. An
- * imprecise family agrees iff every leaf of S is in the family. A genuinely-unknown claim with a
- * non-empty raw DISAGREES: a garbage/proprietary declaration contradicted by a precise assessment
- * must become a visible conflict, never be silently decided in either direction.
+ * True when one part of a quick-check claim AGREES with the precise in-depth expression. A precise
+ * member P agrees iff canonicalize(P) === canonicalize(S) (spelling-blind equality, the first
+ * check) or satisfies(P, [S]) holds - satisfies is wrapped defensively for the spdx-satisfies
+ * allowlist edge (a compound S throws for the AND/OR operators alike): ANY throw = disagree, fail
+ * closed, so a compound assessment can only agree via the canonical-equality check. P and S are two
+ * independent spellings of the same underlying claim (a registry's declared metadata, ScanCode's
+ * in-depth read), so comparing them canonicalized means a boolean-algebra reordering never
+ * manufactures a conflict the raw claims themselves would not have. The satisfies() call stays on
+ * the raw pair deliberately: it already treats an OR expression as a set of alternatives
+ * independent of operand order, so canonicalizing first would not change its verdict, only add
+ * redundant work. An imprecise family agrees iff every leaf of S is in the family. A
+ * genuinely-unknown claim with a non-empty raw DISAGREES: a garbage/proprietary declaration
+ * contradicted by a precise assessment must become a visible conflict, never be silently decided in
+ * either direction.
  */
-function claimAgreesWithAssessment(claim: LicenseClaim, assessed: CanonicalLicense): boolean {
-  const reading = readLabel(claim.raw);
-
+function agreesWithAssessment(reading: LabelPart, assessed: CanonicalLicense): boolean {
   if (reading.kind === "license") {
     if (canonicalizeExpression(reading.expression) === canonicalizeExpression(assessed)) {
       return true;
@@ -100,14 +101,12 @@ function claimAgreesWithAssessment(claim: LicenseClaim, assessed: CanonicalLicen
  * token where imprecise, the trimmed raw otherwise - the most faithful reviewable value each claim
  * can offer.
  */
-function disagreeingLabel(claim: LicenseClaim): string {
-  const reading = readLabel(claim.raw);
-
-  switch (reading.kind) {
+function disagreeingLabel(claim: LicenseClaim, part: LabelPart): string {
+  switch (part.kind) {
     case "license":
-      return reading.expression;
+      return conjunctionLabel({ ...part, families: [] });
     case "family":
-      return reading.family;
+      return part.family;
     case "unrecognized":
       return claim.raw.trim();
   }
@@ -124,9 +123,11 @@ function assessPrecise(
   claims: ReadonlyArray<LicenseClaim>,
   base: LicenseFinding,
 ): LicenseFinding {
-  const disagreeing = quickCheckClaims(claims)
-    .filter((c) => !claimAgreesWithAssessment(c, assessed))
-    .map(disagreeingLabel);
+  const disagreeing = quickCheckClaims(claims).flatMap((claim) =>
+    partsOf(readLabel(claim.raw))
+      .filter((part) => !agreesWithAssessment(part, assessed))
+      .map((part) => disagreeingLabel(claim, part)),
+  );
 
   if (disagreeing.length > 0) {
     const members = [...new Set(disagreeing)].sort(compareCodeUnits);
@@ -192,7 +193,9 @@ function assessImprecise(family: LicenseFamily, base: LicenseFinding): LicenseFi
  *      results behaves byte-identically to one where this function does not exist.
  *   2. The scancode raw normalizes PRECISE → {@link assessPrecise}.
  *   3. The scancode raw normalizes IMPRECISE → {@link assessImprecise}.
- *   4. The scancode raw is genuinely unknown (the election rejects these before a claim exists) →
+ *   4. The scancode raw joins a family to other names → base unchanged, since it already holds
+ *      every part and adopting the precise one would drop the family.
+ *   5. The scancode raw is genuinely unknown (the election rejects these before a claim exists) →
  *      base unchanged, defensively.
  *
  * Pure function of (claims, base finding) ONLY - no mode flag, no cache handle, no clock: an
@@ -216,6 +219,7 @@ export function applyScancodeAssessment(
       return assessPrecise(reading.expression, claims, base);
     case "family":
       return assessImprecise(reading.family, base);
+    case "combination":
     case "unrecognized":
       return base;
   }

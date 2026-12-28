@@ -122,7 +122,9 @@ covers; `elect()` only breaks ties within the best rank. So
 `GPL-3.0-only OR BUSL-1.1` elects `BUSL-1.1` and takes the exemption's warning.
 `GPL-3.0-only OR LicenseRef-Commercial` elects the GPL branch too, and the
 [verdict](#verdict)'s reason names the alternative it could not assess: relying
-on that one is for you to state, with a package-level `[[compatible]]` entry. When a [target profile](#target-profile) governs the
+on that one is for you to state, with a package-level `[[compatible]]` entry. A label such
+as `GPL-3.0 or BSD`, whose alternative is only a [family](#imprecise-family), is judged on
+`GPL-3.0-only` in the same way. When a [target profile](#target-profile) governs the
 occurrence, election becomes target-aware: the preference for a non-copyleft
 branch can pick a DIFFERENT branch than the untargeted walk would, because
 "non-copyleft" isn't always the branch that best serves the declared target —
@@ -171,7 +173,7 @@ A licence the data names only by family — "BSD", "Apache" — with no clause o
 version, so it can't be turned into a precise SPDX id without guessing. The tool
 records it as imprecise and flags it for a human to pin down with a
 [clarify](#policy-lanes) override. A family can stand beside a precise licence
-that another source states; both then apply, unless every alternative the precise
+that another source or the same label states; both then apply, unless every alternative the precise
 licence offers holds a licence of that family: `MIT AND GPL-2.0-only` already
 states a bare `GPL`.
 
@@ -211,7 +213,9 @@ recognized as a licence is kept too, shown as `MIT (+ Custom License)`.
 
 The text of a [claim](#license-claim), without its source: `MIT`, `BSD License`.
 On its own it reads as a licence expression, as an
-[imprecise family](#imprecise-family), or as neither. `readLabel`
+[imprecise family](#imprecise-family), as a combination of the two or of several
+families that all apply (`MIT and BSD`), or as none of these. An expression can come
+with families the label offers instead (`MIT or BSD`). `readLabel`
 (`src/normalize/label/index.ts`) does the reading.
 
 ### merge

@@ -336,19 +336,28 @@ parenthetical. Otherwise `readLabel` tries, in order:
    reads as;
 9. for joined names (`normalize/label/joinedNames.ts`), each name on its own by the steps
    above. The word `or` joins them with `OR`; the word `and` and the marks `/`, `,`,
-   `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A mark inside
+   `;` and `&` with `AND` (`MIT/Apache-2.0` is `Apache-2.0 AND MIT`). A name may be
+   an imprecise family: `MIT/BSD` is MIT and the BSD family, two parts that both
+   apply, and `BSD and GPL` is two families. A family beside `or` is recorded as an
+   alternative: `MIT or BSD` is MIT, which could be BSD instead. A mark inside
    a web address, a comma before a version, `or later` or `only`, and the slash of
    `w/` join nothing. A listed name that holds a word or mark of these stays whole,
    whatever stands beside it (`Zlib and Libpng License/CC0` is `CC0-1.0 AND Zlib`):
    of all ways to put the parts together into names, the one with the fewest
-   licenses is taken. One pair of parentheses around the whole label is removed
+   names is taken. One pair of parentheses around the whole label is removed
    first. The label is unknown when it uses `or` beside `and` or a mark between its
-   names, is a list cut off by dots (`MIT, GPL-2.0, ...`), joins more than eight names
-   or holds more than sixteen parts, can be put together into different licenses
-   equally well, or has a part that is unknown, imprecise, or holds only one of a pair
-   of parentheses. The `and` and `or` of a part that is an SPDX expression count too,
-   also those that simplifying it removes (`ISC/GPL-3.0 and MIT or MIT` is unknown);
-10. otherwise unknown.
+   names, offers only families (`BSD or GPL`), is a list cut off by dots
+   (`MIT, GPL-2.0, ...`), joins more than eight names or holds more than sixteen parts,
+   can be put together into different names equally well, or has a part that is unknown,
+   has an exception that names no registered one (`GPL 2 with linking exception, CC0`), or
+   holds only one of a pair of parentheses. The `and` and `or` of a part that is an SPDX
+   expression count too, also those that simplifying it removes (`ISC/GPL-3.0 and MIT or
+   MIT` is unknown);
+10. for a `with` that is followed by exactly one name of a license or family, both sides
+   as if joined by `and`: `Apache 2.0 with GPL` is Apache-2.0 and the GPL family. The
+   text before the `with` is one name or several joined by `AND`. Anything more after the
+   name (`BSD with GPL parts`) or a choice on either side leaves the label unknown;
+11. otherwise unknown.
 
 A label that states an exception (`GPL 2.0 with Classpath exception`) and is no
 SPDX name skips step 8. The license before the `with` goes through the same
@@ -359,7 +368,7 @@ listed name of a license is an exception only with the word `exception` or as an
 exact SPDX id. Text that ends in `exception`, with or without a version, or is a
 single word, but names no registered exception (`with linking exception`) leaves the
 imprecise family of that license, or unknown where the license has no family, such
-as MIT. In any other case only step 9 can read the label (`GPL 2 with Classpath
+as MIT. In any other case only steps 9 and 10 can read the label (`GPL 2 with Classpath
 exception, CC0` joins two licenses): when the text holds a comma, semicolon, colon,
 parenthesis or full stop between words, holds the listed name of a license or family
 but names no registered exception (`with OpenSSL exception`), or is anything else
@@ -373,7 +382,10 @@ it cannot see.
 Combining a package's claims keeps partial knowledge honest. Distinct normalized
 expressions AND-combine, since every asserted obligation applies. A family that
 another claim names is kept beside them, and so is every further family: `MPL-2.0`
-and `GPL` give a finding with both parts, in whichever order they come. The
+and `GPL` give a finding with both parts, in whichever order they come. A label that
+states several parts counts as that many claims: `MPL-2.0 and GPL` gives the same. A
+family that a label only offers, as in `MIT or BSD`, is no part: the finding is `MIT`,
+with `BSD` in `alternativeFamilies` unless another claim requires `MIT` anyway. The
 finding's `expression` is then empty, because it would state less than the whole
 license. A family adds nothing when every alternative of the precise part holds a
 license of it: `GPL-3.0-only` and `GPL` give `GPL-3.0-only`, while

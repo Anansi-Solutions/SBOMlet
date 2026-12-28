@@ -1285,6 +1285,41 @@ describe("enrichUnknowns orchestrator (cache-first, generate-fetch, check-stale)
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test("a label that offers a license or a family is looked up, a plain license is not", async () => {
+    const { dir, path } = tempCachePath();
+    const purl = asPurl("pkg:pypi/choice@1.0.0");
+    const claiming = (raw: string): CanonicalDependencies =>
+      model({
+        purl,
+        name: asDependencyName("choice"),
+        version: asDependencyVersion("1.0.0"),
+        occurrences: [{ target: asTargetIdentity("apps/web"), isDevDependency: false }],
+        licenseClaims: [{ raw: asRawLicense(raw), kind: "name", source: "generator" }],
+        scope: "app",
+      });
+
+    try {
+      const cache = new Map<Purl, CacheEntry>();
+
+      putEntry(cache, purl, {
+        license: "MIT License",
+        fetchedFrom: "pypi",
+        via: "classifier",
+        resolvable: true,
+      });
+      writeFileSync(path, serializeCache(cache));
+
+      const options = { mode: "check", cachePath: path, verbose: false } as const;
+      const offering = await enrichUnknowns(claiming("MIT or BSD"), options);
+      const plain = await enrichUnknowns(claiming("MIT"), options);
+
+      expect(widen(registryClaim(offering.model.packages[0])?.raw)).toBe("MIT License");
+      expect(registryClaim(plain.model.packages[0])).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("enrichUnknowns terraform/github (version-tag, transient-vs-definitive, fetchedAt)", () => {

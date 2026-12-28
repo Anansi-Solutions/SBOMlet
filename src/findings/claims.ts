@@ -16,12 +16,14 @@ import {
 } from "../model/dependencies";
 import {
   canonicalizeExpression,
+  covers,
   elect,
   renderNode,
   type ExpressionNode,
 } from "../normalize/expression";
 import { COULD_BE_COPYLEFT_FAMILIES, coversFamily } from "../normalize/family";
 import { readLabel, type LabelReading } from "../normalize/label";
+import { partsOf, type LabelPart } from "./labelParts";
 
 /**
  * Bare SPDX CONNECTIVE tokens. syft tokenizes a compound license ("GPL-2.0-only AND MIT") into
@@ -91,7 +93,7 @@ export function findingFromClaims(
     .map(({ raw }) => raw)
     .filter((raw) => raw !== "");
 
-  const known = combineKnown(readings);
+  const known = combineKnown(readings.flatMap(partsOf));
 
   if (unknownTokens.length === 0 || known === UNKNOWN_FINDING) {
     return known;
@@ -119,25 +121,50 @@ function unknownAsAWhole(known: LicenseFinding): LicenseFinding {
 
 /** The distinct families the labels name without a version, sorted. */
 export function familiesNamedBy(readings: ReadonlyArray<LabelReading>): LicenseFamily[] {
-  const families = readings.flatMap((r) => (r.kind === "family" ? [r.family] : []));
+  const families = readings
+    .flatMap(partsOf)
+    .flatMap((part) => (part.kind === "family" ? [part.family] : []));
 
   return [...new Set(families)].sort(compareCodeUnits);
 }
 
 /**
- * Combine every KNOWN part of the claims' readings into one finding: the precise expressions joined
- * by AND, plus each imprecise family they do not cover. A bare `GPL` beside `GPL-3.0-only` states
- * the same license less precisely. The result is the same for every claim order. Unrecognized
- * readings are skipped; without a known part the result is UNKNOWN_FINDING itself.
+ * The distinct families the claims offer instead of a license, sorted. A claim offers none when the
+ * others require its license anyway: `MIT` beside `MIT or BSD` leaves no choice.
  */
-function combineKnown(readings: ReadonlyArray<LabelReading>): LicenseFinding {
-  const licenses = readings.filter((r) => r.kind === "license");
+function alternativeFamiliesOf(
+  licenses: ReadonlyArray<Extract<LabelPart, { kind: "license" }>>,
+): LicenseFamily[] {
+  const required = licenses
+    .filter(({ alternativeFamilies }) => alternativeFamilies === undefined)
+    .map(({ expression }) => expression);
+  const requiredLicense =
+    required.length === 0 ? null : combinePrecise(required, "exact").expression;
+  const offered = licenses
+    .filter(({ expression }) => requiredLicense === null || !covers(requiredLicense, expression))
+    .flatMap(({ alternativeFamilies = [] }) => alternativeFamilies);
+
+  return [...new Set(offered)].sort(compareCodeUnits);
+}
+
+/**
+ * Combine every KNOWN part the claims state into one finding: the precise expressions joined by
+ * AND, plus each imprecise family they do not cover. A bare `GPL` beside `GPL-3.0-only` states the
+ * same license less precisely. The result is the same for every claim order. Unrecognized parts are
+ * skipped; without a known part the result is UNKNOWN_FINDING itself.
+ */
+function combineKnown(parts: ReadonlyArray<LabelPart>): LicenseFinding {
+  const licenses = parts.filter((r) => r.kind === "license");
   const preciseExpressions = licenses.map((r) => r.expression);
   const confidence = licenses.some((r) => r.statedAs === "name") ? "named" : "exact";
+  const alternativeFamilies = alternativeFamiliesOf(licenses);
+  const offered = alternativeFamilies.length === 0 ? {} : { alternativeFamilies };
   const precise =
-    preciseExpressions.length === 0 ? undefined : combinePrecise(preciseExpressions, confidence);
+    preciseExpressions.length === 0
+      ? undefined
+      : { ...combinePrecise(preciseExpressions, confidence), ...offered };
   const expression = precise?.expression ?? null;
-  const families = familiesNamedBy(readings).filter(
+  const families = familiesNamedBy(parts).filter(
     (family) => expression === null || !coversFamily(expression, family),
   );
   const impreciseFamily = leadingFamily(families);
@@ -154,6 +181,7 @@ function combineKnown(readings: ReadonlyArray<LabelReading>): LicenseFinding {
     impreciseFamily,
     ...(families.length > 1 ? { impreciseFamilies: families } : {}),
     ...(expression !== null ? { preciseExpression: expression } : {}),
+    ...offered,
   };
 }
 

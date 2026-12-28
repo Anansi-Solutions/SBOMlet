@@ -574,8 +574,6 @@ describe("a comma or semicolon in a label", () => {
   );
 
   test.each([
-    "Intel, BSD",
-    "Intel; BSD",
     "MIT, License",
     "MIT, No Attribution",
     "Mozilla Public, License 2.0",
@@ -594,6 +592,13 @@ describe("a comma or semicolon in a label", () => {
     "BSD, 4.3RENO",
   ])("%p has a mark no listed name has there, so it is unknown", (label) => {
     expect(normalizeRaw(asRawLicense(label))).toEqual({ expression: null, source: "generator" });
+  });
+
+  test.each(["Intel, BSD", "Intel; BSD"])("%p is two names, not the listed Intel BSD", (label) => {
+    expect(normalizeRaw(asRawLicense(label)).combination).toEqual({
+      expression: canon("Intel"),
+      families: ["BSD"],
+    });
   });
 });
 

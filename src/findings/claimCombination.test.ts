@@ -249,6 +249,60 @@ describe("claims of one package - generated sets", () => {
   });
 });
 
+describe("a label that joins names - the same parts as separate claims", () => {
+  const SETS = [...LABEL_PAIRS, ...LABEL_TRIPLES].filter((set) =>
+    set.every((raw) => !UNKNOWN_LABELS.includes(raw)),
+  );
+  /** A choice inside a joined label says both that all apply and that one is chosen. */
+  const mixesConnectives = (set: readonly string[]): boolean =>
+    set.some((raw) => raw.includes(" OR "));
+
+  test.each([" and ", ", ", "/", "; ", " & "])("joined by %p", (by) => {
+    const joined = SETS.filter((set) => !mixesConnectives(set));
+
+    expect(joined.length).toBe(286);
+
+    for (const set of joined) {
+      for (const isOs of [false, true]) {
+        const separate = findingOf(
+          set.map((raw) => claim(raw)),
+          isOs,
+        );
+        const finding = findingOf([claim(set.join(by))], isOs);
+
+        expect(conjunctionOf(finding)).toEqual(conjunctionOf(separate));
+        expect(finding.elected).toBe(separate.elected);
+        expect(finding.impreciseFamily).toBe(separate.impreciseFamily);
+      }
+    }
+  });
+
+  test("joined by with", () => {
+    for (const [first, second] of LABEL_PAIRS) {
+      if ([first, second].some((raw) => raw!.includes(" ") || UNKNOWN_LABELS.includes(raw!))) {
+        continue;
+      }
+
+      expect(conjunctionOf(findingOf([claim(`${first} with ${second}`)]))).toEqual(
+        conjunctionOf(findingOf([claim(first!), claim(second!)])),
+      );
+    }
+  });
+
+  test("a family beside a choice is unrecognized, because the label mixes both connectives", () => {
+    const refused = SETS.filter(
+      (set) => mixesConnectives(set) && set.some((raw) => FAMILY_LABELS.some((f) => f === raw)),
+    );
+
+    expect(refused.length).toBeGreaterThan(0);
+
+    for (const set of refused) {
+      expect(findingOf([claim(set.join(" and "))]).confidence).toBe("none");
+      expect(conjunctionOf(findingOf([claim(set.join(" and "))])).expression).toBeNull();
+    }
+  });
+});
+
 describe("a clarification of a package with a precise license and a family", () => {
   const annotated = (
     claims: LicenseClaim[],
@@ -337,7 +391,112 @@ describe("a clarification of a package with a precise license and a family", () 
   });
 });
 
+describe("a family that a label offers as a choice", () => {
+  test("is kept beside the license, which stays the expression", () => {
+    const finding = findingOf([claim("MIT or BSD"), claim("ISC")]);
+
+    expect(widen(finding.expression)).toBe("ISC AND MIT");
+    expect(finding.alternativeFamilies).toEqual(["BSD"]);
+    expect(conjunctionOf(finding).families).toEqual([]);
+  });
+
+  test("is no alternative when another claim requires the license alone", () => {
+    const finding = findingOf([claim("MIT or BSD"), claim("MIT")]);
+
+    expect(widen(finding.expression)).toBe("MIT");
+    expect(finding.alternativeFamilies).toBeUndefined();
+  });
+
+  test("a family that another claim states still applies", () => {
+    const finding = findingOf([claim("MIT or BSD"), claim("GPL")]);
+
+    expect(conjunctionOf(finding).families).toEqual(["GPL"]);
+    expect(finding.alternativeFamilies).toEqual(["BSD"]);
+  });
+
+  test("stays beside a label that is not recognized", () => {
+    const finding = findingOf([claim("MIT or BSD"), claim("custom")]);
+
+    expect(finding.confidence).toBe("none");
+    expect(finding.alternativeFamilies).toEqual(["BSD"]);
+  });
+
+  test("a scan agrees with the license only, and a conflict names the alternative", () => {
+    const agreed = findingOf([claim("MIT or BSD"), scanned("MIT")]);
+    const { conflict } = findingOf([claim("MIT or BSD"), scanned("BSD-3-Clause")]);
+
+    expect(widen(agreed.expression)).toBe("MIT");
+    expect(agreed.conflict).toBeUndefined();
+    expect(conflict).toMatchObject({ disagreeing: ["MIT (imprecise alternative: BSD)"] });
+  });
+
+  test("an unrecorded one is accounted for by a license of the family", () => {
+    const beside = (expression: string): LicenseFinding =>
+      annotateFindings(modelOf(pkg("demo", "1.0.0", [claim("ISC"), claim("MIT or BSD")])), [
+        {
+          name: "demo",
+          detected: { registry: asRawLicense("ISC") },
+          expression: canon(expression),
+        },
+      ]).model.packages[0]!.finding!;
+
+    expect(beside("MIT").staleOverride).toBeUndefined();
+    expect(beside("BSD-3-Clause").staleOverride).toBeUndefined();
+    expect(beside("ISC").staleOverride?.unaccounted).toBe("MIT or BSD");
+  });
+});
+
+describe("a clarification that records a label joining a license and a family", () => {
+  const LABEL = "MIT and BSD";
+  const annotated = (recorded: string, expression: string): LicenseFinding =>
+    annotateFindings(modelOf(pkg("demo", "1.0.0", [claim(LABEL)])), [
+      {
+        name: "demo",
+        detected: { registry: asRawLicense(recorded) },
+        expression: canon(expression),
+      },
+    ]).model.packages[0]!.finding!;
+
+  test("matches the label as the source wrote it", () => {
+    const finding = annotated(LABEL, "BSD-3-Clause AND MIT");
+
+    expect(finding.staleOverride).toBeUndefined();
+    expect(widen(finding.expression)).toBe("BSD-3-Clause AND MIT");
+  });
+
+  test("that records only the family has to account for the license beside it", () => {
+    expect(annotated("BSD", "BSD-3-Clause AND MIT").staleOverride).toBeUndefined();
+    expect(annotated("BSD", "BSD-3-Clause").staleOverride?.unaccounted).toBe(LABEL);
+  });
+
+  test("that records another label is stale when it accounts for one part only", () => {
+    const beside = (expression: string): LicenseFinding =>
+      annotateFindings(modelOf(pkg("demo", "1.0.0", [claim("ISC"), claim("MIT and GPL")])), [
+        {
+          name: "demo",
+          detected: { registry: asRawLicense("ISC") },
+          expression: canon(expression),
+        },
+      ]).model.packages[0]!.finding!;
+
+    expect(beside("ISC AND MIT").staleOverride?.unaccounted).toBe("GPL");
+  });
+});
+
 describe("a source scan beside a mixed quick check", () => {
+  test("a scan of one part conflicts with the other part of a joined label", () => {
+    expect(findingOf([claim("MIT and BSD"), scanned("MIT")]).conflict).toEqual(
+      findingOf([claim("MIT"), claim("BSD"), scanned("MIT")]).conflict!,
+    );
+  });
+
+  test("a scan that joins a license and a family replaces nothing", () => {
+    const finding = findingOf([claim("MIT"), scanned("MIT and BSD")]);
+
+    expect(finding.conflict).toBeUndefined();
+    expect(conjunctionOf(finding).families).toEqual(["BSD"]);
+  });
+
   test("a precise scan that matches the family still conflicts with the other license", () => {
     const finding = findingOf([claim("MPL-2.0"), claim("GPL"), scanned("GPL-3.0-only")]);
 

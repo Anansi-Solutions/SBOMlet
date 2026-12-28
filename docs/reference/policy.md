@@ -191,6 +191,12 @@ you hold that licence, say so with a package-level
 [`[[compatible]]`](#compatible) entry. An expression with no known branch, or
 whose known branches are all denied, is handled by [`[unknown]`](#unknown).
 
+A licence label can offer a family the same way. `Apache 2.0 or BSD` is judged on
+`Apache-2.0`, and the reason names the alternative `BSD (imprecise)`. Unlike a
+reference, such a family is never judged instead: `SSPL-1.0 or BSD` fails as
+`default:source-available`, since nobody can say which BSD licence is offered. Record
+the choice with a [`[[clarify]]`](#clarify) entry once you know the licence.
+
 A reference that applies beside a copyleft licence, as in
 `GPL-3.0-only AND LicenseRef-Vendor`, gets the verdict it would get alone, unless
 a licence rule accepts the whole expression, and the more severe verdict decides.
@@ -304,7 +310,7 @@ fixed list. `comment` carries anything the list cannot.
 |-------|---------|---------------------|
 | `contradictory-claims-recorded` | The sources disagree irreconcilably and the expression is the reading you stand behind. The sanctioned fallback. | either source reports nothing; otherwise never — it becomes unnecessary instead, below |
 | `declared-more-complete` | The package's own metadata names licences the scan cannot see. The expression may state the exact licence of a family the metadata names without a version. | the declared claim names neither part of the expression nor its family, or requires a licence or a family the expression leaves out: `MIT` does not cover `MIT AND Apache-2.0`, but does cover `MIT OR Apache-2.0`; for `MIT` and `BSD License`, `MIT AND BSD-3-Clause` holds and `MIT` does not |
-| `dual-license-choice` | The package offers a choice of licences that a source read as all applying: the in-depth scan, or a declared label such as `MIT/Apache-2.0`. The expression restores the choice it offers, not the branch you took. | the scan's licences are not the recorded choice; the declared claim offers none of them; or the declared claim joins licences, or is the only one to state any, and they are not exactly the recorded ones |
+| `dual-license-choice` | The package offers a choice of licences that a source read as all applying: the in-depth scan, or a declared label such as `MIT/Apache-2.0`. The expression restores the choice it offers, not the branch you took. | the scan's licences are not the recorded choice; the declared claim offers none of them; or the declared claim joins licences, or is the only one to state any, and they are not exactly the recorded ones; a family that a label joins to other names counts as recorded when the choice offers a licence of it |
 | `license-not-found` | No source states a licence; the expression comes from evidence outside detection. | either source now states a licence |
 | `scan-found-additional-content` | The in-depth scan sees further licences that do govern content the package ships. | the scan reports nothing, or the expression no longer accounts for what it reads |
 | `scan-more-precise` | The in-depth scan resolves an under-specified declared label to the exact licence. | the scan reports nothing, or the expression no longer accounts for what it reads |
@@ -329,13 +335,15 @@ expression = "Apache-2.0 OR MIT"
 
 The package is then judged on the choice. When the declared label reads as a join of
 licences, the expression has to offer exactly those, each with its exception: one
-more or one fewer fails as `clarify:invalid[i]`. Without an in-depth scan, a label
+more or one fewer fails as `clarify:invalid[i]`. For a family in the join it has to
+offer a licence of that family: `MIT/Apache` is met by `Apache-2.0 OR MIT`, not by
+`ISC OR MIT`. Without an in-depth scan, a label
 that reads as a single licence fails too, because it joins nothing.
 
 A label the tool reads as unknown or only as a family states no precise licence, so
-a recorded choice has nothing to be compared with: `MIT/Apache` is unknown, because
-`Apache` names no version, and an entry recording it is accepted even with `ISC OR MIT`. Only the
-in-depth scan, if it reads licences, is then checked against the expression. Read
+a recorded choice has nothing to be compared with: `MIT/Custom License` is unknown, and
+an entry recording it is accepted even with `ISC OR MIT`. Only the in-depth scan, if it
+reads licences, is then checked against the expression. Read
 such a label yourself before you record a choice for it.
 
 A label that changes makes the entry stale. A `[[deny]]` entry

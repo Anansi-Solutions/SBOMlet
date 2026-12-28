@@ -167,6 +167,10 @@ copyleft, then the unrecognized labels, then a permissive family, then a
 (`target:internal-use`) is cited before an `AGPL` that passes too, so the hold
 stays listed.
 
+A family that a label offers as a choice, as in `Apache-2.0 or BSD`, is not one of
+these parts. The package is judged on the precise license, and the reason names the
+family as an alternative that cannot be assessed.
+
 A package of scope `os` is judged on what is known of its license. Its
 unrecognized labels are shown in the report and get no verdict.
 
@@ -322,7 +326,7 @@ surfacing it on the finding).
 
 ## Path index (verified end to end)
 
-The same 71 paths as
+The same 73 paths as
 [report-placement.md](./report-placement.md#path-index-verified-end-to-end),
 one row each, stating the Stage-1/Stage-2 outcome (scope, verdict status,
 rule) instead of the markdown destination — the two tables share one slug
@@ -345,6 +349,7 @@ tables are about slug coverage, not about every classification being unique.
 | `system-copyleft-accepted-by-policy` | apk GPL-2.0-only, accepted via a `[[compatible]]` entry | `os · ok · compatible[0]` |
 | `system-copyleft-accepted-not-precise` | five apk packages, each accepted via a `[[compatible]]` entry: GPL-2.0-only, `GPL-2.0-only OR LicenseRef-Commercial`, bare `GPL`, bare `LGPL`, bare `GPL` beside `LicenseRef-Vendor-Terms` | `os · ok · compatible[i]`, each package by its own entry |
 | `system-copyleft-summary-excludes-accepted` | one apk GPL-2.0-only package in two containers, accepted in one | `os · ok · compatible[0]` (the accepting container) and `os · warn · default:copyleft` (the other) |
+| `system-copyleft-family-alternative-keeps-row` | apk labelled `GPL-2.0-only or BSD` | `os · warn · default:copyleft` |
 | `system-copyleft-opaque-alternative-keeps-row` | apk `GPL-2.0-only OR LicenseRef-Commercial` | `os · warn · default:copyleft` |
 | `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | `os · warn · default:unknown` |
 | `system-copyleft-reference-leaf-keeps-row` | apk `GPL-2.0-only AND LicenseRef-Vendor-Firmware` in two containers, accepted via a `[[compatible]]` entry in one | `os · ok · compatible[0]` (the accepting container) and `os · warn · default:copyleft` (the other) |
@@ -370,6 +375,7 @@ tables are about slug coverage, not about every classification being unique.
 | `unrecognized-label-beside-family` | npm package that declares MIT, a bare `GPL` and a label the tool does not recognize | `app · warn · default:imprecise-copyleft` |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | `app · warn · default:unknown` |
 | `licenseref-beside-ignored-copyleft` | npm package that declares GPL-3.0-only and LicenseRef-Vendor, dev occurrence, `dev_dependencies = "ignore"` | `app · warn · default:unknown` |
+| `family-alternative-copyleft-fails` | npm package labelled `GPL-3.0-only or BSD`, no target | `app · fail · default:copyleft` |
 | `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | `app · fail · default:copyleft` |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | `app · fail · target:incompatible` then `app · ok · target:ok` |
 | `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | `app · ok · compatible[0]` |

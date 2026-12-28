@@ -59,7 +59,7 @@ interface CopyleftObligation {
   readonly licenses: ReadonlyArray<string>;
   /** The label of each family that could be copyleft. */
   readonly families: ReadonlyArray<string>;
-  /** True when no part of the license is a family known without a version. */
+  /** True when the license neither holds nor offers a family known without a version. */
   readonly isPrecise: boolean;
   /** True when the license requires a `LicenseRef-`, or offers one that is not denied. */
   readonly hasUnassessedReference: boolean;
@@ -82,7 +82,7 @@ function copyleftObligation(
   rankers: BranchRankers,
 ): CopyleftObligation | undefined {
   const assessment = assessPackage(entry, rankers);
-  const { copyleft, electedNode, impreciseFamilies } = assessment;
+  const { copyleft, electedNode, impreciseFamilies, alternativeFamilies } = assessment;
 
   if (carriesAgplObligation(assessment)) {
     return undefined;
@@ -100,7 +100,7 @@ function copyleftObligation(
   return {
     licenses: [...new Set(preciseLicenses)],
     families: familyLabels,
-    isPrecise: impreciseFamilies.length === 0,
+    isPrecise: impreciseFamilies.length + alternativeFamilies.length === 0,
     hasUnassessedReference: holdsUnassessedReference(assessment),
   };
 }
@@ -178,7 +178,7 @@ function summaryOf(
  *
  * A package with an unassessed reference is excluded: those terms may be the ones that matter, so
  * its warning needs reading on its own. So does the warning of a package with an imprecise family
- * beside its license, whose version is still to be settled.
+ * beside its license or offered instead of it, whose version is still to be settled.
  */
 export function systemCopyleftSummaries(
   model: CanonicalDependencies,

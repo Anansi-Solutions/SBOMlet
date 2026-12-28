@@ -27,6 +27,7 @@
 import {
   compareCodeUnits,
   type CanonicalDependencies,
+  type CanonicalLicense,
   type PackageEntry,
   type Verdict,
 } from "../model/dependencies";
@@ -54,6 +55,11 @@ function unrecognizedTokensOf(pkg: PackageEntry): readonly string[] {
   return pkg.finding?.unrecognizedTokens ?? [];
 }
 
+/** The SPDX expression that states the whole license, families offered beside it included. */
+function wholeExpressionOf({ finding }: PackageEntry): CanonicalLicense | null {
+  return finding?.alternativeFamilies === undefined ? (finding?.expression ?? null) : null;
+}
+
 /**
  * License dispatch, honoring licenseChoice's XOR (named entries, or exactly one expression entry):
  * a normalized expression, which is everything known of the license, emits the single expression
@@ -62,8 +68,10 @@ function unrecognizedTokensOf(pkg: PackageEntry): readonly string[] {
  * omitted.
  */
 function licensesOf(pkg: PackageEntry): CdxLicense[] | undefined {
-  if (pkg.finding !== undefined && pkg.finding.expression !== null) {
-    return [{ expression: pkg.finding.expression }];
+  const expression = wholeExpressionOf(pkg);
+
+  if (expression !== null) {
+    return [{ expression }];
   }
 
   const claimed = pkg.licenseClaims.map((claim) => claim.raw as string);
@@ -83,7 +91,7 @@ function licensesOf(pkg: PackageEntry): CdxLicense[] | undefined {
  * licenses key: one `licenses-tool:unrecognized-license` property per token.
  */
 function unrecognizedLicenseProperties(pkg: PackageEntry): CdxProperty[] {
-  if (pkg.finding === undefined || pkg.finding.expression === null) {
+  if (wholeExpressionOf(pkg) === null) {
     return [];
   }
 

@@ -4033,7 +4033,17 @@ describe("evaluate — a declared label that joins licences but means a choice",
   });
 
   test("a label that names no precise licence disproves no choice", () => {
-    expect(evaluateLabel("MIT/Apache", "MIT/Apache", "ISC OR MIT").rule).toBe("clarify[0]");
+    const label = "MIT/Custom License";
+
+    expect(evaluateLabel(label, label, "ISC OR MIT").rule).toBe("clarify[0]");
+  });
+
+  test.each([
+    ["Apache-2.0 OR MIT", "clarify[0]"],
+    ["ISC OR MIT", "clarify:invalid[0]"],
+    ["Apache-2.0 OR ISC OR MIT", "clarify:invalid[0]"],
+  ])("the family in MIT/Apache has to be offered: %p is %p", (expression, rule) => {
+    expect(evaluateLabel("MIT/Apache", "MIT/Apache", expression).rule).toBe(rule);
   });
 });
 
