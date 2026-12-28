@@ -129,7 +129,7 @@ name = "ca-certificates"
 as-dependency-of = ["self"]
 rationale = "license-reviewed"
 where = ["docker:examples/docker-scan/Dockerfile"]
-comment = "MPL-2.0 file-level copyleft, satisfied by shipping the files unmodified in the OS layer."
+comment = "MPL-2.0, file-level copyleft; shipped unmodified from the distribution, which publishes the source."
 
 [[compatible]]
 match = "package"
@@ -137,4 +137,4 @@ name = "ca-certificates-bundle"
 as-dependency-of = ["self"]
 rationale = "license-reviewed"
 where = ["docker:examples/docker-scan/Dockerfile"]
-comment = "MPL-2.0 file-level copyleft, satisfied by shipping the files unmodified in the OS layer."
+comment = "MPL-2.0, file-level copyleft; shipped unmodified from the distribution, which publishes the source."
