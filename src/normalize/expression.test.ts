@@ -161,7 +161,10 @@ describe("withoutLicenses", () => {
     ["(BUSL-1.1 AND MIT) OR Apache-2.0", "MIT OR Apache-2.0"],
     ["MIT AND Apache-2.0", "MIT AND Apache-2.0"],
   ])("%s still requires %s", (expression, rest) => {
-    const node = withoutLicenses(parse(expression) as ExpressionNode, new Set(["BUSL-1.1"]));
+    const node = withoutLicenses(
+      parse(expression) as ExpressionNode,
+      (leaf) => renderNode(leaf) === "BUSL-1.1",
+    );
 
     expect(node === undefined ? null : renderNode(node)).toBe(rest);
   });

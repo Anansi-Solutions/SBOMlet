@@ -536,6 +536,19 @@ describe("evaluate - an exemption for one of several required licenses", () => {
     );
   });
 
+  test.each(["BUSL-1.1 WITH Classpath-exception-2.0", "BUSL-1.1+"])(
+    "%s is the exempted license, not one beside it",
+    (license) => {
+      const reasonFor = (claim: string): string =>
+        runEngine([multiClaimSpec("demo", [claim], [PROJECT])], EXEMPT_BUSL).verdicts[0]!.reason;
+
+      expect(reasonFor(license)).toStartWith('source-available license "BUSL-1.1" is ALLOWED');
+      expect(reasonFor(`${license} AND GPL-3.0-only`)).toStartWith(
+        'strictest of "BUSL-1.1" (warn, allow_source_available[0]) and "GPL-3.0-only" (fail, default:copyleft): copyleft license "GPL-3.0-only" (from "GPL-3.0-only")',
+      );
+    },
+  );
+
   test("two exempted licenses leave nothing else to judge", () => {
     const exemptSspl = EXEMPT_BUSL.replace("BUSL-1.1", "SSPL-1.0");
     const { verdicts } = runEngine(

@@ -120,18 +120,17 @@ export interface ExemptionAwareDenyRules {
   readonly exemptedFirst: ReadonlyArray<IndexedDenyRule>;
 }
 
-/** The licenses the policy's `[[allow_source_available]]` entries name. */
-export function exemptedLicensesOf(policy: Policy): ReadonlySet<string> {
-  return new Set<string>(policy.allowSourceAvailable.map((entry) => entry.license));
+/** A test for the shipped defaults the policy's `[[allow_source_available]]` entries lift. */
+function exemptedDefaultTest(policy: Policy): (rule: IndexedDenyRule) => boolean {
+  const exempted = new Set<string>(policy.allowSourceAvailable.map((entry) => entry.license));
+
+  return ({ ruleId, rule }) =>
+    ruleId === BUILTIN_DENY_RULE_ID && rule.match === "license" && exempted.has(rule.pattern);
 }
 
 /** The effective deny rules split into those in force and those an exemption lifts. */
 export function exemptionAwareDenyRules(policy: Policy): ExemptionAwareDenyRules {
-  const exemptedLicenses = exemptedLicensesOf(policy);
-  const isExempted = (r: IndexedDenyRule): boolean =>
-    r.ruleId === BUILTIN_DENY_RULE_ID &&
-    r.rule.match === "license" &&
-    exemptedLicenses.has(r.rule.pattern);
+  const isExempted = exemptedDefaultTest(policy);
   const rules = effectiveDenyRules(policy);
 
   return {
@@ -160,6 +159,13 @@ function leafDenied(leaf: SpdxLicenseLeaf, allowlist: readonly SpdxLicenseLeaf[]
   return [leaf, asSpdxLicenseLeaf(baseLeafId(leaf))].some((form) =>
     satisfiesDenyAllowlist(form, allowlist),
   );
+}
+
+/** A test for the leaves an exemption settles, with or without an exception or `+`. */
+export function exemptedLeafTest(policy: Policy): (leaf: ExpressionNode) => boolean {
+  const allowlist = unionAllowlist(effectiveDenyRules(policy).filter(exemptedDefaultTest(policy)));
+
+  return (leaf) => leafDenied(asSpdxLicenseLeaf(renderNode(leaf)), allowlist);
 }
 
 /**

@@ -131,7 +131,7 @@ import { AGPL_IDS } from "./copyleft";
 import {
   branchRankers,
   denyRuleAmong,
-  exemptedLicensesOf,
+  exemptedLeafTest,
   exemptionAwareDenyRules,
   passedOverOpaqueBranches,
   withBestRankedBranches,
@@ -253,21 +253,21 @@ function besideExempted(assessment: Assessment, policy: Policy): Assessment | un
     return undefined;
   }
 
-  const exempted = exemptedLicensesOf(policy);
-  const required = withoutLicenses(electedNode, exempted);
+  const isExempted = exemptedLeafTest(policy);
+  const required = withoutLicenses(electedNode, isExempted);
 
   if (required === undefined) {
     return undefined;
   }
 
-  const whole = withoutLicenses(parseSpdx(expression) as ExpressionNode, exempted) ?? required;
+  const whole = withoutLicenses(parseSpdx(expression) as ExpressionNode, isExempted) ?? required;
 
   return {
     ...UNKNOWN_ASSESSMENT,
     expression: renderNode(whole),
     elected: renderNode(required),
     electedNode: required,
-    rawNode: withoutLicenses(rawNode, exempted) ?? required,
+    rawNode: withoutLicenses(rawNode, isExempted) ?? required,
     copyleft: isCopyleft(required),
   };
 }
