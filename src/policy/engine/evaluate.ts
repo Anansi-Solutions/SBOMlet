@@ -129,6 +129,7 @@ import { clarifyCitation, clarifyInvalidRuleId, type ClarifyRule } from "../sche
 import { ruleReason } from "../schema/diagnostics";
 import { AGPL_IDS } from "../../normalize/copyleft";
 import { COULD_BE_COPYLEFT_FAMILIES } from "../../normalize/family";
+import { matchesPackage, scopeCoversTarget } from "../../selectors/match";
 import { BUILTIN_DENY_RULE_ID } from "./builtinDenylist";
 import {
   branchRankers,
@@ -145,7 +146,6 @@ import {
 import { voidedCompatibleEntries, voidedEntryKey, type VoidedEntry } from "./chain";
 import { workspaceAbsorbs } from "./workspaceAbsorption";
 import { justificationValidity, type JustificationValidity } from "./justificationValidity";
-import { matchesPackage, scopeCoversTarget } from "./match";
 import { resolveTargetProfile } from "./target";
 import type {
   CompatibleLicenseRule,

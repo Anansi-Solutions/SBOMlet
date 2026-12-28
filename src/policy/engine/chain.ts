@@ -21,7 +21,7 @@ import {
   type TargetIdentity,
 } from "../../model/dependencies";
 import { SELF_PARENT } from "../schema/dependencyChain";
-import { matchesPackage, scopeCoversTarget } from "./match";
+import { matchesPackage, scopeCoversTarget } from "../../selectors/match";
 import type { CompatiblePackageRule } from "../schema/compatible";
 import type { Policy } from "../schema";
 

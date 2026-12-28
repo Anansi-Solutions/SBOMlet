@@ -11,7 +11,7 @@
 import { annotateFindings, observedSignalBySource } from "../../normalize/normalize";
 import { shadowedClarifications, type ShadowedClarification } from "../parse/clarificationsFile";
 import { justificationValidity } from "../engine/justificationValidity";
-import { matchesPackage, type PackageSelector } from "../engine/match";
+import { matchesPackage, type PackageSelector } from "../../selectors/match";
 import {
   staleDivergence,
   unnecessaryClarifyEntries,

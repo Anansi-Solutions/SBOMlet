@@ -32,7 +32,7 @@ import {
   type ScopeTaxonomy,
   type StaleOverride,
 } from "../model/dependencies";
-import { matchesPackage } from "../policy/engine/match";
+import { matchesPackage } from "../selectors/match";
 import { COULD_BE_COPYLEFT_FAMILIES, coversFamily, expressionInFamily } from "./family";
 import {
   canonicalizeExpression,

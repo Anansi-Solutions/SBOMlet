@@ -103,6 +103,7 @@ Source: `model/dependencies.ts`.
 | `src/merge/` | The [purl](./glossary.md#purl)-keyed [merge](./glossary.md#merge) of every collected document into one model. |
 | `src/enrich/` | The [enrichment](./glossary.md#enrichment-and-the-enrichment-cache) stage: filling unknown licences from PyPI/npm and persisting them to the committed cache. |
 | `src/normalize/` | [License-claim](./glossary.md#license-claim) → SPDX [normalization](./glossary.md#normalization) and SPDX expression parsing. |
+| `src/selectors/` | The package matcher: which packages and [occurrences](./glossary.md#occurrence) a policy entry covers, and the name-pattern syntax. |
 | `src/extract/` | Copyright-line extraction for the notices document. |
 | `src/policy/` | The policy engine: TOML parse and validation, [verdict](./glossary.md#verdict) evaluation, the deny list, copyleft families, shipped overrides. |
 | `src/render/` | The three pure renderers — `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_NOTICES.md`, and the [CycloneDX](./glossary.md#cyclonedx) export. |

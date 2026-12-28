@@ -138,7 +138,7 @@ Getting there meant untangling one genuine runtime cycle and several type-only
 ones. The runtime cycle used to couple `policy` and `normalize` into a single
 unit: `statedLicense` and `EVERYWHERE_SCOPE` were the value imports that closed
 the loop through the schema and the package matcher. Both now live in leaf
-modules — `EVERYWHERE_SCOPE` in `policy/schema/scope`, `statedLicense` in
+modules — `EVERYWHERE_SCOPE` in `selectors/match`, `statedLicense` in
 `policy/statedLicense` — that either side imports without importing the other.
 
 The rest were type-only: dependency-cruiser counts an `import type` as an edge

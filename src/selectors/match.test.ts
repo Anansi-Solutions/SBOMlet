@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { asDependencyName, asDependencyVersion } from "../../../test/brandTestSupport";
-import { JUSTIFICATION_VALUES } from "../schema/clarify";
-import { RATIONALE_VALUES } from "../schema/compatible";
+import { asDependencyName, asDependencyVersion } from "../../test/brandTestSupport";
+import { JUSTIFICATION_VALUES } from "../policy/schema/clarify";
+import { RATIONALE_VALUES } from "../policy/schema/compatible";
 import { matchesPackage, type PackageMatchTarget } from "./match";
 
 // One matcher decides, for every policy surface, whether an entry covers a
