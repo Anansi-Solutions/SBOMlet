@@ -952,16 +952,32 @@ function licensesCell(licenses: ReadonlyArray<LicenseCount>): string {
 
 /** Where the distribution of these packages publishes their source, or a dash when unknown. */
 function sourceCell(purls: ReadonlyArray<string>): string {
-  const sources = distributionSources(purls).map(({ label, address }) => `${label}: ${address}`);
+  const { sources, withoutAddress } = distributionSources(purls);
 
-  return sources.length === 0 ? "—" : escapeCell(sources.join(", "));
+  if (sources.length === 0) {
+    return "—";
+  }
+
+  const parts = sources.map(({ label, address }) => `${label}: ${address}`);
+
+  if (withoutAddress > 0) {
+    parts.push(`none known for ${withoutAddress}`);
+  }
+
+  return escapeCell(parts.join(", "));
 }
 
-/** The cells both system copyleft tables start with: container, classification, count, licenses. */
+/** The cells both system copyleft tables start with, up to the unrecognized label count. */
 function countedPackagesCells(row: SystemCopyleftSummary, policyView: PolicyView): string {
   const classification = containerClassification(row.target, policyView.developmentContainers);
 
-  return `${escapeCell(row.target)} | ${classification} | ${row.purls.length} | ${licensesCell(row.licenses)}`;
+  return [
+    escapeCell(row.target),
+    classification,
+    row.purls.length,
+    licensesCell(row.licenses),
+    row.unrecognizedLabels,
+  ].join(" | ");
 }
 
 /** The source duty of the counted packages: no lines unless one is under the GPL or LGPL. */
@@ -978,6 +994,10 @@ function sourceDutyLines(rows: ReadonlyArray<SystemCopyleftSummary>): string[] {
     : [];
 }
 
+/** What the counts and the Source column of both system copyleft tables leave open. */
+const SYSTEM_COPYLEFT_NOT_CHECKED =
+  "Not checked for these packages: whether your application code links a GPL system library, whether a system package was modified or rebuilt, and whether a system package comes from a repository other than the distribution's, in which case Source does not apply to it.";
+
 /** The system copyleft summary under Warnings, or no lines when no container has one. */
 function systemCopyleftSummaryLines(policyView: PolicyView): string[] {
   const summaries = policyView.systemCopyleftSummaries ?? [];
@@ -989,16 +1009,16 @@ function systemCopyleftSummaryLines(policyView: PolicyView): string[] {
   return [
     "**System copyleft summary**",
     "",
-    "| Container | Classification | System packages | Licenses | Source |",
-    "| --- | --- | --- | --- | --- |",
+    "| Container | Classification | System packages | Licenses | Unrecognized labels | Source |",
+    "| --- | --- | --- | --- | --- | --- |",
     ...summaries.map(
       (row) => `| ${countedPackagesCells(row, policyView)} | ${sourceCell(row.purls)} |`,
     ),
     "",
-    "One row per container: its system packages whose only finding is a `default:copyleft` warning, counted per license. A package under two of these licenses counts under each. Each package is listed in its container's System packages table.",
+    "One row per container: its system packages warned only by `default:copyleft`, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.",
     "",
     ...sourceDutyLines(summaries),
-    "Not checked for these packages: whether your application code links a GPL system library, whether a system package was modified or rebuilt, and whether a system package comes from a repository other than the distribution's, in which case Source does not apply to it.",
+    SYSTEM_COPYLEFT_NOT_CHECKED,
     "",
   ];
 }
@@ -1014,8 +1034,8 @@ function acceptedSystemCopyleftLines(policyView: PolicyView): string[] {
   return [
     "**System copyleft accepted by policy**",
     "",
-    "| Container | Classification | System packages | Licenses | Rationale | Source |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| Container | Classification | System packages | Licenses | Unrecognized labels | Rationale | Source |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
     ...accepted.map((row) => {
       const rationales = countedCell(
         row.rationales.map(({ rationale, packages }) => [rationale, packages]),
@@ -1024,9 +1044,11 @@ function acceptedSystemCopyleftLines(policyView: PolicyView): string[] {
       return `| ${countedPackagesCells(row, policyView)} | ${rationales} | ${sourceCell(row.purls)} |`;
     }),
     "",
-    "One row per container: its copyleft system packages that `[[compatible]]` entries of the policy file accept. They are not warnings.",
+    "One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.",
     "",
     ...sourceDutyLines(accepted),
+    SYSTEM_COPYLEFT_NOT_CHECKED,
+    "",
   ];
 }
 

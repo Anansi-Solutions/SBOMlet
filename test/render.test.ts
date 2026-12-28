@@ -4129,6 +4129,8 @@ describe("system copyleft tables", () => {
   const CONTAINER = "docker:img/Dockerfile";
   const DUTY =
     "If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.";
+  const NOT_CHECKED =
+    "Not checked for these packages: whether your application code links a GPL system library, whether a system package was modified or rebuilt, and whether a system package comes from a repository other than the distribution's, in which case Source does not apply to it.";
   const ACCEPTANCE = [
     "[[compatible]]",
     'match = "package"',
@@ -4151,15 +4153,15 @@ describe("system copyleft tables", () => {
         "",
         "**System copyleft summary**",
         "",
-        "| Container | Classification | System packages | Licenses | Source |",
-        "| --- | --- | --- | --- | --- |",
-        `| ${CONTAINER} | production | 1 | LGPL-2.1-or-later (1) | Ubuntu 24.04: https://launchpad.net/ubuntu |`,
+        "| Container | Classification | System packages | Licenses | Unrecognized labels | Source |",
+        "| --- | --- | --- | --- | --- | --- |",
+        `| ${CONTAINER} | production | 1 | LGPL-2.1-or-later (1) | 0 | Ubuntu 24.04: https://launchpad.net/ubuntu |`,
         "",
-        "One row per container: its system packages whose only finding is a `default:copyleft` warning, counted per license. A package under two of these licenses counts under each. Each package is listed in its container's System packages table.",
+        "One row per container: its system packages warned only by `default:copyleft`, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.",
         "",
         DUTY,
         "",
-        "Not checked for these packages: whether your application code links a GPL system library, whether a system package was modified or rebuilt, and whether a system package comes from a repository other than the distribution's, in which case Source does not apply to it.",
+        NOT_CHECKED,
         "",
         "_Non-blocking: 1 copyleft warning(s) (1 os-downgraded). Detailed under Warnings, 1 of them in the system copyleft summary._",
         "",
@@ -4174,13 +4176,15 @@ describe("system copyleft tables", () => {
         "",
         "**System copyleft accepted by policy**",
         "",
-        "| Container | Classification | System packages | Licenses | Rationale | Source |",
-        "| --- | --- | --- | --- | --- | --- |",
-        `| ${CONTAINER} | production | 1 | GPL-2.0-only (1) | os-package-unmodified (1) | Ubuntu 24.04: https://launchpad.net/ubuntu |`,
+        "| Container | Classification | System packages | Licenses | Unrecognized labels | Rationale | Source |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        `| ${CONTAINER} | production | 1 | GPL-2.0-only (1) | 0 | os-package-unmodified (1) | Ubuntu 24.04: https://launchpad.net/ubuntu |`,
         "",
-        "One row per container: its copyleft system packages that `[[compatible]]` entries of the policy file accept. They are not warnings.",
+        "One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.",
         "",
         DUTY,
+        "",
+        NOT_CHECKED,
         "",
         "## Containers",
       ].join("\n"),
@@ -4196,6 +4200,23 @@ describe("system copyleft tables", () => {
     }
 
     expect(renderTool("GPL-2.0-only WITH Classpath-exception-2.0", "")).toContain(DUTY);
+  });
+
+  test("Source says how many counted packages have no known address", () => {
+    const doc = renderRun(
+      [
+        ["pkg:deb/debian/bash@1.0.0?distro=debian-12", "bash"],
+        ["pkg:deb/debian/tar@1.0.0?distro=debian-12", "tar"],
+        ["pkg:rpm/fedora/sed@1.0.0?distro=fedora-41", "sed"],
+        ["pkg:deb/debian/grep@1.0.0", "grep"],
+        ["pkg:deb/other/gzip@1.0.0?distro=other-1", "gzip"],
+      ].map(([purl, name]) => osPkgSpec(purl!, name!, "GPL-3.0-or-later", [CONTAINER])),
+      "",
+    );
+
+    expect(doc).toContain(
+      "| GPL-3.0-or-later (5) | 0 | Debian 12: https://snapshot.debian.org/, none known for 3 |",
+    );
   });
 
   test("without the projections every warning keeps its own row", () => {

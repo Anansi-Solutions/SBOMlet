@@ -51,8 +51,12 @@ page states only where a package lands.
     them. With no `warn`, neither the sub-heading nor a table renders.
     - The **system copyleft summary** has one row per container. It counts a
       `default:copyleft` warning of a system package when the elected license
-      is precise, carries no AGPL leaf, and was not elected over an
-      alternative the tool cannot assess.
+      is precise, carries no AGPL leaf and no `LicenseRef-` or `DocumentRef-`
+      reference, and was not elected over an alternative the tool cannot
+      assess. A warning from any other rule, such as an
+      `[[allow_source_available]]` exemption, is not counted. A package whose
+      license statement also holds unrecognized labels is counted, and again
+      under Unrecognized labels.
     - Every other warning has its own row in the per-package table, which does
       not render when the summary counts them all.
 
@@ -98,7 +102,8 @@ page states only where a package lands.
   report never denies copyleft beside a copyleft warning.
   Any other package a `[[compatible]]` entry accepts rows nowhere but its
   inventory table: an application package, and a system package whose license
-  is imprecise or was elected over an alternative the tool cannot assess.
+  is imprecise, holds a license reference, or was elected over an alternative
+  the tool cannot assess.
 - **Target compatibility** — policy run only, and only rendered at all when at
   least one `target:internal-use` (status `ok`) verdict exists. It is a "held for internal
   use" bullet list, one bullet per such verdict — the usage profile takes the
@@ -196,7 +201,7 @@ helpers).
 
 ## Path index (verified end to end)
 
-The same 60 paths as
+The same 63 paths as
 [dependency-classification.md](./dependency-classification.md#path-index-verified-end-to-end),
 one row each, stating where the package lands in the markdown report instead
 of its Stage-1/Stage-2 outcome — the two tables share one slug set, verified
@@ -220,6 +225,9 @@ named where a package counts there instead.
 | `system-copyleft-summary-excludes-accepted` | one apk GPL-2.0-only package in two containers, accepted in one | System copyleft accepted by policy (the accepting container) + system copyleft summary (the other container) |
 | `system-copyleft-opaque-alternative-keeps-row` | apk `GPL-2.0-only OR LicenseRef-Commercial` | Warnings, the reason naming `LicenseRef-Commercial`; no system copyleft summary |
 | `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | Warnings; no system copyleft summary |
+| `system-copyleft-reference-leaf-keeps-row` | apk `GPL-2.0-only AND LicenseRef-Vendor-Firmware` in two containers, accepted via a `[[compatible]]` entry in one | Warnings, the License cell naming the reference (the other container); neither the system copyleft summary nor System copyleft accepted by policy + both containers' System packages tables |
+| `system-copyleft-unrecognized-labels-counted` | apk GPL-2.0-only package that also declares a label the tool does not recognize, beside a plain GPL-2.0-only one | system copyleft summary, both counted and one of them under Unrecognized labels; no Warnings row + that container's System packages table, where the License cell names the label |
+| `system-source-available-exemption-keeps-row` | apk SSPL-1.0, exempted via `[[allow_source_available]]` | Warnings; no system copyleft summary |
 | `system-agpl-escalates` | apk AGPL-3.0-only, `os_dependencies = "warn"` | Blocking (`default:agpl-container` — the warn knob cannot soften it) |
 | `system-agpl-accepted-notice` | same, accepted via `[[compatible]]` | accepted-AGPL notice in Copyleft and special notices; not Policy verdicts |
 | `system-agpl-imprecise-escalates` | imprecise bare-`AGPL` system package | Blocking AND Imprecise licenses (overlap by design) |

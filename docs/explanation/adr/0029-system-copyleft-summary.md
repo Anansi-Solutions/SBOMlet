@@ -37,9 +37,11 @@ Warnings, one row per container: how many packages, how many under each license,
 and where the distribution publishes the source. The source duty is stated once,
 under the table.
 
-A package is counted only when the shared text says everything about it. AGPL
-packages, packages offered under an alternative license the tool cannot assess,
-and packages with an unknown or imprecise license keep their own row.
+AGPL packages, packages whose license holds a reference the tool cannot assess,
+and packages with an unknown or imprecise license keep their own row. Packages
+that also declare unrecognized labels are counted, and a column says how many
+there are. They are common on Debian images, so a row each would bring the
+repetition back.
 
 Packages that the policy file accepts are not warnings, so they are not in that
 table. A second table of the same shape, under Copyleft and special notices,

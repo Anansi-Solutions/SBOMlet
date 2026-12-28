@@ -11,7 +11,7 @@ import {
   type TargetIdentity,
   type Verdict,
 } from "../../model/dependencies";
-import { copyleftLeafTexts, type ExpressionNode } from "../../normalize/expression";
+import { copyleftLeafTexts, hasRefLeaf, type ExpressionNode } from "../../normalize/expression";
 import { branchRankers } from "./deny";
 import { assessPackage, carriesAgplObligation, type Assessment } from "./evaluate";
 import type { Policy } from "../schema";
@@ -24,7 +24,7 @@ export interface LicenseCount {
   readonly packages: number;
 }
 
-/** One container's system packages whose only finding is a `default:copyleft` warning. */
+/** One container's system packages warned only by `default:copyleft`. */
 export interface SystemCopyleftSummary {
   /** The container's `docker:<source>` identity. */
   readonly target: TargetIdentity;
@@ -32,6 +32,8 @@ export interface SystemCopyleftSummary {
   readonly purls: ReadonlyArray<Purl>;
   /** Sorted by license. A package under two copyleft licenses counts under each. */
   readonly licenses: ReadonlyArray<LicenseCount>;
+  /** How many counted packages also declare a label that was not recognized as a license. */
+  readonly unrecognizedLabels: number;
 }
 
 /** How many of a container's packages were accepted for one rationale. */
@@ -46,18 +48,23 @@ export interface AcceptedSystemCopyleft extends SystemCopyleftSummary {
   readonly rationales: ReadonlyArray<RationaleCount>;
 }
 
-/** A copyleft system package at one container, with the verdict it got there. */
-interface SystemCopyleftOccurrence {
-  readonly purl: Purl;
+/** A system package the shared table text can describe. */
+interface RoutineCopyleftPackage {
   readonly electedNode: ExpressionNode;
+  readonly hasUnrecognizedLabel: boolean;
+}
+
+/** A copyleft system package at one container, with the verdict it got there. */
+interface SystemCopyleftOccurrence extends RoutineCopyleftPackage {
+  readonly purl: Purl;
   readonly verdict: Verdict;
 }
 
 /**
  * The elected license when it is a plain copyleft obligation, else undefined.
  *
- * AGPL is excluded because it has its own escalation and notice, and an expression with an
- * unassessable alternative because that alternative may be the license that applies.
+ * AGPL is excluded because it has its own escalation and notice. A `LicenseRef-` is excluded, as an
+ * alternative or as a part, because its terms are unknown and may be the ones that matter.
  */
 function routineCopyleftNode(assessment: Assessment): ExpressionNode | undefined {
   const { copyleft, electedNode, opaqueAlternatives } = assessment;
@@ -66,7 +73,7 @@ function routineCopyleftNode(assessment: Assessment): ExpressionNode | undefined
     return undefined;
   }
 
-  return carriesAgplObligation(assessment) ? undefined : electedNode;
+  return hasRefLeaf(electedNode) || carriesAgplObligation(assessment) ? undefined : electedNode;
 }
 
 /** The routine copyleft occurrences of system packages whose verdict `selects`, by container. */
@@ -77,29 +84,31 @@ function occurrencesByContainer(
   selects: (verdict: Verdict) => boolean,
 ): [TargetIdentity, SystemCopyleftOccurrence[]][] {
   const rankers = branchRankers(policy);
-  const nodeByPurl = new Map<Purl, ExpressionNode>();
+  const routineByPurl = new Map<Purl, RoutineCopyleftPackage>();
 
   for (const entry of model.packages) {
-    const node =
+    const electedNode =
       entry.scope === "os" ? routineCopyleftNode(assessPackage(entry, rankers)) : undefined;
 
-    if (node !== undefined) {
-      nodeByPurl.set(entry.purl, node);
+    if (electedNode !== undefined) {
+      const hasUnrecognizedLabel = (entry.finding?.unrecognizedTokens ?? []).length > 0;
+
+      routineByPurl.set(entry.purl, { electedNode, hasUnrecognizedLabel });
     }
   }
 
   const byContainer = new Map<TargetIdentity, SystemCopyleftOccurrence[]>();
 
   for (const verdict of verdicts) {
-    const electedNode = nodeByPurl.get(verdict.purl);
+    const routine = routineByPurl.get(verdict.purl);
 
-    if (electedNode === undefined || !selects(verdict)) {
+    if (routine === undefined || !selects(verdict)) {
       continue;
     }
 
     const occurrences = byContainer.get(verdict.occurrenceTarget) ?? [];
 
-    occurrences.push({ purl: verdict.purl, electedNode, verdict });
+    occurrences.push({ ...routine, purl: verdict.purl, verdict });
     byContainer.set(verdict.occurrenceTarget, occurrences);
   }
 
@@ -129,6 +138,8 @@ function summaryOf(
     target,
     purls: occurrences.map(({ purl }) => purl).sort(compareCodeUnits),
     licenses: tally(licenses).map(([license, packages]) => ({ license, packages })),
+    unrecognizedLabels: occurrences.filter(({ hasUnrecognizedLabel }) => hasUnrecognizedLabel)
+      .length,
   };
 }
 

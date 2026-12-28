@@ -37,11 +37,11 @@ Copyleft notice rules are configured in policy.toml.
 
 **System copyleft summary**
 
-| Container                      | Classification | System packages | Licenses                                    | Source                                  |
-| ------------------------------ | -------------- | --------------- | ------------------------------------------- | --------------------------------------- |
-| docker:services/api/Dockerfile | production     | 2               | GPL-3.0-or-later (1), LGPL-2.1-or-later (1) | Debian 12: https://snapshot.debian.org/ |
+| Container                      | Classification | System packages | Licenses                                    | Unrecognized labels | Source                                  |
+| ------------------------------ | -------------- | --------------- | ------------------------------------------- | ------------------- | --------------------------------------- |
+| docker:services/api/Dockerfile | production     | 2               | GPL-3.0-or-later (1), LGPL-2.1-or-later (1) | 0                   | Debian 12: https://snapshot.debian.org/ |
 
-One row per container: its system packages whose only finding is a `default:copyleft` warning, counted per license. A package under two of these licenses counts under each. Each package is listed in its container's System packages table.
+One row per container: its system packages warned only by `default:copyleft`, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.
 
 If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
 
@@ -58,13 +58,15 @@ A container system package's AGPL network-copyleft obligation was accepted by po
 
 **System copyleft accepted by policy**
 
-| Container                      | Classification | System packages | Licenses             | Rationale                 | Source                                  |
-| ------------------------------ | -------------- | --------------- | -------------------- | ------------------------- | --------------------------------------- |
-| docker:services/api/Dockerfile | production     | 1               | GPL-3.0-or-later (1) | os-package-unmodified (1) | Debian 12: https://snapshot.debian.org/ |
+| Container                      | Classification | System packages | Licenses             | Unrecognized labels | Rationale                 | Source                                  |
+| ------------------------------ | -------------- | --------------- | -------------------- | ------------------- | ------------------------- | --------------------------------------- |
+| docker:services/api/Dockerfile | production     | 1               | GPL-3.0-or-later (1) | 0                   | os-package-unmodified (1) | Debian 12: https://snapshot.debian.org/ |
 
-One row per container: its copyleft system packages that `[[compatible]]` entries of the policy file accept. They are not warnings.
+One row per container: its system packages under a precisely known copyleft license that `[[compatible]]` entries of the policy file accept. They are not warnings. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize.
 
 If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.
+
+Not checked for these packages: whether your application code links a GPL system library, whether a system package was modified or rebuilt, and whether a system package comes from a repository other than the distribution's, in which case Source does not apply to it.
 
 ## Imprecise licenses (review / disambiguate)
 

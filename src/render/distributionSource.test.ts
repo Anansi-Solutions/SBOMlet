@@ -4,7 +4,7 @@ import { distributionSources } from "./distributionSource";
 
 /** The rendered pointer of one purl: "label address", or undefined when it has none. */
 function sourceOf(purl: string): string | undefined {
-  const [source] = distributionSources([purl]);
+  const [source] = distributionSources([purl]).sources;
 
   return source === undefined ? undefined : `${source.label} ${source.address}`;
 }
@@ -65,7 +65,11 @@ describe("distributionSources", () => {
     ];
     const labels = ["Debian 13", "Ubuntu 24.04"];
 
-    expect(distributionSources(purls).map(({ label }) => label)).toEqual(labels);
-    expect(distributionSources([...purls].reverse()).map(({ label }) => label)).toEqual(labels);
+    for (const ordered of [purls, [...purls].reverse()]) {
+      const { sources, withoutAddress } = distributionSources(ordered);
+
+      expect(sources.map(({ label }) => label)).toEqual(labels);
+      expect(withoutAddress).toBe(1);
+    }
   });
 });

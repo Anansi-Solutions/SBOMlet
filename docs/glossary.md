@@ -321,7 +321,7 @@ current one.
 The table under Warnings with one row per container, counting the system
 packages whose [copyleft](#copyleft) licence `[os_dependencies]` left as a
 warning. It replaces one identical row per package. A package with something
-specific to read, such as an AGPL licence or an alternative the tool cannot
+specific to read, such as an AGPL licence or a licence reference the tool cannot
 assess, keeps its own row. See
 [output-format.md](reference/output-format.md#system-copyleft-summary).
 

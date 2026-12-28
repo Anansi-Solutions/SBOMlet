@@ -448,7 +448,7 @@ describe("containerReport — multi-container golden scenario", () => {
       }
 
       expect(squish(section(doc, "## Policy verdicts"))).toContain(
-        "| docker:services/api/Dockerfile | production | 2 | GPL-3.0-or-later (1), LGPL-2.1-or-later (1) | Debian 12: https://snapshot.debian.org/ |",
+        "| docker:services/api/Dockerfile | production | 2 | GPL-3.0-or-later (1), LGPL-2.1-or-later (1) | 0 | Debian 12: https://snapshot.debian.org/ |",
       );
     });
 

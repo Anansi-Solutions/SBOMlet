@@ -74,6 +74,9 @@ const PLACEMENT_PATHS = [
   "system-copyleft-summary-excludes-accepted",
   "system-copyleft-opaque-alternative-keeps-row",
   "system-os-downgraded-unknown-keeps-row",
+  "system-copyleft-reference-leaf-keeps-row",
+  "system-copyleft-unrecognized-labels-counted",
+  "system-source-available-exemption-keeps-row",
   "system-agpl-escalates",
   "system-agpl-accepted-notice",
   "system-agpl-imprecise-escalates",
@@ -232,6 +235,8 @@ interface ComponentSpec {
   license?: string;
   /** A free-text label, set on `license.name` (imprecise/ambiguous inputs). */
   licenseName?: string;
+  /** Free-text labels declared beside `license`. */
+  extraLabels?: ReadonlyArray<string>;
   /** The in-depth scan's answer, appended as a ScanCode claim after the merge. */
   intensive?: string;
   dev?: boolean;
@@ -240,7 +245,10 @@ interface ComponentSpec {
 function sbomComponent(spec: ComponentSpec): Record<string, unknown> {
   const licenses =
     spec.license !== undefined
-      ? [{ license: { id: spec.license } }]
+      ? [
+          { license: { id: spec.license } },
+          ...(spec.extraLabels ?? []).map((name) => ({ license: { name } })),
+        ]
       : spec.licenseName !== undefined
         ? [{ license: { name: spec.licenseName } }]
         : undefined;
@@ -861,8 +869,9 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       "default:copyleft",
     );
     assertPlacement(
-      rowsEqual(summaryRows(doc), [[PROD_CONTAINER, "production", "1", "GPL-2.0-only (1)", "—"]]) &&
-        !hasVerdictRow(doc, "Warnings", "gpl-tool"),
+      rowsEqual(summaryRows(doc), [
+        [PROD_CONTAINER, "production", "1", "GPL-2.0-only (1)", "0", "—"],
+      ]) && !hasVerdictRow(doc, "Warnings", "gpl-tool"),
       slug,
       "an os-downgraded copyleft warn counts in its container's system copyleft summary row and has no row of its own",
     );
@@ -993,8 +1002,8 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
 
     assertPlacement(
       rowsEqual(summaryRows(doc), [
-        [PROD_CONTAINER, "production", "2", "GPL-2.0-only (2), LGPL-2.1-or-later (1)", source],
-        [DEV_CONTAINER, "development", "1", "GPL-2.0-only (1)", source],
+        [PROD_CONTAINER, "production", "2", "GPL-2.0-only (2), LGPL-2.1-or-later (1)", "0", source],
+        [DEV_CONTAINER, "development", "1", "GPL-2.0-only (1)", "0", source],
       ]),
       slug,
       "each container has one summary row, the shared package counts in both, and a package under two licenses counts under each",
@@ -1046,6 +1055,7 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
           "production",
           "1",
           "GPL-2.0-only (1)",
+          "0",
           "os-package-unmodified (1)",
           "Alpine 3.22: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable",
         ],
@@ -1171,6 +1181,148 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       hasVerdictRow(doc, "Warnings", "unlabelled-tool") && summaryRows(doc).length === 0,
       slug,
       "an os-downgraded unknown license keeps its own Warnings row and never counts in the summary",
+    );
+  },
+
+  "system-copyleft-reference-leaf-keeps-row": () => {
+    const slug = "system-copyleft-reference-leaf-keeps-row";
+    const purl = asPurl("pkg:apk/alpine/firmware-tool@1.0.0");
+    const component = {
+      name: "firmware-tool",
+      purl,
+      license: "GPL-2.0-only AND LicenseRef-Vendor-Firmware",
+    };
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        { targetIdentity: PROD_CONTAINER, scope: "os", components: [component] },
+        { targetIdentity: OTHER_CONTAINER, scope: "os", components: [component] },
+      ],
+      [UNKNOWN_WARN, ...acceptedOsPackageLines("firmware-tool", OTHER_CONTAINER)].join("\n"),
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "default:copyleft",
+    );
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      OTHER_CONTAINER,
+      slug,
+      "os",
+      "ok",
+      "compatible[0]",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "firmware-tool").some(
+        (cells) => cells[4]?.includes("LicenseRef-Vendor-Firmware") && cells[5] === PROD_CONTAINER,
+      ) && summaryRows(doc).length === 0,
+      slug,
+      "a copyleft package whose license also requires an unassessed reference keeps its own Warnings row, whose License cell shows the reference, and never counts in the summary",
+    );
+    assertPlacement(
+      acceptedRows(doc).length === 0 &&
+        containerPartition(containerSubsection(doc, OTHER_CONTAINER)).system.includes(
+          "firmware-tool",
+        ),
+      slug,
+      "where a policy entry accepts it, it keeps its inventory row and never counts in the accepted table",
+    );
+  },
+
+  "system-copyleft-unrecognized-labels-counted": () => {
+    const slug = "system-copyleft-unrecognized-labels-counted";
+    const purl = asPurl("pkg:apk/alpine/labelled-tool@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [
+            {
+              name: "clean-tool",
+              purl: asPurl("pkg:apk/alpine/clean-tool@1.0.0"),
+              license: "GPL-2.0-only",
+            },
+            {
+              name: "labelled-tool",
+              purl,
+              license: "GPL-2.0-only",
+              extraLabels: ["Acme Research Terms"],
+            },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "default:copyleft",
+    );
+    assertPlacement(
+      rowsEqual(summaryRows(doc), [
+        [PROD_CONTAINER, "production", "2", "GPL-2.0-only (2)", "1", "—"],
+      ]) && !hasVerdictRow(doc, "Warnings", "labelled-tool"),
+      slug,
+      "both packages count in the summary row, whose Unrecognized labels cell counts the one with a label the tool did not recognize",
+    );
+    assertPlacement(
+      containerPartition(containerSubsection(doc, PROD_CONTAINER)).system.includes(
+        "GPL-2.0-only (+ Acme Research Terms)",
+      ),
+      slug,
+      "the label itself shows in the container's System packages table",
+    );
+  },
+
+  "system-source-available-exemption-keeps-row": () => {
+    const slug = "system-source-available-exemption-keeps-row";
+    const purl = asPurl("pkg:apk/alpine/sspl-daemon@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [{ name: "sspl-daemon", purl, license: "SSPL-1.0" }],
+        },
+      ],
+      [
+        UNKNOWN_WARN,
+        "[[allow_source_available]]",
+        'license = "SSPL-1.0"',
+        'reason = "internal use only"',
+        "",
+      ].join("\n"),
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "allow_source_available[0]",
+    );
+    assertPlacement(
+      hasVerdictRow(doc, "Warnings", "sspl-daemon") && summaryRows(doc).length === 0,
+      slug,
+      "a system package warned through a source-available exemption keeps its own Warnings row and never counts in the summary",
     );
   },
 

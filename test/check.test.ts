@@ -1615,11 +1615,11 @@ describe("the two-Dockerfile scenario end-to-end", () => {
     const source = "Alpine 3.23: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.23-stable";
 
     expect(warnings).toContain(
-      `| docker:b/Dockerfile | production | 1 | GPL-2.0-only (1) | ${source} |`,
+      `| docker:b/Dockerfile | production | 1 | GPL-2.0-only (1) | 0 | ${source} |`,
     );
     expect(warnings).not.toContain("docker:a/Dockerfile");
     expect(notices).toContain(
-      `| docker:a/Dockerfile | production | 1 | GPL-2.0-only (1) | os-package-unmodified (1) | ${source} |`,
+      `| docker:a/Dockerfile | production | 1 | GPL-2.0-only (1) | 0 | os-package-unmodified (1) | ${source} |`,
     );
     expect(notices).not.toContain("docker:b/Dockerfile");
     expect(md.includes("1 copyleft warning(s)")).toBe(true);

@@ -54,6 +54,12 @@ const NETWORK_FALSE_TARGET = [
   'distribution = "external"',
 ].join("\n");
 
+const SSPL_EXEMPTION = [
+  "[[allow_source_available]]",
+  'license = "SSPL-1.0"',
+  'reason = "internal use only"',
+].join("\n");
+
 describe("systemCopyleftSummaries", () => {
   test("one summary per container, sorted, a shared package in each", () => {
     const result = summaries([
@@ -102,6 +108,8 @@ describe("systemCopyleftSummaries", () => {
 
   test.each([
     ["an opaque alternative", "GPL-2.0-only OR LicenseRef-Commercial", ""],
+    ["a license reference beside the copyleft one", "GPL-2.0-only AND LicenseRef-Vendor", ""],
+    ["an exempted source-available license", "SSPL-1.0", SSPL_EXEMPTION],
     ["an unknown license", null, '[unknown]\nhandling = "fail"\n'],
     ["an imprecise family", "GPL", ""],
     ["an AGPL failure", "AGPL-3.0-only", ""],
@@ -119,6 +127,21 @@ describe("systemCopyleftSummaries", () => {
 
     expect(summaries([spec])).toEqual([]);
   });
+});
+
+test("both projections count the packages with a label the tool did not recognize", () => {
+  const specs = [
+    debPackage("clean", "GPL-2.0-only", [API]),
+    {
+      ...debPackage("labelled", null, [API]),
+      claims: ["GPL-2.0-only", "Acme Terms", "Other Terms"],
+    },
+  ];
+  const acceptance =
+    accepting("clean", "license-reviewed") + accepting("labelled", "license-reviewed");
+
+  expect(summaries(specs)[0]!.unrecognizedLabels).toBe(1);
+  expect(accepted(specs, acceptance)[0]!.unrecognizedLabels).toBe(1);
 });
 
 describe("acceptedSystemCopyleft", () => {
@@ -174,6 +197,7 @@ describe("acceptedSystemCopyleft", () => {
     ["a permissive license", "MIT"],
     ["an AGPL license", "AGPL-3.0-only"],
     ["an opaque alternative", "GPL-2.0-only OR LicenseRef-Commercial"],
+    ["a license reference beside the copyleft one", "GPL-2.0-only AND LicenseRef-Vendor"],
     ["an imprecise family", "GPL"],
   ])("an accepted package with %s is not listed", (_case, claim) => {
     const specs = [debPackage("tool", claim, [API])];
@@ -186,6 +210,21 @@ describe("acceptedSystemCopyleft", () => {
 
     expect(accepted(specs, "")).toEqual([]);
     expect(accepted(specs, '[os_dependencies]\nhandling = "ignore"\n')).toEqual([]);
+  });
+
+  test.each([
+    ["another rule's index", { rule: "denied[0]" }],
+    ["a voided entry", { rule: "compatible:voided[0]" }],
+    ["a failing verdict", { status: "fail" as const }],
+  ])("%s is not an acceptance", (_case, change) => {
+    const { model, policy, verdicts } = runEngine(
+      [debPackage("tool", "GPL-2.0-only", [API])],
+      accepting("tool", "license-reviewed"),
+    );
+    const changed = verdicts.map((verdict) => ({ ...verdict, ...change }));
+
+    expect(acceptedSystemCopyleft(model, policy, verdicts)).toHaveLength(1);
+    expect(acceptedSystemCopyleft(model, policy, changed)).toEqual([]);
   });
 
   test("an accepted application package is not listed", () => {

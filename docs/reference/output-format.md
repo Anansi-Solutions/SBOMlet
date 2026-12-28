@@ -310,6 +310,7 @@ one row per container instead:
 | Classification | `production` or `development`, as in the Containers index |
 | System packages | how many of its system packages are counted here |
 | Licenses | how many of them carry each copyleft SPDX id, an exception included; a package under two ids counts under each |
+| Unrecognized labels | how many of them also declare a label the tool did not recognize as a license; the System packages table shows it as `(+ <label>)` |
 | Source | where the distribution publishes the source of its packages, see below |
 
 The names are in the container's System packages table, and every package still
@@ -324,7 +325,12 @@ which keep a row is placement, normatively defined in
 | Debian | `https://snapshot.debian.org/` |
 | Ubuntu | `https://launchpad.net/ubuntu` |
 | Alpine | the release's branch of `https://gitlab.alpinelinux.org/alpine/aports`; the repository itself for an edge release |
-| any other, or none recorded | `—` |
+| any other, or none recorded | none |
+
+`—` means that no address is known for the distribution of any counted package:
+an RPM-based distribution, one the table does not list, or none recorded. When
+only some of the packages have no known address, the cell ends with their number,
+as in `Debian 12: https://snapshot.debian.org/, none known for 3`.
 
 The Alpine repository holds build recipes and patches. Each recipe names the
 upstream archive it builds from.
@@ -375,7 +381,10 @@ policy's acceptances can be audited. It has the columns of the
 the packages per [`rationale`](policy.md#compatible) of the entry that accepts
 them. An acceptance is not a warning, so nothing here is in the non-blocking
 summary. It does not remove the source duty either, so the same paragraph follows
-the table.
+the table, and so does the line on what is not checked. Only packages under a
+precisely known license are counted, on the same conditions as in the summary. An
+accepted package under a bare `GPL`, for example, is only in its container's
+System packages table.
 
 Which packages land in each part is placement, normatively defined in
 [report-placement.md](./report-placement.md#narrative-sections-verdict--or-finding-driven-deduped).

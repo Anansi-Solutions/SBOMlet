@@ -18,6 +18,14 @@ export interface DistributionSource {
   readonly address: string;
 }
 
+/** The published source of a set of packages. */
+export interface PackageSources {
+  /** The distinct distributions with a known address, sorted by label. */
+  readonly sources: ReadonlyArray<DistributionSource>;
+  /** How many of the packages have no known address. */
+  readonly withoutAddress: number;
+}
+
 const NUMERIC_RELEASE = /^\d{1,4}(?:\.\d{1,4}){0,2}$/;
 
 /** A distribution that publishes every release at one address. */
@@ -80,17 +88,22 @@ function distributionSource(purl: string): DistributionSource | undefined {
     : undefined;
 }
 
-/** The distinct distributions of these packages that have a known address, sorted by label. */
-export function distributionSources(purls: ReadonlyArray<string>): DistributionSource[] {
+/** Where the distributions of these packages publish their source. */
+export function distributionSources(purls: ReadonlyArray<string>): PackageSources {
   const byLabel = new Map<string, DistributionSource>();
+  let withoutAddress = 0;
 
   for (const purl of purls) {
     const source = distributionSource(purl);
 
-    if (source !== undefined) {
+    if (source === undefined) {
+      withoutAddress += 1;
+    } else {
       byLabel.set(source.label, source);
     }
   }
 
-  return [...byLabel.values()].sort((a, b) => compareCodeUnits(a.label, b.label));
+  const sources = [...byLabel.values()].sort((a, b) => compareCodeUnits(a.label, b.label));
+
+  return { sources, withoutAddress };
 }
