@@ -704,6 +704,18 @@ describe("evaluate - an exemption for one of several required licenses", () => {
     },
   );
 
+  test("every license the exemption does not name is still judged", () => {
+    const { verdicts } = runEngine(
+      [multiClaimSpec("demo", ["Elastic-2.0 AND EUPL-1.2"], [PROJECT])],
+      EXEMPT_BUSL.replace("BUSL-1.1", "Elastic-2.0"),
+    );
+
+    expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual(["fail", "default:copyleft"]);
+    expect(verdicts[0]!.reason).toStartWith(
+      'strictest of "Elastic-2.0" (warn, allow_source_available[0]) and "EUPL-1.2" (fail, default:copyleft): ',
+    );
+  });
+
   test("two exempted licenses leave nothing else to judge", () => {
     const exemptSspl = EXEMPT_BUSL.replace("BUSL-1.1", "SSPL-1.0");
     const { verdicts } = runEngine(
