@@ -364,14 +364,11 @@ export interface LicenseFinding {
    * sorted by {@link compareCodeUnits}). Genuinely-unknown and imprecise-family claims contribute
    * nothing (they carry no precise license to deny).
    *
-   * WHY: combineKnown elects an imprecise family / collapses to unknown BEFORE a precise
-   * non-copyleft DENIED member (BUSL-1.1, Elastic-2.0 - source-available, NOT copyleft) when an
-   * imprecise family token ("GPL") or an unknown token co-exists, so the combined `expression` is
-   * null/imprecise and the deny terminal - reading only the combined expression - never sees the
-   * denied member. The deny terminal also consults THIS set: if ANY observed precise expression is
-   * denied, deny fires regardless of how combine rendered the finding (precise / imprecise /
-   * unknown), in every scope. Deny stays terminal-0; this only changes what deny CAN SEE, never
-   * what combine renders.
+   * WHY: an unknown claim beside a precise DENIED one (BUSL-1.1, Elastic-2.0) makes the whole
+   * finding unknown, so the finding alone no longer holds the denied license. The deny terminal
+   * also consults THIS set: if ANY observed precise expression is denied, deny fires regardless of
+   * how the claims were combined (precise / imprecise / unknown), in every scope. Deny stays
+   * terminal-0; this only changes what deny CAN SEE, never what the finding states.
    *
    * Absent when no claim normalized to a precise expression (nothing to carry).
    */

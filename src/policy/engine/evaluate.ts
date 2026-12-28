@@ -211,7 +211,7 @@ export function assessPackage(entry: PackageEntry, rankers: BranchRankers): Asse
 }
 
 /** Assesses one expression; an unparseable one is unknown. */
-export function assessExpression(expression: string, rankers: BranchRankers): Assessment {
+function assessExpression(expression: string, rankers: BranchRankers): Assessment {
   try {
     const parsed = parseSpdx(expression) as ExpressionNode;
     const electedNode = elect(withBestRankedBranches(parsed, rankers.election));
@@ -873,8 +873,8 @@ function applyScopeDowngrades(
  *      electing over the union of license deny allowlists;
  *   2. the pre-override observedExpression - a denied observed license an
  *      override rewrote can never be licensed back in;
- *   3. every observed per-claim precise expression - a denied member combineKnown dropped via
- *      imprecise-family election / unknown collapse is still seen, in every scope.
+ *   3. every observed per-claim precise expression - a denied member of a finding that an unknown
+ *      claim made unknown is still seen, in every scope.
  * Checks 2–3 pass null as the name so they consult the license allowlist only (name-mode already
  * had its chance against entry.name in check 1) - a per-claim expression must never re-trigger a
  * name-mode rule. Defensive: a finding with no observed expressions simply skips check 3.
@@ -1455,8 +1455,9 @@ function strictestVerdict(parts: readonly PartVerdict[]): Verdict {
 }
 
 /**
- * The strictest of the precise part's verdict, when there is one, and one verdict per family. A
- * bare AGPL comes first, so its obligation is the one cited when the policy lets every part pass.
+ * The strictest of the precise part's verdict, when there is one, and one verdict per family. When
+ * two are equally severe, a bare AGPL decides, so its obligation is the one cited when the policy
+ * lets every part pass; then the precise part, then a family that could be copyleft.
  */
 function strictestPartVerdict(
   base: { purl: Purl; occurrenceTarget: TargetIdentity },
@@ -1467,16 +1468,20 @@ function strictestPartVerdict(
   policy: Policy,
 ): Verdict {
   const { expression, impreciseFamilies } = assessment;
-  const judged = (families: readonly LicenseFamily[]): PartVerdict[] =>
-    families.map((family) => ({
+  const judged = (isIncluded: (family: LicenseFamily) => boolean): PartVerdict[] =>
+    impreciseFamilies.filter(isIncluded).map((family) => ({
       part: impreciseFamilyLabel(family),
       verdict: impreciseVerdict(base, entry, occurrence, family, policy),
     }));
+  const isAgpl = (family: LicenseFamily): boolean => family === "AGPL";
+  const couldBeCopyleft = (family: LicenseFamily): boolean =>
+    COULD_BE_COPYLEFT_FAMILIES.has(family);
 
   return strictestVerdict([
-    ...judged(impreciseFamilies.filter((family) => family === "AGPL")),
+    ...judged(isAgpl),
     ...(precise === undefined ? [] : [{ part: `${expression}`, verdict: precise }]),
-    ...judged(impreciseFamilies.filter((family) => family !== "AGPL")),
+    ...judged((family) => couldBeCopyleft(family) && !isAgpl(family)),
+    ...judged((family) => !couldBeCopyleft(family)),
   ]);
 }
 
@@ -1632,11 +1637,9 @@ export function evaluate(
     // A denied observed license can never be licensed back in by any override (deny is terminal
     // over overrides).
     //
-    // Deny sees every observed claim: combineKnown elects an imprecise family, or collapses to
-    // unknown, before a precise non-copyleft denied member (BUSL-1.1, Elastic-2.0
-    // - source-available) when an imprecise family token or an unknown token co-exists, so the
-    // combined expression is null/imprecise and the two checks above never see the denied member.
-    // Deny therefore also consults the set of every observed per-claim precise expression
+    // Deny sees every observed claim: an unknown claim beside a denied one (BUSL-1.1, Elastic-2.0)
+    // makes the whole finding unknown, so the two checks above never see the denied member. Deny
+    // therefore also consults the set of every observed per-claim precise expression
     // (finding.observedExpressions): if any observed expression is denied, deny fires - regardless
     // of how combine rendered the finding (precise/imprecise/unknown), in every scope. Name-mode
     // (passed null here) is inert per observed expression - it already matched via entry.name

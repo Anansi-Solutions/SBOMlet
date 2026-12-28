@@ -6,6 +6,7 @@ import parse from "spdx-expression-parse";
 
 import { claim, pkg, osPkg, modelOf } from "../../test/normalizeTestSupport";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
+import { conjunctionOf, type LicenseClaim, type LicenseClaimKind } from "../model/dependencies";
 import { EXCLUDED_NAMES } from "./excludedLicenseNames";
 import { canonicalizeExpression } from "./expression";
 import { SPDX_LICENSE_NAMES } from "./spdxLicenseList";
@@ -18,7 +19,6 @@ import {
 } from "./normalize";
 import { CANONICAL_EXCEPTION_ID, DEPRECATED_IDS_KEPT } from "./spdxCasing";
 import { registeredExceptionTerms } from "./statedException";
-import type { LicenseClaim, LicenseClaimKind } from "../model/dependencies";
 
 // ---------------------------------------------------------------------------
 // normalizeRaw + annotateFindings (Task 3)
@@ -2042,15 +2042,13 @@ describe("annotateFindings — claim combination (Pitfalls 7-8)", () => {
 });
 
 // ===========================================================================
-// A copyleft signal — precise OR imprecise — must
-// DOMINATE a permissive sibling in findingFromClaims. The old "first imprecise
-// wins" short-circuit let an imprecise-permissive label discard a precise
-// copyleft id (C2) and let claim order between two imprecise families decide the
-// lane (W2). One combine rule closes both.
+// A copyleft signal — precise OR imprecise — must never be dropped for a
+// permissive sibling in findingFromClaims, whatever the claim order: the
+// finding keeps both.
 // ===========================================================================
 
 describe("findingFromClaims — copyleft dominates a permissive sibling (C2/W2)", () => {
-  test("C2: imprecise Apache + precise AGPL-3.0-only → AGPL preserved (copyleft, not imprecise)", () => {
+  test("C2: imprecise Apache + precise AGPL-3.0-only → both preserved", () => {
     const entry = pkg("mixed", "1.0.0", [
       claim("Apache", "name"),
       claim("AGPL-3.0-only", "spdx-id"),
@@ -2058,19 +2056,21 @@ describe("findingFromClaims — copyleft dominates a permissive sibling (C2/W2)"
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    // The precise copyleft must survive — not be discarded by the imprecise
-    // short-circuit and downgraded to a non-gating warn.
-    expect(widen(finding.expression)).toBe("AGPL-3.0-only");
-    expect(finding.confidence).not.toBe("imprecise");
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("AGPL-3.0-only"),
+      families: ["Apache"],
+    });
   });
 
-  test("C2: imprecise BSD + precise GPL-3.0-only → GPL preserved (copyleft)", () => {
+  test("C2: imprecise BSD + precise GPL-3.0-only → both preserved", () => {
     const entry = pkg("mixed", "1.0.0", [claim("BSD", "name"), claim("GPL-3.0-only", "spdx-id")]);
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    expect(widen(finding.expression)).toBe("GPL-3.0-only");
-    expect(finding.confidence).not.toBe("imprecise");
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("GPL-3.0-only"),
+      families: ["BSD"],
+    });
   });
 
   test("W2: two imprecise families, copyleft wins regardless of order — [BSD, GPL]", () => {

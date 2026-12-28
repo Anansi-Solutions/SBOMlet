@@ -77,10 +77,12 @@ const PLACEMENT_PATHS = [
   "system-os-downgraded-unknown-keeps-row",
   "system-copyleft-reference-leaf-keeps-row",
   "system-copyleft-unrecognized-labels-counted",
+  "system-copyleft-beside-family-keeps-row",
   "system-source-available-exemption-keeps-row",
   "system-agpl-escalates",
   "system-agpl-accepted-notice",
   "system-agpl-imprecise-escalates",
+  "system-agpl-beside-copyleft-escalates",
   "system-agpl-imprecise-accepted",
   "mixed-agpl-fail-and-accept",
   "app-copyleft-prod-container",
@@ -1357,6 +1359,78 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
       ),
       slug,
       "the label itself shows in the container's System packages table",
+    );
+  },
+
+  "system-copyleft-beside-family-keeps-row": () => {
+    const slug = "system-copyleft-beside-family-keeps-row";
+    const purl = asPurl("pkg:apk/alpine/two-license-tool@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [
+            { name: "two-license-tool", purl, license: "GPL-2.0-only", extraLabels: ["BSD"] },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "warn",
+      "default:copyleft",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", "two-license-tool").some(
+        (cells) => cells[4] === "GPL-2.0-only AND BSD (imprecise)",
+      ) &&
+        section(doc, "## Imprecise licenses").includes("two-license-tool") &&
+        summaryRows(doc).length === 0,
+      slug,
+      "a copyleft package with an imprecise family beside it keeps its own Warnings row and an Imprecise licenses row, and never counts in the summary",
+    );
+  },
+
+  "system-agpl-beside-copyleft-escalates": () => {
+    const slug = "system-agpl-beside-copyleft-escalates";
+    const purl = asPurl("pkg:apk/alpine/network-tool@1.0.0");
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: PROD_CONTAINER,
+          scope: "os",
+          components: [
+            { name: "network-tool", purl, license: "GPL-2.0-only", extraLabels: ["AGPL"] },
+          ],
+        },
+      ],
+      UNKNOWN_WARN,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      PROD_CONTAINER,
+      slug,
+      "os",
+      "fail",
+      "default:agpl-container",
+    );
+    assertPlacement(
+      verdictRows(doc, "Blocking", "network-tool").some(
+        (cells) => cells[7]?.includes("GPL-2.0-only") && cells[7].includes("AGPL (imprecise)"),
+      ) && section(doc, "## Imprecise licenses").includes("network-tool"),
+      slug,
+      "a bare AGPL beside a copyleft license fails in Blocking, whose reason names both, and rows in Imprecise licenses",
     );
   },
 

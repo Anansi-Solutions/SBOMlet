@@ -1,0 +1,214 @@
+import { describe, expect, test } from "bun:test";
+
+import parse from "spdx-expression-parse";
+
+import { widen, asRawLicense, canon } from "../../test/brandTestSupport";
+import { claim, modelOf, osPkg, pkg } from "../../test/normalizeTestSupport";
+import {
+  conjunctionOf,
+  type LicenseClaim,
+  type LicenseFamily,
+  type LicenseFinding,
+} from "../model/dependencies";
+import { leafIds, type ExpressionNode } from "./expression";
+import { annotateFindings, type ClarifyInput } from "./normalize";
+
+function ordersOf<T>(items: readonly T[]): T[][] {
+  return items.length <= 1
+    ? [[...items]]
+    : items.flatMap((item, index) =>
+        ordersOf(items.filter((_, other) => other !== index)).map((rest) => [item, ...rest]),
+      );
+}
+
+function findingOf(claims: readonly LicenseClaim[], isSystemPackage = false): LicenseFinding {
+  const entry = (isSystemPackage ? osPkg : pkg)("demo", "1.0.0", [...claims]);
+
+  return annotateFindings(modelOf(entry), []).model.packages[0]!.finding!;
+}
+
+const scanned = (raw: string): LicenseClaim => ({ ...claim(raw), source: "scancode" });
+
+describe("claims of one package - every part is kept, in every order", () => {
+  const ROWS: [string[], string | null, LicenseFamily[], LicenseFamily][] = [
+    [["MPL-2.0", "GPL"], "MPL-2.0", ["GPL"], "GPL"],
+    [["GPL-2.0-only", "AGPL"], "GPL-2.0-only", ["AGPL"], "AGPL"],
+    [["GPL", "AGPL"], null, ["AGPL", "GPL"], "AGPL"],
+    [["MIT", "BSD"], "MIT", ["BSD"], "BSD"],
+    [["GPL-3.0-only", "BSD"], "GPL-3.0-only", ["BSD"], "BSD"],
+    [["SSPL-1.0", "BSD"], "SSPL-1.0", ["BSD"], "BSD"],
+    [["Apache", "LGPL", "BSD"], null, ["Apache", "BSD", "LGPL"], "LGPL"],
+    [["MIT OR GPL-3.0-only", "BSD"], "GPL-3.0-only OR MIT", ["BSD"], "BSD"],
+  ];
+
+  test.each(ROWS)("%j", (raws, expression, families, leading) => {
+    for (const order of ordersOf(raws)) {
+      const finding = findingOf(order.map((raw) => claim(raw)));
+      const parts = conjunctionOf(finding);
+
+      expect(widen(parts.expression)).toBe(expression);
+      expect(parts.families).toEqual(families);
+      expect(finding.impreciseFamily).toBe(leading);
+      expect(finding.confidence).toBe("imprecise");
+      expect(finding.expression).toBeNull();
+    }
+  });
+});
+
+describe("claims of one package - generated sets", () => {
+  const PRECISE = ["MIT", "Apache-2.0", "MPL-2.0", "LGPL-2.1-only", "GPL-3.0-only", "SSPL-1.0"];
+  const FAMILIES: LicenseFamily[] = ["AGPL", "Apache", "BSD", "EUPL", "GPL", "LGPL"];
+  const UNKNOWN = ["custom-token-a", "custom-token-b"];
+  const POOL = [...PRECISE, ...FAMILIES, ...UNKNOWN];
+  const PAIRS = POOL.flatMap((a, i) => POOL.slice(i + 1).map((b) => [a, b]));
+  const TRIPLES = PAIRS.flatMap(([a, b]) =>
+    POOL.slice(POOL.indexOf(b!) + 1).map((c) => [a!, b!, c]),
+  );
+  const SETS = [...PAIRS, ...TRIPLES];
+
+  const leavesOf = (expression: string | null | undefined): string[] =>
+    expression ? leafIds(parse(expression) as ExpressionNode).ids.sort() : [];
+  const statedIn = (set: readonly string[], pool: readonly string[]): string[] =>
+    set.filter((raw) => pool.includes(raw)).sort();
+
+  test("the pool gives 91 pairs and 364 triples", () => {
+    expect([PAIRS.length, TRIPLES.length]).toEqual([91, 364]);
+  });
+
+  test.each([false, true])("the order never changes the finding (system package: %p)", (isOs) => {
+    for (const set of SETS) {
+      const [first, ...others] = ordersOf(set).map((order) =>
+        findingOf(
+          order.map((raw) => claim(raw)),
+          isOs,
+        ),
+      );
+
+      for (const other of others) {
+        expect(other).toEqual(first!);
+      }
+    }
+  });
+
+  test("a system package's finding holds exactly the parts its claims state", () => {
+    for (const set of SETS) {
+      const finding = findingOf(
+        set.map((raw) => claim(raw)),
+        true,
+      );
+      const { expression, families } = conjunctionOf(finding);
+      const known = set.some((raw) => !UNKNOWN.includes(raw));
+
+      expect(leavesOf(expression)).toEqual(statedIn(set, PRECISE));
+      expect([...families]).toEqual(statedIn(set, FAMILIES) as LicenseFamily[]);
+      expect([...(finding.unrecognizedTokens ?? [])]).toEqual(known ? statedIn(set, UNKNOWN) : []);
+    }
+  });
+
+  test("an application package's finding holds the same parts unless a claim is unknown", () => {
+    for (const set of SETS) {
+      const finding = findingOf(set.map((raw) => claim(raw)));
+      const { expression, families } = conjunctionOf(finding);
+
+      if (set.some((raw) => UNKNOWN.includes(raw))) {
+        expect(finding.confidence).toBe("none");
+        expect({ expression, families }).toEqual({ expression: null, families: [] });
+      } else {
+        expect(leavesOf(expression)).toEqual(statedIn(set, PRECISE));
+        expect([...families]).toEqual(statedIn(set, FAMILIES) as LicenseFamily[]);
+      }
+
+      expect((finding.observedExpressions ?? []).flatMap(leavesOf)).toEqual(statedIn(set, PRECISE));
+    }
+  });
+
+  test("an expression is the whole license: it parses, and no family stands beside it", () => {
+    for (const set of SETS) {
+      const finding = findingOf(
+        set.map((raw) => claim(raw)),
+        true,
+      );
+
+      if (finding.expression !== null) {
+        expect(() => parse(finding.expression!)).not.toThrow();
+        expect(conjunctionOf(finding).families).toEqual([]);
+      }
+    }
+  });
+});
+
+describe("a clarification of a package with a precise license and a family", () => {
+  const annotated = (
+    claims: LicenseClaim[],
+    detected: ClarifyInput["detected"],
+    expression: string,
+  ): LicenseFinding =>
+    annotateFindings(modelOf(pkg("demo", "1.0.0", claims)), [
+      { name: "demo", detected, expression: canon(expression) },
+    ]).model.packages[0]!.finding!;
+
+  test.each([
+    ["MPL-2.0", "GPL", "GPL-2.0-only AND MPL-2.0"],
+    ["BSD License", "GPL-3.0-only", "BSD-3-Clause AND GPL-3.0-only"],
+    ["MIT", "BSD License", "BSD-3-Clause AND MIT"],
+  ])("applies when it records both claims: %s and %s", (registry, intensive, expression) => {
+    const finding = annotated(
+      [claim(registry), scanned(intensive)],
+      { registry: asRawLicense(registry), intensive: asRawLicense(intensive) },
+      expression,
+    );
+
+    expect(finding.staleOverride).toBeUndefined();
+    expect(finding.conflict).toBeUndefined();
+    expect(widen(finding.expression)).toBe(expression);
+    expect(finding.source).toBe("override");
+  });
+
+  test.each([
+    ["MPL-2.0", "GPL"],
+    ["GPL-3.0-only", "BSD"],
+  ])("is stale when it records %s and misses %s", (recorded, missed) => {
+    const finding = annotated(
+      [claim(recorded), claim(missed)],
+      { registry: asRawLicense(recorded) },
+      recorded,
+    );
+
+    expect(finding.staleOverride?.unaccounted).toBe(asRawLicense(missed));
+    expect(conjunctionOf(finding).families).toEqual([missed as LicenseFamily]);
+  });
+
+  test("a rewritten precise part stays visible to the deny rules", () => {
+    const finding = annotated(
+      [claim("BUSL-1.1"), scanned("BSD")],
+      { registry: asRawLicense("BUSL-1.1"), intensive: asRawLicense("BSD") },
+      "MIT",
+    );
+
+    expect(finding.observedExpression).toBe(canon("BUSL-1.1"));
+  });
+});
+
+describe("a source scan beside a mixed quick check", () => {
+  test("a precise scan that matches the family still conflicts with the other license", () => {
+    const finding = findingOf([claim("MPL-2.0"), claim("GPL"), scanned("GPL-3.0-only")]);
+
+    expect(finding.conflict).toEqual({
+      kind: "scancode",
+      assessed: "GPL-3.0-only",
+      disagreeing: ["MPL-2.0"],
+    });
+  });
+
+  test("a scan that names only a family conflicts with a copyleft license outside it", () => {
+    expect(findingOf([claim("GPL-3.0-only"), scanned("Apache")]).conflict).toBeDefined();
+    expect(findingOf([claim("GPL-3.0-only"), scanned("GPL")]).conflict).toBeUndefined();
+  });
+
+  test("a scan that names only a family stands beside a permissive license", () => {
+    const finding = findingOf([claim("MIT"), scanned("BSD")]);
+
+    expect(finding.conflict).toBeUndefined();
+    expect(conjunctionOf(finding)).toEqual({ expression: canon("MIT"), families: ["BSD"] });
+  });
+});

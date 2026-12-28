@@ -19,6 +19,7 @@ import satisfies from "spdx-satisfies";
 import {
   asRawLicense,
   compareCodeUnits,
+  conjunctionOf,
   type CanonicalDependencies,
   type CanonicalLicense,
   type CrossImageClaimDivergence,
@@ -742,46 +743,36 @@ function findingFromClaims(
 }
 
 /**
- * Combine the KNOWN (normalizable + imprecise) signal of a result set into one finding, applying
- * copyleft dominance. Genuinely-unknown results (expression null AND not imprecise) are inert here
- * - they are filtered out of `preciseResults` and ignored by electImpreciseFamily - so this is safe
- * to call with a result set that still contains the os-partial surfaced tokens.
- *
- * A copyleft signal - precise OR imprecise - must dominate a permissive sibling, never be discarded
- * by a "first imprecise wins" short-circuit (which downgraded a hard copyleft gate to a non-gating
- * warn and made the could-be-copyleft lane claim-order-dependent):
- *   1. If a PRECISE copyleft id is present, AND-combine ALL precise claims into a copyleft finding
- *      (the precise copyleft survives; permissive imprecise siblings are dropped - they cannot
- *      weaken a known copyleft obligation).
- *   2. Else if any imprecise family is present, the finding is imprecise - preferring a
- *      COULD_BE_COPYLEFT family over a permissive one regardless of claim order, so the
- *      could-be-copyleft review lane is reached order-independently.
- *   3. Else AND-combine the (all-permissive) precise claims.
+ * Combine every KNOWN part of a result set into one finding: the precise expressions joined by AND,
+ * and every imprecise family beside them. The result is the same for every claim order.
+ * Genuinely-unknown results (expression null AND not imprecise) are skipped, so the set may still
+ * contain the tokens an os-scope partial surfaces.
  */
 function combineKnown(results: ReadonlyArray<NormalizeResult>): LicenseFinding {
   const preciseExpressions = results
     .map((r) => r.expression)
     .filter((expression): expression is CanonicalLicense => expression !== null);
+  const families = [...new Set(results.flatMap((r) => r.impreciseFamily ?? []))].sort(
+    compareCodeUnits,
+  );
   const confidence = results.some((r) => r.source === "named") ? "named" : "exact";
-  const hasPreciseCopyleft = preciseExpressions.some(expressionIsCopyleft);
+  const precise =
+    preciseExpressions.length === 0 ? undefined : combinePrecise(preciseExpressions, confidence);
+  const impreciseFamily = leadingFamily(families);
 
-  if (hasPreciseCopyleft) {
-    return combinePrecise(preciseExpressions, confidence);
+  if (impreciseFamily === undefined) {
+    return precise ?? UNKNOWN_FINDING;
   }
 
-  const impreciseFamily = electImpreciseFamily(results);
-
-  if (impreciseFamily !== undefined) {
-    return {
-      expression: null,
-      elected: null,
-      source: "generator",
-      confidence: "imprecise",
-      impreciseFamily,
-    };
-  }
-
-  return combinePrecise(preciseExpressions, confidence);
+  return {
+    expression: null,
+    elected: null,
+    source: "generator",
+    confidence: "imprecise",
+    impreciseFamily,
+    ...(families.length > 1 ? { impreciseFamilies: families } : {}),
+    ...(precise?.expression ? { preciseExpression: precise.expression } : {}),
+  };
 }
 
 /** True if a parseable SPDX expression elects a copyleft branch (defensive). */
@@ -793,28 +784,13 @@ function expressionIsCopyleft(expression: CanonicalLicense): boolean {
   }
 }
 
-/**
- * Pick the dominant imprecise family across results: a COULD_BE_COPYLEFT family (GPL/AGPL/LGPL)
- * wins over a permissive one regardless of claim order, so two conflicting imprecise families route
- * to the could-be-copyleft review lane deterministically. Returns undefined when no imprecise
- * family is present.
- */
-function electImpreciseFamily(results: ReadonlyArray<NormalizeResult>): LicenseFamily | undefined {
-  let permissive: LicenseFamily | undefined;
-
-  for (const r of results) {
-    if (r.imprecise !== true || r.impreciseFamily === undefined) {
-      continue;
-    }
-
-    if (COULD_BE_COPYLEFT_FAMILIES.has(r.impreciseFamily)) {
-      return r.impreciseFamily; // copyleft family dominates
-    }
-
-    permissive ??= r.impreciseFamily;
-  }
-
-  return permissive;
+/** The family that leads a finding: AGPL, else one that could be copyleft, else the first. */
+function leadingFamily(families: readonly LicenseFamily[]): LicenseFamily | undefined {
+  return (
+    families.find((family) => family === "AGPL") ??
+    families.find((family) => COULD_BE_COPYLEFT_FAMILIES.has(family)) ??
+    families[0]
+  );
 }
 
 /**
@@ -924,8 +900,8 @@ export interface ObservedSignal {
   /** Members the intensive source scan produced. */
   intensive: readonly RawLicense[];
   /**
-   * Every member, whichever lane produced it. Mixes the raw claim values with the derived
-   * impreciseFamily label; both are raw-domain tokens, compared case-insensitively.
+   * Every member, whichever lane produced it. Mixes the raw claim values with the derived imprecise
+   * family labels; both are raw-domain tokens, compared case-insensitively.
    */
   union: readonly RawLicense[];
 }
@@ -938,24 +914,26 @@ function rawSignalValues(claims: ReadonlyArray<LicenseClaim>): RawLicense[] {
     .map(asRawLicense);
 }
 
-/** True when this claim on its own normalizes to the family token the finding carries. */
+/** True when this claim on its own normalizes to the family token. */
 function yieldsFamily(claim: LicenseClaim, family: LicenseFamily): boolean {
   const result = normalizeRaw(claim.raw);
 
   return result.imprecise === true && result.impreciseFamily === family;
 }
 
-/** One lane's view: its own claims, plus the family token when a claim of that lane yields it. */
+/** One lane's view: its own claims, plus each family token a claim of that lane yields. */
 function laneSignal(
   claims: ReadonlyArray<LicenseClaim>,
   sources: ReadonlySet<LicenseClaimSource>,
-  family: LicenseFamily | undefined,
+  families: readonly LicenseFamily[],
 ): RawLicense[] {
   const lane = claims.filter((c) => sources.has(c.source));
   const signal = new Set(rawSignalValues(lane));
 
-  if (family !== undefined && lane.some((c) => yieldsFamily(c, family))) {
-    signal.add(asRawLicense(family));
+  for (const family of families) {
+    if (lane.some((c) => yieldsFamily(c, family))) {
+      signal.add(asRawLicense(family));
+    }
   }
 
   return [...signal];
@@ -963,7 +941,7 @@ function laneSignal(
 
 /**
  * The set of normalized raw claim strings (each claim's trimmed raw value) UNION the un-overridden
- * finding's impreciseFamily token, split by the lane that produced each member. Each recorded
+ * finding's imprecise family tokens, split by the lane that produced each member. Each recorded
  * detection is compared against the lane view that would produce it; the UNION carries the members
  * no lane owns, and is what the fail-closed guard sweeps.
  */
@@ -971,16 +949,12 @@ export function observedSignalBySource(
   claims: ReadonlyArray<LicenseClaim>,
   baseFinding: LicenseFinding,
 ): ObservedSignal {
-  const family = baseFinding.impreciseFamily;
-  const union = new Set(rawSignalValues(claims));
-
-  if (family !== undefined) {
-    union.add(asRawLicense(family));
-  }
+  const { families } = conjunctionOf(baseFinding);
+  const union = new Set([...rawSignalValues(claims), ...families.map(asRawLicense)]);
 
   return {
-    registry: laneSignal(claims, REGISTRY_CLAIM_SOURCES, family),
-    intensive: laneSignal(claims, INTENSIVE_CLAIM_SOURCES, family),
+    registry: laneSignal(claims, REGISTRY_CLAIM_SOURCES, families),
+    intensive: laneSignal(claims, INTENSIVE_CLAIM_SOURCES, families),
     union: [...union],
   };
 }
@@ -989,8 +963,8 @@ export function observedSignalBySource(
  * Every observed per-claim normalized PRECISE expression. Runs normalizeRaw over each claim and
  * collects the non-null precise results, deduped and sorted by compareCodeUnits. Genuinely-unknown
  * and imprecise-family claims contribute nothing (no precise license to deny). The deny terminal
- * consults this set so a denied member is seen even when combineKnown elects an imprecise family /
- * collapses to unknown and drops it from the combined expression. Empty → caller omits the field.
+ * consults this set so a denied member is seen even when an unknown claim makes the whole finding
+ * unknown. Empty → caller omits the field.
  */
 function observedExpressions(claims: ReadonlyArray<LicenseClaim>): readonly CanonicalLicense[] {
   const seen = new Set<CanonicalLicense>();
@@ -1051,13 +1025,14 @@ function signalMatchesCanonical(signal: ReadonlyArray<RawLicense>, recorded: Raw
  * account for makes the override stale. So does an IMPRECISE one whose family the entry never
  * recorded and the assertion is no part of: a bare `AGPL` appended beside a still-matching recorded
  * `MIT` names an obligation the assertion answers for nowhere, and sweeping past it is how an
- * appended copyleft gets absorbed. Recording the family is what tells the two apart - a recorded
- * `BSD` label upgraded by an assertion of `BSD-3-Clause` is the ordinary disambiguation, passed
- * over by the family check exactly as it is by the recorded-value check above. A member the
- * normalizer reads as no license AND no family - a proprietary/UNLICENSED marker, or any other
- * genuinely-unknown claim - is unaccounted too: it is not one of the recorded values, and it names
- * an obligation a permissive assertion answers for nowhere, so licensing it out would mask exactly
- * the kind of claim the base combiner poisons the whole finding to unknown on.
+ * appended copyleft gets absorbed. Recording the family, under any label that names it, is what
+ * tells the two apart - a recorded `BSD` label upgraded by an assertion of `BSD-3-Clause` is the
+ * ordinary disambiguation, passed over by the family check exactly as it is by the recorded-value
+ * check above. A member the normalizer reads as no license AND no family - a proprietary/UNLICENSED
+ * marker, or any other genuinely-unknown claim - is unaccounted too: it is not one of the recorded
+ * values, and it names an obligation a permissive assertion answers for nowhere, so licensing it
+ * out would mask exactly the kind of claim the base combiner poisons the whole finding to unknown
+ * on.
  */
 function unaccountedMember(
   signal: ReadonlyArray<RawLicense>,
@@ -1070,6 +1045,7 @@ function unaccountedMember(
   // raw side where folding belongs).
   const recordedCanonical = new Set(recorded.map((value) => canonicalizeExpression(value)));
   const recordedRaw = new Set(recorded.map(rawFold));
+  const recordedFamilies = new Set(recorded.map((value) => normalizeRaw(value).impreciseFamily));
   const isRecorded = (value: RawLicense): boolean =>
     recordedCanonical.has(canonicalizeExpression(value)) || recordedRaw.has(rawFold(value));
 
@@ -1091,7 +1067,7 @@ function unaccountedMember(
 
       // A family label is accounted only when the entry recorded that family or the assertion falls
       // within it; otherwise the appended family obligation is unaccounted.
-      if (!isRecorded(asRawLicense(family)) && !expressionInFamily(expression, family)) {
+      if (!recordedFamilies.has(family) && !expressionInFamily(expression, family)) {
         return member;
       }
 
@@ -1493,19 +1469,25 @@ function assessPrecise(
 }
 
 /**
- * The in-depth answer is IMPRECISE (a bare family): it never upgrades anything. A precise base
- * whose leaves are out-of-family is a conflict (fail closed - a disagreement in any direction is
- * surfaced); everything else stands unchanged, including an out-of-family imprecise base (nothing
- * precise on either side to weigh).
+ * The in-depth answer is IMPRECISE (a bare family): it never upgrades anything. A copyleft license
+ * the quick check states precisely is a conflict when it is out-of-family. Everything else stands
+ * unchanged: the family is already a part of the base finding and is judged there, including beside
+ * a permissive license.
  */
 function assessImprecise(family: LicenseFamily, base: LicenseFinding): LicenseFinding {
-  if (base.expression !== null && !expressionInFamily(base.expression, family)) {
+  const { expression } = conjunctionOf(base);
+
+  if (
+    expression !== null &&
+    expressionIsCopyleft(expression) &&
+    !expressionInFamily(expression, family)
+  ) {
     return {
       ...base,
       conflict: {
         kind: "scancode",
         assessed: family,
-        disagreeing: [base.expression],
+        disagreeing: [expression],
       },
     };
   }
@@ -1633,12 +1615,13 @@ export function annotateFindings(
     // override REWROTE it (overridden has a different expression than the un-overridden base). The
     // deny terminal in evaluate consults this so a denied observed license can never be licensed
     // back in.
+    const observedPart = conjunctionOf(base).expression;
     const rewroteExpression =
       overridden !== undefined &&
-      base.expression !== null &&
-      overridden.expression !== base.expression;
+      observedPart !== null &&
+      conjunctionOf(overridden).expression !== observedPart;
 
-    // Deny needs every observed claim, not only the combined expression combineKnown may collapse
+    // Deny needs every observed claim, also when an unknown one makes the whole finding unknown
     // - independent of observedExpression above; both feed deny.
     const observed = observedExpressions(entry.licenseClaims);
 
@@ -1646,7 +1629,7 @@ export function annotateFindings(
       ...entry,
       finding: {
         ...finding,
-        ...(rewroteExpression ? { observedExpression: base.expression! } : {}),
+        ...(rewroteExpression ? { observedExpression: observedPart } : {}),
         ...(observed.length > 0 ? { observedExpressions: observed } : {}),
       },
     };

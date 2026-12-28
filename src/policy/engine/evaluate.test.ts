@@ -2811,9 +2811,9 @@ describe("evaluate — deny sees EVERY observed claim (#1/#5/#11: lossy combine 
 
   // The load-bearing regressions, in BOTH app and os scope: a denied precise
   // member co-present with an imprecise family / custom token must still FAIL
-  // denied[i], even though combineKnown renders the finding imprecise/unknown.
+  // denied[i], whether the finding is imprecise or unknown.
   for (const scope of ["app", "os"] as const) {
-    test(`[BUSL-1.1, GPL] in ${scope} scope → fail denied[0] (imprecise-family combine hides BUSL)`, () => {
+    test(`[BUSL-1.1, GPL] in ${scope} scope → fail denied[0] (imprecise family co-present)`, () => {
       const { verdicts } = runEngine(
         [multiClaimSpec("busl-gpl", ["BUSL-1.1", "GPL"], ["backend"], scope)],
         denyBusl,

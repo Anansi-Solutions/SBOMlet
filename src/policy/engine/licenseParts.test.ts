@@ -4,8 +4,11 @@ import { mixedFinding } from "../../../test/mixedFindingSupport";
 import {
   licenseRuleFixture,
   makeModel,
+  multiClaimSpec,
+  osMultiSpec,
   osPkgSpec,
   pkgSpec,
+  runEngine,
   WITHOUT_DEPENDENCY_GRAPHS,
 } from "../../../test/policyTestSupport";
 import { parsePolicy } from "../parse/parse";
@@ -146,8 +149,8 @@ describe("evaluate - how the parts of one package are weighed", () => {
 
     expect(verdict.status).toBe("fail");
     expect(verdict.reason).toStartWith(
-      'strictest of "MPL-2.0" (ok, compatible[0]) and "BSD (imprecise)" (warn, default:imprecise) ' +
-        'and "GPL (imprecise)" (fail, default:imprecise-copyleft): imprecise license family "GPL"',
+      'strictest of "MPL-2.0" (ok, compatible[0]) and "GPL (imprecise)" (fail, default:imprecise-copyleft) ' +
+        'and "BSD (imprecise)" (warn, default:imprecise): imprecise license family "GPL"',
     );
   });
 
@@ -270,5 +273,47 @@ describe("system copyleft tables - a family beside a precise license", () => {
       { license: "GPL-2.0-only", packages: 1 },
       { license: "LGPL (imprecise)", packages: 1 },
     ]);
+  });
+});
+
+describe("evaluate - claims that state a precise license and a family", () => {
+  type Row = [
+    claims: [string, string],
+    place: "project" | "container",
+    policy: string,
+    status: Verdict["status"],
+    rule: string,
+  ];
+
+  const ROWS: Row[] = [
+    [
+      ["MPL-2.0", "GPL"],
+      "project",
+      licenseRuleFixture("MPL-2.0"),
+      "warn",
+      "default:imprecise-copyleft",
+    ],
+    [["GPL-2.0-only", "AGPL"], "container", "", "fail", "default:agpl-container"],
+    [["GPL", "AGPL"], "container", "", "fail", "default:agpl-container"],
+    [["MIT", "BSD"], "project", "", "warn", "default:imprecise"],
+    [["GPL-3.0-only", "BSD"], "project", "", "fail", "default:copyleft"],
+    [["SSPL-1.0", "BSD"], "project", "", "fail", "default:source-available"],
+  ];
+
+  test.each(ROWS)("%j in a %s", (claims, place, policy, status, rule) => {
+    const verdictOf = (order: string[]): Verdict => {
+      const spec =
+        place === "container"
+          ? osMultiSpec("demo", order)
+          : multiClaimSpec("demo", order, [PROJECT]);
+
+      return runEngine([spec], policy).verdicts[0]!;
+    };
+    const verdict = verdictOf(claims);
+
+    expect({ status: verdict.status, rule: verdict.rule }).toEqual({ status, rule });
+    expect(verdict.reason).toContain(claims[0]);
+    expect(verdict.reason).toContain(`${claims[1]} (imprecise)`);
+    expect(verdictOf([...claims].reverse())).toEqual(verdict);
   });
 });

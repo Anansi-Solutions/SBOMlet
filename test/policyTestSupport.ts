@@ -506,23 +506,12 @@ export const denyNameFixture = (pattern: string): string =>
   ].join("\n");
 
 // ===========================================================================
-// FINDINGS #1 + #5 + #11 (same root cause): deny must see EVERY observed
-// per-claim license, not just the lossy COMBINED finding expression.
-//
-// combineKnown (normalize.ts) elects an imprecise family BEFORE the precise
-// members when hasPreciseCopyleft is false, SILENTLY DROPPING a precise
-// non-copyleft DENIED member (BUSL-1.1, Elastic-2.0 — source-available,
-// NOT in COPYLEFT_IDS) when an imprecise family token ("GPL") co-exists:
-//   [BUSL-1.1, GPL] → combine elects family "GPL" → expression null →
-//   deny terminal (which reads the COMBINED expression) never sees BUSL-1.1
-//   → bypassed (warn, not fail).
-// Same gap via the all-or-nothing UNKNOWN collapse in gating (app) scope
-// (#11): [BUSL-1.1, <custom>] → unknown → deny can't match a null expression.
-//
-// FIX: the deny terminal evaluates against the SET of all observed per-claim
-// normalized precise licenses (finding.observedExpressions), not just the
-// single combined assessment.expression — so a denied member is seen
-// regardless of whether the combine renders precise/imprecise/unknown.
+// Deny must see EVERY observed per-claim license, not just the combined finding.
+// In gating (app) scope one unrecognized claim makes the whole finding unknown:
+//   [BUSL-1.1, <custom>] → unknown → a null expression no deny entry can match.
+// So the deny terminal evaluates the SET of all observed per-claim normalized
+// licenses (finding.observedExpressions), and a denied member is seen whether
+// the finding is precise, imprecise or unknown.
 // ===========================================================================
 
 /** A multi-claim spec (pkgSpec only takes one claim). */

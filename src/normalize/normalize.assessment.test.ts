@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { claim, pkg, osPkg, modelOf } from "../../test/normalizeTestSupport";
 import { asRawLicense, canon, widen } from "../../test/brandTestSupport";
 import {
+  conjunctionOf,
   asTargetIdentity,
   type LicenseClaim,
   type LicenseClaimKind,
@@ -117,7 +118,7 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     const finding = model.packages[0]!.finding!;
 
     expect(finding.confidence).toBe("imprecise");
-    expect(finding.impreciseFamily).toBe("BSD");
+    expect(finding.impreciseFamilies).toEqual(["Apache", "BSD"]);
     expect(finding.conflict).toBeUndefined();
   });
 
@@ -139,7 +140,7 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     });
   });
 
-  test("family edge (re-pinned, copyleft prefix guard): imprecise GPL family + scancode LGPL-2.1-only — C2 copyleft dominance still elects the precise LGPL base, AND the out-of-family disagreement is surfaced (LGPL vs GPL is a human question)", () => {
+  test("family edge (re-pinned, copyleft prefix guard): imprecise GPL family + scancode LGPL-2.1-only — the base keeps both the precise LGPL and the GPL family, AND the out-of-family disagreement is surfaced (LGPL vs GPL is a human question)", () => {
     const entry = pkg("imprecise-gpl-lgpl-pkg", "1.0.0", [
       claim("GPL", "name"),
       scancodeClaim("LGPL-2.1-only"),
@@ -147,13 +148,12 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    // C2 (combineKnown, untouched): a PRECISE copyleft claim dominates an
-    // imprecise sibling family regardless of source — the base finding is the
-    // genuinely-observed LGPL-2.1-only, never a fabricated bare-GPL guess.
-    // NEW under the assessment model: the GPL family member is out-of-family
-    // for the LGPL leaf (prefix boundary), so the disagreement is surfaced.
-    expect(widen(finding.expression)).toBe("LGPL-2.1-only");
-    expect(finding.confidence).toBe("exact");
+    // The GPL family is out-of-family for the LGPL leaf (prefix boundary), so
+    // the disagreement is surfaced on a base that keeps both.
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("LGPL-2.1-only"),
+      families: ["GPL"],
+    });
     expect(finding.conflict).toEqual({
       kind: "scancode",
       assessed: "LGPL-2.1-only",
@@ -304,8 +304,10 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    expect(widen(finding.expression)).toBe("GPL-3.0-only");
-    expect(finding.confidence).toBe("exact");
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("GPL-3.0-only"),
+      families: ["Apache"],
+    });
     expect(finding.conflict).toEqual({
       kind: "scancode",
       assessed: "Apache",
@@ -321,8 +323,10 @@ describe("annotateFindings — scancode senior assessment (the re-pinned fill ma
     const { model } = annotateFindings(modelOf(entry), []);
     const finding = model.packages[0]!.finding!;
 
-    expect(widen(finding.expression)).toBe("GPL-3.0-only");
-    expect(finding.confidence).toBe("exact");
+    expect(conjunctionOf(finding)).toEqual({
+      expression: canon("GPL-3.0-only"),
+      families: ["GPL"],
+    });
     expect(finding.conflict).toBeUndefined();
   });
 

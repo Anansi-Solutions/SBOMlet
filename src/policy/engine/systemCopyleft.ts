@@ -16,12 +16,7 @@ import {
 import { copyleftLeafTexts, hasRefLeaf } from "../../normalize/expression";
 import { COULD_BE_COPYLEFT_FAMILIES } from "./copyleftFamily";
 import { branchRankers, type BranchRankers } from "./deny";
-import {
-  assessExpression,
-  assessPackage,
-  carriesAgplObligation,
-  type Assessment,
-} from "./evaluate";
+import { assessPackage, carriesAgplObligation, type Assessment } from "./evaluate";
 import type { Policy } from "../schema";
 import type { Rationale } from "../schema/compatible";
 
@@ -101,18 +96,10 @@ function copyleftObligation(
     return undefined;
   }
 
-  const isPrecise = impreciseFamilies.length === 0;
-  // A reference beside a family can be missing from the precise part, so the observed set is read.
-  const observed = isPrecise ? [] : (entry.finding?.observedExpressions ?? []);
-
   return {
     licenses,
-    isPrecise,
-    hasUnassessedReference:
-      holdsUnassessedReference(assessment) ||
-      observed.some((expression) =>
-        holdsUnassessedReference(assessExpression(expression, rankers)),
-      ),
+    isPrecise: impreciseFamilies.length === 0,
+    hasUnassessedReference: holdsUnassessedReference(assessment),
   };
 }
 
