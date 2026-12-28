@@ -24,7 +24,7 @@ import {
   type RawLicense,
   type SpdxLicenseLeaf,
 } from "../model/dependencies";
-import { COPYLEFT_IDS } from "../policy/engine/copyleft";
+import { COPYLEFT_IDS } from "./copyleft";
 import {
   CANONICAL_EXCEPTION_ID,
   CANONICAL_LICENSE_ID,

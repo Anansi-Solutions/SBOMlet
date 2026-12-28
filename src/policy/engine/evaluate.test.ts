@@ -55,7 +55,8 @@ import {
   type Verdict,
 } from "../../model/dependencies";
 import { absorptionCell } from "../compat/classify";
-import { AGPL_IDS, COPYLEFT_IDS } from "./copyleft";
+import { AGPL_IDS, COPYLEFT_IDS } from "../../normalize/copyleft";
+import { COULD_BE_COPYLEFT_FAMILIES } from "../../normalize/family";
 import { denyRuleFor } from "./deny";
 import {
   acceptedContainerNotices,
@@ -64,7 +65,7 @@ import {
   unnecessaryClarifyEntries,
   unusedRuleIds,
 } from "./evaluate";
-import { AGPL_WORKSPACE_SECTION_13, COULD_BE_COPYLEFT_FAMILIES } from "./copyleftFamily";
+import { AGPL_WORKSPACE_SECTION_13 } from "./workspaceAbsorption";
 import type { Policy } from "../schema";
 
 describe("evaluate — a [[compatible]] entry covering a family of packages", () => {

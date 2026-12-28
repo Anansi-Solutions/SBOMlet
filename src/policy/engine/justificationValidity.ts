@@ -28,12 +28,8 @@ import {
   orLeaves,
   type ExpressionNode,
 } from "../../normalize/expression";
-import {
-  accountsFor,
-  coversFamily,
-  isInFamily,
-  type ObservedSignal,
-} from "../../normalize/normalize";
+import { coversFamily, isInFamily } from "../../normalize/family";
+import { accountsFor, type ObservedSignal } from "../../normalize/normalize";
 import { statedFamily, statedLicense } from "../statedLicense";
 import { JUSTIFICATION_LANES, type DetectedSource, type Justification } from "../schema/clarify";
 

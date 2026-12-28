@@ -21,10 +21,10 @@
  *
  * Family grouping: every id carries a reviewable family token; COPYLEFT_IDS is derived from it.
  * Workspace suppression does not read it - absorption is directional per license pair
- * (copyleftFamily.ts workspaceAbsorbs).
+ * (workspaceAbsorption.ts in the policy engine).
  */
 
-import { asSpdxLicenseLeaf, type SpdxLicenseLeaf } from "../../model/dependencies";
+import { asSpdxLicenseLeaf, type SpdxLicenseLeaf } from "../model/dependencies";
 
 /**
  * The closed vocabulary of COPYLEFT-GROUPING family tokens - the family each copyleft SPDX id is

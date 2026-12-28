@@ -127,8 +127,9 @@ import {
 } from "../compat";
 import { clarifyCitation, clarifyInvalidRuleId, type ClarifyRule } from "../schema/clarify";
 import { ruleReason } from "../schema/diagnostics";
+import { AGPL_IDS } from "../../normalize/copyleft";
+import { COULD_BE_COPYLEFT_FAMILIES } from "../../normalize/family";
 import { BUILTIN_DENY_RULE_ID } from "./builtinDenylist";
-import { AGPL_IDS } from "./copyleft";
 import {
   branchRankers,
   denyRuleAmong,
@@ -142,7 +143,7 @@ import {
   type IndexedDenyRule,
 } from "./deny";
 import { voidedCompatibleEntries, voidedEntryKey, type VoidedEntry } from "./chain";
-import { COULD_BE_COPYLEFT_FAMILIES, workspaceAbsorbs } from "./copyleftFamily";
+import { workspaceAbsorbs } from "./workspaceAbsorption";
 import { justificationValidity, type JustificationValidity } from "./justificationValidity";
 import { matchesPackage, scopeCoversTarget } from "./match";
 import { resolveTargetProfile } from "./target";

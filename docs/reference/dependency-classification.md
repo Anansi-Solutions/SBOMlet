@@ -297,7 +297,7 @@ Source: `src/policy/engine/evaluate.ts` (`verdictFor`, `targetVerdict`,
 `acceptedContainerNotices`), `src/policy/engine/systemCopyleft.ts`
 (`systemCopyleftSummaries`, `acceptedSystemCopyleft`),
 `src/policy/engine/target.ts` (`resolveTargetProfile`),
-`src/policy/compat/classify.ts` (`classifyExpression`), `src/policy/engine/copyleft.ts`
+`src/policy/compat/classify.ts` (`classifyExpression`), `src/normalize/copyleft.ts`
 (`AGPL_IDS`), `src/merge/merge.ts` (`crossImageClaimDivergence`, detecting the
 divergence), `src/normalize/normalize.ts` (`withCrossImageConflict`,
 surfacing it on the finding).

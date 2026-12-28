@@ -32,12 +32,11 @@ import {
   type ScopeTaxonomy,
   type StaleOverride,
 } from "../model/dependencies";
-import { COULD_BE_COPYLEFT_FAMILIES } from "../policy/engine/copyleftFamily";
 import { matchesPackage } from "../policy/engine/match";
+import { COULD_BE_COPYLEFT_FAMILIES, coversFamily, expressionInFamily } from "./family";
 import {
   canonicalizeExpression,
   elect,
-  everyAlternativeHolds,
   isCopyleft,
   leafIds,
   renderNode,
@@ -1338,43 +1337,6 @@ function resolveOverride(
   }
 
   return undefined;
-}
-
-/**
- * True when a precise license id belongs to an imprecise family (leaf === family, OR leaf starts
- * with `family + "-"` - e.g. family "BSD" matches leaf "BSD-3-Clause" but NEVER "0BSD", and family
- * "GPL" matches "GPL-3.0-only" but NEVER "LGPL-2.1-only": a bare character-prefix match without the
- * "-" boundary would wrongly accept an unrelated or a narrower/wider copyleft family).
- */
-export function isInFamily(id: string, family: LicenseFamily): boolean {
-  return id === family || id.startsWith(`${family}-`);
-}
-
-/**
- * True when every alternative the expression offers holds a license of the family. `MIT OR
- * GPL-2.0-only` does not cover GPL: electing MIT would leave out a license another claim states.
- */
-export function coversFamily(expression: CanonicalLicense, family: LicenseFamily): boolean {
-  try {
-    return everyAlternativeHolds(parse(expression) as ExpressionNode, (id) =>
-      isInFamily(id, family),
-    );
-  } catch {
-    return false; // unparseable: the family stays a part of its own
-  }
-}
-
-/**
- * True when a PRECISE SPDX expression's every leaf id is consistent with an imprecise family
- * ({@link isInFamily}); a single out-of-family leaf is enough to reject. An expression that does
- * not parse is treated as inconsistent, never as a crash or a silent pass.
- */
-function expressionInFamily(expression: string, family: LicenseFamily): boolean {
-  try {
-    return leafIds(parse(expression) as ExpressionNode).ids.every((id) => isInFamily(id, family));
-  } catch {
-    return false; // unparseable against the family check → fail closed
-  }
 }
 
 /**

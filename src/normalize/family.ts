@@ -1,6 +1,6 @@
 /**
- * The AUTHORITATIVE could-be-copyleft imprecise-family token set, and the workspace-suppression
- * absorption test ({@link workspaceAbsorbs}).
+ * The AUTHORITATIVE could-be-copyleft imprecise-family token set, and the tests of whether an SPDX
+ * id or expression belongs to an imprecise family.
  *
  * An imprecise finding carries a bare family TOKEN (the string "GPL", "BSD", "Apache" - see
  * normalize.ts AMBIGUOUS_FAMILY), never a parseable SPDX expression. To decide whether an imprecise
@@ -34,12 +34,10 @@
  * family (mirrors copyleft.ts's literal-reviewable-data idiom).
  */
 
-import {
-  asSpdxLicenseLeaf,
-  type LicenseFamily,
-  type SpdxLicenseLeaf,
-} from "../../model/dependencies";
-import { absorptionCell } from "../compat/classify";
+import parse from "spdx-expression-parse";
+
+import { everyAlternativeHolds, leafIds, type ExpressionNode } from "./expression";
+import type { CanonicalLicense, LicenseFamily } from "../model/dependencies";
 
 /** Bare imprecise family TOKENS that could carry a copyleft obligation. */
 export const COULD_BE_COPYLEFT_FAMILIES: ReadonlySet<LicenseFamily> = new Set([
@@ -50,40 +48,38 @@ export const COULD_BE_COPYLEFT_FAMILIES: ReadonlySet<LicenseFamily> = new Set([
 ]);
 
 /**
- * The OSADL `Check dependency` cells of the AGPL-3.0-only row that the GNU licences' own text
- * resolves: GPLv3 section 13 permits combining GPLv3 code with an AGPLv3 work, LGPLv3 is GPLv3 plus
- * permissions, and the remaining ids can be taken under GPLv3 (their "or later" clause, or LGPL-2.1
- * section 3).
+ * True when a precise license id belongs to an imprecise family (leaf === family, OR leaf starts
+ * with `family + "-"` - e.g. family "BSD" matches leaf "BSD-3-Clause" but NEVER "0BSD", and family
+ * "GPL" matches "GPL-3.0-only" but NEVER "LGPL-2.1-only": a bare character-prefix match without the
+ * "-" boundary would wrongly accept an unrelated or a narrower/wider copyleft family).
  */
-export const AGPL_WORKSPACE_SECTION_13: ReadonlySet<SpdxLicenseLeaf> = new Set(
-  [
-    "GPL-1.0-or-later",
-    "GPL-2.0-or-later",
-    "GPL-3.0-only",
-    "GPL-3.0-or-later",
-    "LGPL-2.1-only",
-    "LGPL-2.1-or-later",
-    "LGPL-3.0-only",
-    "LGPL-3.0-or-later",
-  ].map(asSpdxLicenseLeaf),
-);
+export function isInFamily(id: string, family: LicenseFamily): boolean {
+  return id === family || id.startsWith(`${family}-`);
+}
 
 /**
- * Whether a workspace distributed under `workspace` absorbs one copyleft leaf: the OSADL matrix
- * answers `Yes` or `Same`, or an AGPL-3.0-only workspace meets a `Check dependency` cell in {@link
- * AGPL_WORKSPACE_SECTION_13}. A workspace license or leaf the matrix does not cover, and every
- * `No`, is never absorbed.
+ * True when every alternative the expression offers holds a license of the family. `MIT OR
+ * GPL-2.0-only` does not cover GPL: electing MIT would leave out a license another claim states.
  */
-export function workspaceAbsorbs(workspace: string, leaf: SpdxLicenseLeaf): boolean {
-  const cell = absorptionCell(workspace, leaf);
-
-  if (cell === "Yes" || cell === "Same") {
-    return true;
+export function coversFamily(expression: CanonicalLicense, family: LicenseFamily): boolean {
+  try {
+    return everyAlternativeHolds(parse(expression) as ExpressionNode, (id) =>
+      isInFamily(id, family),
+    );
+  } catch {
+    return false; // unparseable: the family stays a part of its own
   }
+}
 
-  return (
-    cell === "Check dependency" &&
-    workspace === "AGPL-3.0-only" &&
-    AGPL_WORKSPACE_SECTION_13.has(leaf)
-  );
+/**
+ * True when a PRECISE SPDX expression's every leaf id is consistent with an imprecise family
+ * ({@link isInFamily}); a single out-of-family leaf is enough to reject. An expression that does
+ * not parse is treated as inconsistent, never as a crash or a silent pass.
+ */
+export function expressionInFamily(expression: string, family: LicenseFamily): boolean {
+  try {
+    return leafIds(parse(expression) as ExpressionNode).ids.every((id) => isInFamily(id, family));
+  } catch {
+    return false; // unparseable against the family check → fail closed
+  }
 }

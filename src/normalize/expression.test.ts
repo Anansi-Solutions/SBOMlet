@@ -5,9 +5,9 @@ import { describe, expect, test } from "bun:test";
 import parse from "spdx-expression-parse";
 import satisfies from "spdx-satisfies";
 
-import { COPYLEFT_IDS } from "../policy/engine/copyleft";
 import { denyRuleFor } from "../policy/engine/deny";
 import { asRawLicense, leaf, widen } from "../../test/brandTestSupport";
+import { COPYLEFT_IDS } from "./copyleft";
 import {
   andLeaves,
   canonicalizeExpression,

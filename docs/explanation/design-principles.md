@@ -232,7 +232,7 @@ builds the path has no traversal to defend; a fenced join carries residual risk
 that every future edit near the guard can weaken.
 
 Source: `normalize/normalize.ts` (`AMBIGUOUS_FAMILY`, `findingFromClaims`),
-`policy/engine/copyleftFamily.ts`, `collectors/terraform.ts`
+`normalize/family.ts`, `collectors/terraform.ts`
 (`absentModulesJsonShouldFail`), `collectors/dockerfile.ts` (`discoverDockerfiles`),
 `collectors/provenanceGraph.ts` (`reachableFromRoots`),
 `collectors/npmProvenance.ts`, `render/markdown.ts` (`whyCellOf`,
