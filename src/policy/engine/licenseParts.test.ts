@@ -496,6 +496,50 @@ describe("evaluate - an exemption for one of several required licenses", () => {
   });
 });
 
+describe("evaluate - a clarification that states the exact license of a family", () => {
+  const CLAIMS = [
+    { raw: "MIT", kind: "spdx-id", source: "generator" },
+    { raw: "BSD License", kind: "name", source: "registry" },
+  ] as const;
+
+  function verdictUnder(expression: string): Verdict {
+    const clarification = [
+      "[[clarify]]",
+      'name = "demo"',
+      'version = "1.0.0"',
+      'detected = { registry = "BSD License" }',
+      'justification = "declared-more-complete"',
+      `expression = "${expression}"`,
+    ].join("\n");
+    const policy = parsePolicy(clarification);
+    const model = makeModel([multiClaimSpec("demo", [], [PROJECT])]);
+
+    model.packages[0]!.licenseClaims = CLAIMS.map((claim) => ({
+      ...claim,
+      raw: asRawLicense(claim.raw),
+    }));
+
+    const annotated = annotateFindings(model, policy.clarify).model;
+
+    return evaluate(annotated, policy, WITHOUT_DEPENDENCY_GRAPHS)[0]!;
+  }
+
+  test("is accepted when it keeps every declared part", () => {
+    const verdict = verdictUnder("MIT AND BSD-3-Clause");
+
+    expect([verdict.status, verdict.rule]).toEqual(["ok", "clarify[0]"]);
+  });
+
+  test.each(["MIT", "MIT AND ISC"])(
+    "is invalid when it leaves the family out: %s",
+    (expression) => {
+      const verdict = verdictUnder(expression);
+
+      expect([verdict.status, verdict.rule]).toEqual(["fail", "clarify:invalid[0]"]);
+    },
+  );
+});
+
 describe("evaluate - generated claim sets", () => {
   /** One verdict per claim list, all judged in a single run, with the same package name in each. */
   function verdictsOf(claimLists: readonly string[][], place: string, policy: string): Verdict[] {

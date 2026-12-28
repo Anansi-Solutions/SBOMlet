@@ -1346,7 +1346,7 @@ function resolveOverride(
  * "GPL" matches "GPL-3.0-only" but NEVER "LGPL-2.1-only": a bare character-prefix match without the
  * "-" boundary would wrongly accept an unrelated or a narrower/wider copyleft family).
  */
-function isInFamily(id: string, family: LicenseFamily): boolean {
+export function isInFamily(id: string, family: LicenseFamily): boolean {
   return id === family || id.startsWith(`${family}-`);
 }
 
@@ -1354,7 +1354,7 @@ function isInFamily(id: string, family: LicenseFamily): boolean {
  * True when every alternative the expression offers holds a license of the family. `MIT OR
  * GPL-2.0-only` does not cover GPL: electing MIT would leave out a license another claim states.
  */
-function coversFamily(expression: CanonicalLicense, family: LicenseFamily): boolean {
+export function coversFamily(expression: CanonicalLicense, family: LicenseFamily): boolean {
   try {
     return everyAlternativeHolds(parse(expression) as ExpressionNode, (id) =>
       isInFamily(id, family),

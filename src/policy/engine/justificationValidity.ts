@@ -7,14 +7,20 @@
  * the evidence disproves fails the gate. One whose subject has simply gone away leaves the entry
  * unnecessary rather than wrong: that is a signal for the maintainer, never a failure.
  *
- * Every predicate reads the licences a lane's members resolve to, so a member carrying only a
- * family label ("BSD", "Dual License") weighs on nothing. A lane that stopped reporting what the
- * entry recorded is the staleness precondition's business, decided before any of this runs.
+ * Every predicate reads the licences a lane's members resolve to. A member naming no licence ("Dual
+ * License") weighs on nothing, and one naming only a family ("BSD") weighs only on an entry that
+ * adopts the declared claim. A lane that stopped reporting what the entry recorded is the staleness
+ * precondition's business, decided before any of this runs.
  */
 
 import parseSpdx from "spdx-expression-parse";
 
-import { asRawLicense, type CanonicalLicense, type RawLicense } from "../../model/dependencies";
+import {
+  asRawLicense,
+  type CanonicalLicense,
+  type LicenseFamily,
+  type RawLicense,
+} from "../../model/dependencies";
 import {
   andLeaves,
   canonicalizeExpression,
@@ -22,8 +28,13 @@ import {
   orLeaves,
   type ExpressionNode,
 } from "../../normalize/expression";
-import { accountsFor, type ObservedSignal } from "../../normalize/normalize";
-import { statedLicense } from "../statedLicense";
+import {
+  accountsFor,
+  coversFamily,
+  isInFamily,
+  type ObservedSignal,
+} from "../../normalize/normalize";
+import { statedFamily, statedLicense } from "../statedLicense";
 import { JUSTIFICATION_LANES, type DetectedSource, type Justification } from "../schema/clarify";
 
 /** What a validity check reads off an entry: its stated reason and the expression it records. */
@@ -71,6 +82,13 @@ function preciseMembers(lane: ReadonlyArray<RawLicense>): CanonicalLicense[] {
   return lane
     .map((member) => statedLicense(member))
     .filter((expression): expression is CanonicalLicense => expression !== null);
+}
+
+/** Every family a lane member names without a version, in lane order. */
+function familiesOf(lane: ReadonlyArray<RawLicense>): LicenseFamily[] {
+  const families = lane.map(statedFamily).filter((family) => family !== null);
+
+  return [...new Set(families)];
 }
 
 /** The SPDX leaf ids across some expressions; an unparseable one contributes none. */
@@ -240,34 +258,45 @@ function covers(expression: CanonicalLicense, claim: CanonicalLicense): boolean 
 }
 
 /**
- * The entry adopts the declared claim, which therefore has to still name every leaf it took. In
- * turn the expression has to cover the claim: a licence it leaves out is not the declared reading.
+ * The entry adopts the declared claim, which therefore has to still name every leaf it took, or the
+ * family that leaf belongs to. In turn the expression has to cover the claim: a licence or a family
+ * it leaves out is not the declared reading.
  */
 function declaredMoreComplete(
   rule: JustifiedExpression,
   signal: ObservedSignal,
 ): JustificationValidity {
   const claims = preciseMembers(signal.registry);
+  const families = familiesOf(signal.registry);
   const declared = leavesOf(claims);
 
-  if (declared.size === 0) {
+  if (declared.size === 0 && families.length === 0) {
     return OK;
   }
 
-  const dropped = [...leavesOf([rule.expression])].filter((id) => !declared.has(id));
+  const claimText = `the declared claim "${signal.registry.join(", ")}"`;
+  const dropped = [...leavesOf([rule.expression])].filter(
+    (id) => !declared.has(id) && !families.some((family) => isInFamily(id, family)),
+  );
 
   if (dropped.length > 0) {
+    return invalid(`${claimText} no longer names ${dropped.join(", ")}`, rule.justification);
+  }
+
+  if (!claims.every((claim) => covers(rule.expression, claim))) {
     return invalid(
-      `the declared claim "${signal.registry.join(", ")}" no longer names ${dropped.join(", ")}`,
+      `${claimText} requires more than the recorded "${rule.expression}"`,
       rule.justification,
     );
   }
 
-  return claims.every((claim) => covers(rule.expression, claim))
+  const leftOut = families.filter((family) => !coversFamily(rule.expression, family));
+
+  return leftOut.length === 0
     ? OK
     : invalid(
-        `the declared claim "${signal.registry.join(", ")}" requires more than the recorded ` +
-          `"${rule.expression}"`,
+        `${claimText} also states ${leftOut.join(", ")}, and the recorded "${rule.expression}" ` +
+          "does not require a licence of that family",
         rule.justification,
       );
 }
