@@ -29,8 +29,14 @@ const SEPARATORS = /(?:[\s\-_"'“”‘’]|(?<!\d)\.|\.(?!\d))+/g;
 /** Marks that can set two licenses apart: `MIT (CMU)` and `MIT; CMU` are not MIT-CMU. */
 const DIVIDERS = /[();:,]/g;
 
-/** A comma right before a version or grant, `GPL, version 2, or later`: no list, only a pause. */
-const PAUSE = new RegExp(`,(?=${VERSION_AHEAD.source}|[\\s-]*(?:${GRANT_WORDS.source}))`, "g");
+/**
+ * A comma that is only a pause: before a version or grant, `GPL, version 2, or later`, or before
+ * the word that joins two others, `Zlib, and Libpng License`.
+ */
+const PAUSE = new RegExp(
+  `,(?=${VERSION_AHEAD.source}|[\\s-]*(?:${GRANT_WORDS.source})|\\s+(?:and|or)\\s)`,
+  "g",
+);
 
 /** A comma among the words of {@link foldWithCommas}. */
 const COMMA_WORD = /(?:^| ),(?= |$)/g;
@@ -118,7 +124,7 @@ export function foldLicenseName(name: string): string {
 
 /**
  * True when `label` has the words of `listed`, and a comma only where `listed` has one, so
- * `Intel, BSD` is not the listed `Intel BSD`. A comma before a version or grant counts in neither.
+ * `Intel, BSD` is not the listed `Intel BSD`. A comma that is a pause counts in neither.
  */
 function isSpelledLike(label: string, listed: string): boolean {
   const listedWords = foldWithCommas(listed).split(" ");

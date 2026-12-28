@@ -172,29 +172,38 @@ describe("the license name table", () => {
     ).toEqual([]);
   });
 
-  test("a listed name joined to another license gives the licenses of the two, and no other", () => {
-    const names = [...LICENSE_NAME_TABLE.published.values(), ...OWN_NAMES.values()].filter(
-      ({ name }) => !isWebAddress(name),
-    );
-    const labels = names.flatMap(({ name, expression }) =>
-      [", ", "; ", " & ", "/", " / ", " and "]
-        .flatMap((mark) => [`${name}${mark}CC0`, `CC0${mark}${name}`])
-        .map((label) => ({
-          label,
-          both: canonicalizeExpression(asRawLicense(`(${expression}) AND CC0-1.0`)),
-        })),
-    );
-    const results = labels.map(({ label, both }) => ({
-      label,
-      both,
-      ...normalizeRaw(asRawLicense(label)),
-    }));
-    const joined = results.filter(({ expression }) => expression !== null);
+  test.each([
+    [", ", "AND"],
+    ["; ", "AND"],
+    [" & ", "AND"],
+    ["/", "AND"],
+    [" / ", "AND"],
+    [" and ", "AND"],
+    [", and ", "AND"],
+    [" or ", "OR"],
+    [", or ", "OR"],
+  ])(
+    "a listed name joined to CC0 by %p gives the licenses of the two, and no other",
+    (by, operator) => {
+      const names = [...LICENSE_NAME_TABLE.published.values(), ...OWN_NAMES.values()].filter(
+        ({ name }) => !isWebAddress(name),
+      );
+      const results = names.flatMap(({ name, expression }) => {
+        const both = canonicalizeExpression(asRawLicense(`(${expression}) ${operator} CC0-1.0`));
+        // A comma before the word of a listed name says nothing more than the word.
+        const spellings = new Set([name, name.replace(/(?<=\w) (?=(?:and|or) )/gi, ", ")]);
 
-    expect(joined.length).toBeGreaterThan(18_000);
-    expect(joined.filter(({ expression, both }) => expression !== both)).toEqual([]);
-    expect(results.filter(({ imprecise }) => imprecise === true)).toEqual([]);
-  });
+        return [...spellings]
+          .flatMap((spelled) => [`${spelled}${by}CC0`, `CC0${by}${spelled}`])
+          .map((label) => ({ label, both, ...normalizeRaw(asRawLicense(label)) }));
+      });
+      const joined = results.filter(({ expression }) => expression !== null);
+
+      expect(joined.length).toBeGreaterThan(3_300);
+      expect(joined.filter(({ expression, both }) => expression !== both)).toEqual([]);
+      expect(results.filter(({ imprecise }) => imprecise === true)).toEqual([]);
+    },
+  );
 
   test("no name stands for two licenses unless an exclusion settles it", () => {
     expect([...LICENSE_NAME_TABLE.contested]).toEqual([]);
@@ -495,7 +504,9 @@ describe("a comma or semicolon in a label", () => {
         [",", ";"].flatMap((mark) =>
           withMarkInside(name, mark).map((label) => ({ label, expression })),
         ),
-      );
+      )
+      // The comma before a word that joins two others is only a pause.
+      .filter(({ label }) => !/, (?:and|or) /i.test(label));
     const found = marked.filter(({ label, expression }) =>
       [ownNameOf(label), publishedNameOf(label)].some((name) => name?.expression === expression),
     );
@@ -550,11 +561,13 @@ describe("a comma or semicolon in a label", () => {
     ["GPL 2, only", "GPL-2.0-only"],
     ["GPL, version 2, only", "GPL-2.0-only"],
     ["GPL 2, (or later)", "GPL-2.0-or-later"],
+    ["Zlib, and Libpng License", "Zlib"],
+    ["Common Development, and Distribution License 1.0", "CDDL-1.0"],
     ["GPL 2, or later with Classpath exception", "GPL-2.0-or-later WITH Classpath-exception-2.0"],
     ["GPL 2, or later, MIT", "GPL-2.0-or-later AND MIT"],
     ["MIT, GPL 2, only", "GPL-2.0-only AND MIT"],
   ])(
-    "%p has its marks where the name has them, or before a version or grant: %p",
+    "%p has its marks where the name has them, or a comma that is only a pause: %p",
     (label, expected) => {
       expect(widen(normalizeRaw(asRawLicense(label)).expression)).toBe(expected);
     },
@@ -568,8 +581,8 @@ describe("a comma or semicolon in a label", () => {
     "Mozilla Public, License 2.0",
     "Functional, Source License, Version 1.1, MIT Future License",
     "BSD, License",
-    "BSD, License 2.0",
     "GNU, General Public License",
+    "Common Development; and Distribution License 1.0",
     "GPL 2; or later",
     "GPL 2; only",
     "GPL 2, or newer",

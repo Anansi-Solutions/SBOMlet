@@ -48,6 +48,7 @@ import { isWebAddress, licenseAtAddress, licensePageOfLegalCode } from "./licens
 import { type LicenseMention, mentionFinder, wordsOf } from "./licenseMentions";
 import {
   excludedNameOf,
+  foldLicenseName,
   foldWithCommas,
   isHedgedName,
   ownNameOf,
@@ -160,7 +161,7 @@ const BSD_WITH_NUMBER = /^bsd(?: license)? (?:(\() )?\d+(?:\.\d+)*(?: \))?$/;
  * 3-clause license. The bare number of `BSD 2` is one.
  */
 function statesBsdVersion(label: string): boolean {
-  const [numbered, parenthesis] = BSD_WITH_NUMBER.exec(foldWithCommas(label)) ?? [];
+  const [numbered, parenthesis] = BSD_WITH_NUMBER.exec(foldLicenseName(label)) ?? [];
 
   return numbered !== undefined && (parenthesis !== undefined || /v|\.\d/i.test(label));
 }
