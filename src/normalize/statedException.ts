@@ -41,6 +41,18 @@ export function holdsListMark(phrase: string): boolean {
   return LIST_MARK.test(phrase);
 }
 
+/**
+ * A version set off from the exception before it, and nothing after: `Exception, version 2.0`,
+ * `Exception (v2.0)`, `Exception v. 2.0`.
+ */
+const SET_OFF_VERSION =
+  /(?<=\bexceptions?) ?(?:,? ?(?:version|v\.?)? ?(\d+(?:\.\d+)*)|\( ?(?:version|v\.?)? ?(\d+(?:\.\d+)*) ?\))$/i;
+
+/** True when `phrase` is exactly a registered exception id, in any case. */
+export function isExceptionId(phrase: string): boolean {
+  return CANONICAL_EXCEPTION_ID.has(phrase.toLowerCase());
+}
+
 /** A version token without its `v` and trailing `.0` (`v2.0` is 2), or undefined for a word. */
 function versionOf(token: string): string | undefined {
   const version = VERSION_TOKEN.exec(token)?.[1];
@@ -114,14 +126,18 @@ function phraseKey(phrase: string): string {
 /**
  * The one registered exception id whose name `phrase` is, or undefined when it is none or could be
  * several: an unversioned GCC exception is neither GCC-exception-2.0 nor GCC-exception-3.1. The
- * words must stand in the order of the name with no others among them, but for a leading `GNU`.
+ * words must stand in the order of the name with no others among them, but for a leading `GNU`. An
+ * exact id names itself.
  */
 export function registeredExceptionNamedBy(phrase: string): string | undefined {
-  if (holdsListMark(phrase)) {
-    return undefined;
+  const exact = CANONICAL_EXCEPTION_ID.get(phrase.toLowerCase());
+  const plain = phrase.replace(/\s+/g, " ").replace(SET_OFF_VERSION, " $1$2");
+
+  if (exact !== undefined || holdsListMark(plain)) {
+    return exact;
   }
 
-  const key = phraseKey(phrase);
+  const key = phraseKey(plain);
   const [id, ...others] =
     IDS_BY_PHRASE.get(key) ?? IDS_BY_PHRASE.get(key.replace(/^gnu /, "")) ?? [];
 

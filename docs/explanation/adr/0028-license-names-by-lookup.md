@@ -80,18 +80,24 @@ they stand for two.
 
 An exception after "with" is attached to its license only when the text is the
 name of one registered exception, its words in their order and no others among
-them. A leading "the" or "GNU", a trailing "license" and the word "version" make
-no difference. "GPL 2 with Classpath Exception, CC0" is unknown, because reading
-only the exception would hide CC0. For the same reason a family such as "BSD" is
-not the answer when the label also names another license ("BSD-style, CC0").
+them. A leading "the" or "GNU", a trailing "license" and the word "version"
+before a number make no difference. Text that names a license, such as "GPL 3
+linking", is an exception only with the word "exception" or as an exact SPDX id.
+"GPL 2 with Classpath Exception, CC0" is unknown, because reading only the
+exception would hide CC0. For the same reason a family such as "BSD" is not the
+answer when the label also names another license that the lists hold ("BSD-style,
+CC0"). A license no list holds cannot be seen: "GPL 2 with Foobar exception" is
+the GPL family, whatever Foobar is.
 
 A label no step reads as a whole may join names by the word "and" or "or", such
 as "MIT and Apache 2.0". It resolves when it uses only one of the two words,
-joins at most eight names, and every part names a precise license on its own;
-otherwise it is unknown. "or" is read as `OR` and "and" as `AND`. Some packages
-write "and" where they offer a choice. Reading it as both licenses drops no
-obligation, and a `[[clarify]]` entry can state the choice. "/" and "," are not
-read this way, because they are written both for a choice and for a list.
+joins at most eight names, and every part names a precise license on its own and
+closes each parenthesis it opens; otherwise it is unknown. One pair of
+parentheses around the whole label is ignored. "or" is read as `OR` and "and" as
+`AND`. Some packages write "and" where they offer a choice. Reading it as both
+licenses drops no obligation, and a `[[clarify]]` entry can state the choice. "/"
+and "," are not read this way, because they are written both for a choice and for
+a list.
 
 A listed name that could mean two licenses, or states a term its license does not
 carry, is left out by hand, with a reason. Tests find most such names. The
@@ -119,5 +125,6 @@ resolved table is committed, so new data shows as a diff of the names it changes
 - Data: `src/policy/compat/license-name-table.json`,
   `src/policy/compat/PROVENANCE.md`
 - Code: `src/normalize/licenseNames.ts`, `src/normalize/licenseAddress.ts`,
+  `src/normalize/licenseMentions.ts`, `src/normalize/statedException.ts`,
   `src/normalize/registeredVersions.ts`, `src/normalize/ownLicenseNames.ts`,
   `src/normalize/excludedLicenseNames.ts`, `src/normalize/normalize.ts`

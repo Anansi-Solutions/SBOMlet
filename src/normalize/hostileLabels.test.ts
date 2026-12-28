@@ -40,6 +40,8 @@ const HOSTILE_LABELS: ReadonlyArray<readonly [shape: string, label: string]> = [
   ["the connective or", filled(" or ")],
   ["the word and without spaces", filled("and")],
   ["two long names joined by and", `${filled("a ")}and ${filled("MIT ")}`],
+  ["an exception and spaces", `GPL-2.0 with classpath exception${filled(" ")},`],
+  ["the word exception", `GPL-2.0 with ${filled("exception ")}`],
   ["an exception", `GPL-2.0 with ${filled("classpath ")}`],
 ];
 
@@ -74,6 +76,30 @@ describe("a long hostile label takes linear time", () => {
     for (const step of STEPS) {
       expect(elapsed(() => step(label))).toBeLessThan(TIME_LIMIT_MS);
     }
+  });
+});
+
+describe("a label of full length whose words begin many listed names", () => {
+  const FULL_LENGTH = 500;
+  const TIME_LIMIT_FULL_LENGTH_MS = 10;
+
+  /** `head`, `filler` as often as it fits in the bound, `tail`. */
+  const padded = (head: string, filler: string, tail: string): string =>
+    head + filler.repeat((FULL_LENGTH - head.length - tail.length) / filler.length) + tail;
+
+  test.each([
+    ["one-letter words", padded("GPL 2 with ", "a ", "exception")],
+    ["thirty-six words", padded("GPL 2 with ", "abcdefghijkl ", "exception")],
+    ["an exception and spaces", padded("GPL 2 with foo exception", " ", ",")],
+    ["the start of a long name", padded("GPL 2 with ", "gnu general public ", "exception")],
+    ["a hedged family and the start of a long name", padded("BSD-like ", "historical ", "")],
+    ["the words of two long names", padded("BSD-like ", "gnu library or lesser general ", "")],
+  ])("%s", (_, label) => {
+    const times = Array.from({ length: 5 }, () => elapsed(() => normalizeRaw(asRawLicense(label))));
+
+    expect(label.length).toBeGreaterThan(FULL_LENGTH - 40);
+    expect(label.length).toBeLessThanOrEqual(FULL_LENGTH);
+    expect(Math.min(...times)).toBeLessThan(TIME_LIMIT_FULL_LENGTH_MS);
   });
 });
 

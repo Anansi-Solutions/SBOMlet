@@ -571,9 +571,13 @@ describe("normalizeRaw — MIT and X11 named together", () => {
 
 describe("normalizeRaw — text after a stated exception", () => {
   const UNKNOWN: NormalizeResult = { expression: null, source: "generator" };
-  // Autoconf-exception-generic-3.0 has the same words, so this name does not say which is meant.
+  const ALL_EXCEPTIONS = [...CANONICAL_EXCEPTION_ID.values()];
+  // Autoconf-exception-generic-3.0 has the same words, so without its hyphens this name does not
+  // say which is meant.
   const SHARED_NAME = "Autoconf-exception-generic";
-  const EXCEPTIONS = [...CANONICAL_EXCEPTION_ID.values()].filter((id) => id !== SHARED_NAME);
+  // Without its hyphens this id reads as the GPL and two more words.
+  const LICENSE_LIKE_NAME = "GPL-CC-1.0";
+  const EXCEPTIONS = ALL_EXCEPTIONS.filter((id) => ![SHARED_NAME, LICENSE_LIKE_NAME].includes(id));
   const SECOND_LICENSES = [
     ["CC0", "CC0-1.0"],
     ["Boost", "BSL-1.0"],
@@ -612,7 +616,90 @@ describe("normalizeRaw — text after a stated exception", () => {
   });
 
   test("a name two registered exceptions share stands for neither", () => {
-    expect(normalizeRaw(asRawLicense(`GPL 2 with ${SHARED_NAME}`)).expression).toBeNull();
+    expect(normalizeRaw(asRawLicense("GPL 2 with Autoconf exception generic"))).toEqual(UNKNOWN);
+  });
+
+  test.each(ALL_EXCEPTIONS)("the exact id %p names itself, in any case", (id) => {
+    for (const spelled of [id, id.toLowerCase(), id.toUpperCase()]) {
+      expect(widen(normalizeRaw(asRawLicense(`GPL-3.0-or-later with ${spelled}`)).expression)).toBe(
+        `GPL-3.0-or-later WITH ${id}`,
+      );
+    }
+  });
+
+  test.each(ALL_EXCEPTIONS)(
+    "%p is not attached by words that name a license and no exception",
+    (id) => {
+      const { words, version } = registeredExceptionTerms(id);
+      const namesLicense = words.some((_, from) =>
+        words.some((__, to) => {
+          const run = words.slice(from, to + 1).join(" ");
+          const { expression, imprecise } = normalizeRaw(asRawLicense(run));
+
+          return expression !== null || imprecise === true;
+        }),
+      );
+      const spoken = [words.join(" "), [...words, version ?? ""].join(" ").trim()];
+      const forms = [...spoken, ...spoken.map((form) => form.replaceAll(" ", "-"))];
+
+      for (const form of forms.filter((f) => !CANONICAL_EXCEPTION_ID.has(f))) {
+        const { expression } = normalizeRaw(asRawLicense(`GPL-3.0-or-later with ${form}`));
+
+        expect(widen(expression) === `GPL-3.0-or-later WITH ${id}` && namesLicense).toBe(false);
+      }
+    },
+  );
+
+  test.each([
+    "LGPL-2.1 with QPL-1.0-INRIA-2004",
+    "Apache 2.0 with GPL 3 linking",
+    "MIT with GPL CC",
+    "LGPL 3 with Qt GPL",
+    "GPL 2 with cryptsetup OpenSSL",
+  ])("%p names a license after its with, not an exception", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each([
+    "GPLv2 with Classpath Exception, version 2.0",
+    "GPLv2 with Classpath Exception, 2.0",
+    "GPLv2 with Classpath Exception (v2.0)",
+    "GPLv2 with Classpath Exception (version 2.0)",
+    "GPLv2 with Classpath Exception v. 2.0",
+    "GPLv2 (with Classpath Exception (v2.0))",
+    "(GPLv2 with Classpath Exception)",
+    "GPLv2 (with Classpath Exception).",
+  ])("%p sets the version of the Classpath exception or the whole phrase off", (raw) => {
+    expect(widen(normalizeRaw(asRawLicense(raw)).expression)).toBe(
+      "GPL-2.0-only WITH Classpath-exception-2.0",
+    );
+  });
+
+  test.each([
+    "GPL 2 with Classpath Exception, version 3.0",
+    "GPL 2 with Classpath Exception (v3.0)",
+    "GPL 2 with Classpath Exception (v2.0), CC0",
+    "GPL 2 with Classpath Exception, 2.0, CC0",
+    "GPL 2 with linking exception, 3.0",
+    "GPL 2 with linking exception (v3)",
+    "GPL 2 with linking exception, version 2",
+  ])("%p states a version no exception of that name has", (raw) => {
+    expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
+  });
+
+  test.each(ALL_EXCEPTIONS)("a version set off never completes the name %p", (id) => {
+    const { words, version } = registeredExceptionTerms(id);
+
+    for (const [at, word] of words.entries()) {
+      const others = words.filter((_, other) => other !== at).join(" ");
+
+      for (const rest of [`, ${word}`, ` (v${word})`, `, version ${word}`]) {
+        const phrase = `${others} exception${rest}`;
+        const { expression } = normalizeRaw(asRawLicense(`GPL 2 with ${phrase}`));
+
+        expect(word === version || widen(expression) !== `GPL-2.0-only WITH ${id}`).toBe(true);
+      }
+    }
   });
 
   test.each([
@@ -687,8 +774,6 @@ describe("normalizeRaw — text after a stated exception", () => {
     "GPL 2 with linking source exception, GPL 3",
     "GPL 2 with font exception, PS or PDF",
     "GPL 2 with cryptsetup exception, OpenSSL",
-    "GPL 2 with Classpath Exception, version 2.0",
-    "GPL 2 with Classpath Exception (v2.0)",
   ])("%p is a list, not the name of one exception", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
@@ -704,6 +789,9 @@ describe("normalizeRaw — text after a stated exception", () => {
     "GPL 2 with MIT Classpath exception",
     "GPL 2 with Apache 2.0 Classpath exception",
     "GPL 2 with foo CC0 exception",
+    "GPL 2 with [CC0] exception",
+    "GPL 2 with foo\u200bCC0\u200bexception",
+    "Apache 2.0 with [SSPL] exception",
     "GPL 2 with foo LicenseRef-Example exception",
     "GPL 2 with OpenSSL exception",
   ])("%p names a second license or family after its with, so it is unknown", (raw) => {
@@ -761,6 +849,12 @@ describe("normalizeRaw — text after a hedged family", () => {
     "CC0 BSD-like",
     "BSD (modified) CC0",
     "AMPAS BSD-Style License SSPL",
+    "BSD-like [SSPL]",
+    "BSD-style.SSPL",
+    "BSD-like SSPL+",
+    "BSD-like|SSPL",
+    "BSD-like\u200bSSPL",
+    "BSD-like\u00a0SSPL",
   ])("%p names a second license, so it is not the BSD family", (raw) => {
     expect(normalizeRaw(asRawLicense(raw))).toEqual(UNKNOWN);
   });
