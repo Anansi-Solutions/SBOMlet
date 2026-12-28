@@ -27,6 +27,7 @@ import spdxFullData from "spdx-license-list/full";
 import {
   compareCodeUnits,
   comparePackages,
+  impreciseFamilyLabel,
   type CanonicalDependencies,
   type PackageEntry,
 } from "../model/dependencies";
@@ -92,7 +93,7 @@ function fencedBlock(content: string): string[] {
 function licenseLabelOf(pkg: PackageEntry): string {
   if (pkg.finding !== undefined) {
     if (pkg.finding.confidence === "imprecise") {
-      return `${pkg.finding.impreciseFamily ?? "unknown"} (imprecise)`;
+      return impreciseFamilyLabel(pkg.finding.impreciseFamily);
     }
 
     return pkg.finding.expression !== null

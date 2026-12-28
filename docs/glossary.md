@@ -209,10 +209,11 @@ entry with two [occurrences](#occurrence).
 
 ### non-blocking summary
 
-The one-line roll-up of `warn` [verdicts](#verdict) under the Warnings table of
-the report's Policy verdicts section: a count per category, how many a dev or OS
-downgrade softened from a fail, and where they are detailed. Every warning it
-counts is behind a row of that table. A warning never fails
+The one-line roll-up of `warn` [verdicts](#verdict) that closes the Warnings part
+of the report's Policy verdicts section: a count per category, how many a dev or
+OS downgrade softened from a fail, and where they are detailed. Every warning it
+counts is behind a row of the Warnings table or counted in the
+[system copyleft summary](#system-copyleft-summary). A warning never fails
 [the gate](#the-gate-check). See
 [output-format.md](reference/output-format.md#policy-verdicts).
 
@@ -314,6 +315,15 @@ exit code 2. An **override** is stale when a source no longer reports what its
 [detection record](#detection-record) wrote down; the recorded expression is not
 applied, and the gate fails naming the source, the recorded value, and the
 current one.
+
+### system copyleft summary
+
+The table under Warnings with one row per container, counting the system
+packages whose [copyleft](#copyleft) licence `[os_dependencies]` left as a
+warning. It replaces one identical row per package. A package with something
+specific to read, such as an AGPL licence or a licence reference the tool cannot
+assess, keeps its own row. See
+[output-format.md](reference/output-format.md#system-copyleft-summary).
 
 ### target
 

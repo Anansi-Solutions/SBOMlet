@@ -286,6 +286,11 @@ export type FindingConfidence = "exact" | "named" | "none" | "imprecise";
  */
 export type LicenseFamily = "AGPL" | "Apache" | "BSD" | "EUPL" | "GPL" | "LGPL";
 
+/** How a report words a license known only by its family, e.g. "GPL (imprecise)". */
+export function impreciseFamilyLabel(family: LicenseFamily | undefined): string {
+  return `${family ?? "unknown"} (imprecise)`;
+}
+
 /**
  * Normalized license conclusion for one package. Produced by the normalization layer; provenance is
  * mandatory for auditability.
@@ -646,6 +651,36 @@ export function purlEcosystem(purl: string): string {
   const slash = rest.indexOf("/");
 
   return slash === -1 ? rest : rest.slice(0, slash);
+}
+
+/**
+ * The purl's namespace: the segments between its type and its name, as written ("debian" in
+ * "pkg:deb/debian/bash@5.2").
+ */
+export function purlNamespace(purl: string): string | undefined {
+  const segments = (purl.split(/[@?#]/, 1)[0] as string).split("/");
+
+  return segments.length > 2 ? segments.slice(1, -1).join("/") : undefined;
+}
+
+/**
+ * The percent-decoded value of one purl qualifier ("pkg:deb/debian/bash@5.2?distro=debian-13").
+ *
+ * @returns undefined when the qualifier is absent, empty or not decodable.
+ */
+export function purlQualifier(purl: string, key: string): string | undefined {
+  const query = (purl.split("#", 1)[0] as string).split("?").slice(1).join("?");
+  const pair = query.split("&").find((candidate) => candidate.startsWith(`${key}=`));
+
+  if (pair === undefined || pair.length === key.length + 1) {
+    return undefined;
+  }
+
+  try {
+    return decodeURIComponent(pair.slice(key.length + 1));
+  } catch {
+    return undefined;
+  }
 }
 
 /**

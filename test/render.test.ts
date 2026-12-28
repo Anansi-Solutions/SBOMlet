@@ -15,6 +15,10 @@ import { canonicalizeExpression } from "../src/normalize/expression";
 import { annotateFindings } from "../src/normalize/normalize";
 import { renderMarkdown, type PolicyView, type TargetProfileSummary } from "../src/render/markdown";
 import { renderNotices } from "../src/render/notices";
+import {
+  acceptedSystemCopyleft,
+  systemCopyleftSummaries,
+} from "../src/policy/engine/systemCopyleft";
 import { TARGET_RULE_INCOMPATIBLE, type TargetProfile } from "../src/policy/compat";
 import { osPkgSpec, pkgSpec, runEngine } from "./policyTestSupport";
 import {
@@ -4108,6 +4112,131 @@ describe("License column: a finding shows its expression only", () => {
   });
 });
 
+/** The document of a real engine run, every system copyleft projection included. */
+function renderRun(specs: Parameters<typeof runEngine>[0], policyText: string): string {
+  const { verdicts, model, policy } = runEngine(specs, policyText);
+
+  return renderMarkdown(model, {
+    policyPath: asRelativePath("policy.toml"),
+    suppressedWorkspaces: [],
+    verdicts,
+    systemCopyleftSummaries: systemCopyleftSummaries(model, policy, verdicts),
+    acceptedSystemCopyleft: acceptedSystemCopyleft(model, policy, verdicts),
+  });
+}
+
+describe("system copyleft tables", () => {
+  const CONTAINER = "docker:img/Dockerfile";
+  const DUTY =
+    "If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.";
+  const NOT_CHECKED =
+    "Not checked for these packages: whether your application code links a GPL system library, whether a system package was modified or rebuilt, and whether a system package comes from a repository other than the distribution's, in which case Source does not apply to it.";
+  const ACCEPTANCE = [
+    "[[compatible]]",
+    'match = "package"',
+    'name = "tool"',
+    'as-dependency-of = ["self"]',
+    'rationale = "os-package-unmodified"',
+    `where = ["${CONTAINER}"]`,
+  ].join("\n");
+
+  function renderTool(license: string, policyText: string): string {
+    const purl = "pkg:deb/ubuntu/tool@1.0.0?distro=ubuntu-24.04";
+
+    return renderRun([osPkgSpec(purl, "tool", license, [CONTAINER])], policyText);
+  }
+
+  test("the summary block, word for word", () => {
+    expect(renderTool("LGPL-2.1-or-later", "")).toContain(
+      [
+        "### Warnings",
+        "",
+        "**System copyleft summary**",
+        "",
+        "| Container | Classification | System packages | Licenses | Unrecognized labels | Source |",
+        "| --- | --- | --- | --- | --- | --- |",
+        `| ${CONTAINER} | production | 1 | LGPL-2.1-or-later (1) | 0 | Ubuntu 24.04: https://launchpad.net/ubuntu |`,
+        "",
+        "One row per container: its system packages warned only by `default:copyleft` and without a row of their own under Warnings, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.",
+        "",
+        DUTY,
+        "",
+        NOT_CHECKED,
+        "",
+        "_Non-blocking: 1 copyleft warning(s) (1 os-downgraded). Detailed under Warnings, 1 of them in the system copyleft summary._",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("the accepted block, word for word", () => {
+    expect(renderTool("GPL-2.0-only", ACCEPTANCE)).toContain(
+      [
+        "## Copyleft and special notices",
+        "",
+        "**System copyleft accepted by policy**",
+        "",
+        "| Container | Classification | System packages | Licenses | Unrecognized labels | Unassessed references | Rationale | Source |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        `| ${CONTAINER} | production | 1 | GPL-2.0-only (1) | 0 | 0 | os-package-unmodified (1) | Ubuntu 24.04: https://launchpad.net/ubuntu |`,
+        "",
+        "One row per container: its system packages under a copyleft license that `[[compatible]]` entries of the policy file accept, counted per license. They are not warnings. A license marked (imprecise) is known only by its family. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize. Unassessed references counts the packages whose license requires a license reference the tool cannot assess, or offers one as an alternative that is not denied. Each package and its license are listed in its container's System packages table. Not counted: packages with an AGPL obligation, which have their own notice in this section unless they fail in another container.",
+        "",
+        DUTY,
+        "",
+        NOT_CHECKED,
+        "",
+        "## Containers",
+      ].join("\n"),
+    );
+  });
+
+  test("the duty paragraph needs a GPL or LGPL package", () => {
+    for (const policyText of ["", ACCEPTANCE]) {
+      const doc = renderTool("MPL-2.0", policyText);
+
+      expect(doc).toContain("| MPL-2.0 (1) |");
+      expect(doc).not.toContain(DUTY);
+    }
+
+    expect(renderTool("GPL-2.0-only WITH Classpath-exception-2.0", "")).toContain(DUTY);
+    expect(renderTool("LGPL", ACCEPTANCE)).toContain(DUTY);
+    expect(renderTool("EUPL", ACCEPTANCE)).not.toContain(DUTY);
+  });
+
+  test("Source says how many counted packages have no known address", () => {
+    const doc = renderRun(
+      [
+        ["pkg:deb/debian/bash@1.0.0?distro=debian-12", "bash"],
+        ["pkg:deb/debian/tar@1.0.0?distro=debian-12", "tar"],
+        ["pkg:rpm/fedora/sed@1.0.0?distro=fedora-41", "sed"],
+        ["pkg:deb/debian/grep@1.0.0", "grep"],
+        ["pkg:deb/other/gzip@1.0.0?distro=other-1", "gzip"],
+      ].map(([purl, name]) => osPkgSpec(purl!, name!, "GPL-3.0-or-later", [CONTAINER])),
+      "",
+    );
+
+    expect(doc).toContain(
+      "| GPL-3.0-or-later (5) | 0 | Debian 12: https://snapshot.debian.org/, none known for 3 |",
+    );
+  });
+
+  test("without the projections every warning keeps its own row", () => {
+    const { verdicts, model } = runEngine(
+      [osPkgSpec("pkg:apk/alpine/libgpl@1.0.0", "libgpl", "GPL-2.0-only", [CONTAINER])],
+      "",
+    );
+    const doc = renderMarkdown(model, {
+      policyPath: asRelativePath("policy.toml"),
+      suppressedWorkspaces: [],
+      verdicts,
+    });
+
+    expect(doc).toContain("| default:copyleft | libgpl | apk |");
+    expect(doc).not.toContain("System copyleft summary");
+  });
+});
+
 describe("the non-blocking roll-up line is derived from the warns it counts", () => {
   const POINTER = "Detailed under Warnings.";
 
@@ -4116,17 +4245,12 @@ describe("the non-blocking roll-up line is derived from the warns it counts", ()
     specs: Parameters<typeof runEngine>[0],
     policyLines: string[],
   ): { line: string; warnRows: string[] } {
-    const { verdicts, model } = runEngine(specs, policyLines.join("\n"));
-    const lines = renderMarkdown(model, {
-      policyPath: asRelativePath("policy.toml"),
-      suppressedWorkspaces: [],
-      verdicts,
-    }).split("\n");
+    const lines = renderRun(specs, policyLines.join("\n")).split("\n");
     const warnings = lines.slice(lines.indexOf("### Warnings"), lines.indexOf("## Containers"));
 
     return {
       line: lines.find((line) => line.startsWith("_Non-blocking:")) ?? "",
-      warnRows: warnings.filter((line) => /^\| (?!Rule|---)/.test(line)),
+      warnRows: warnings.filter((line) => /^\| (?!Rule|Container|---)/.test(line)),
     };
   }
 
@@ -4146,19 +4270,26 @@ describe("the non-blocking roll-up line is derived from the warns it counts", ()
     expect(warnRows[0]).toContain("| gpl-tool | npm | 1.0.0 | GPL-3.0-only | apps/dev-only |");
   });
 
-  test("an os-downgraded system-package warn is a warn row", () => {
+  test("copyleft system packages count one by one and share their container's row", () => {
     const { line, warnRows } = rollUp(
       [
         osPkgSpec("pkg:apk/alpine/libgpl@1.0.0", "libgpl", "GPL-2.0-only", [
           "docker:img/Dockerfile",
         ]),
+        osPkgSpec("pkg:apk/alpine/bash@1.0.0", "bash", "GPL-3.0-or-later", [
+          "docker:img/Dockerfile",
+        ]),
+        osPkgSpec("pkg:apk/alpine/mystery@1.0.0", "mystery", null, ["docker:img/Dockerfile"]),
       ],
-      ["[os_dependencies]", 'handling = "warn"'],
+      ["[os_dependencies]", 'handling = "warn"', "", "[unknown]", 'handling = "warn"'],
     );
 
-    expect(line).toBe(`_Non-blocking: 1 copyleft warning(s) (1 os-downgraded). ${POINTER}_`);
-    expect(warnRows).toHaveLength(1);
-    expect(warnRows[0]).toContain("| libgpl | apk |");
+    expect(line).toBe(
+      "_Non-blocking: 2 copyleft warning(s), 1 unknown warning(s) (2 os-downgraded). Detailed under Warnings, 2 of them in the system copyleft summary._",
+    );
+    expect(warnRows).toHaveLength(2);
+    expect(warnRows[0]).toContain("| default:unknown | mystery | apk |");
+    expect(warnRows[1]).toContain("| docker:img/Dockerfile | production | 2 |");
   });
 
   test("every category counts toward the line and rows in the table", () => {

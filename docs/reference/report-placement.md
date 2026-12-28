@@ -39,15 +39,26 @@ page states only where a package lands.
 
 ### Narrative sections (verdict- or finding-driven, deduped)
 
-- **Policy verdicts** — two sub-tables, each with one row per (purl, rule,
-  reason):
+- **Policy verdicts** — two parts, each with a table of one row per (purl,
+  rule, reason):
   - **Blocking** — every `fail` verdict and nothing else, so it has a row
     exactly when the [gate](../glossary.md#the-gate-check) fails. With no
     `fail`, the line `✅ No blocking policy violations.` stands in for the
     table.
-  - **Warnings** — every `warn` verdict and nothing else, followed by the
+  - **Warnings** — every `warn` verdict and nothing else, in one of two
+    tables, followed by the
     [non-blocking summary](../glossary.md#non-blocking-summary) that counts
-    them. With no `warn`, neither the sub-heading nor the table renders.
+    them. With no `warn`, neither the sub-heading nor a table renders.
+    - The **system copyleft summary** has one row per container. It counts a
+      `default:copyleft` warning of a system package when the elected license
+      is precise, carries no AGPL leaf and no `LicenseRef-` or `DocumentRef-`
+      reference, and was not elected over an alternative the tool cannot
+      assess. A warning from any other rule, such as an
+      `[[allow_source_available]]` exemption, is not counted. A package whose
+      license statement also holds unrecognized labels is counted, and again
+      under Unrecognized labels.
+    - Every other warning has its own row in the per-package table, which does
+      not render when the summary counts them all.
 
   It is the only section that rows a `fail` or `warn` verdict, so a warned
   package with no fail appears here and not in Copyleft and special notices or
@@ -62,8 +73,8 @@ page states only where a package lands.
   under its own profile), and the hold's own visibility guarantee (see the
   invariants below) requires the row to stay enumerable regardless of what any
   other occurrence decides.
-- **Copyleft and special notices** — two independent parts, neither of them
-  a verdict row (a copyleft `fail` or `warn` rows in Policy verdicts):
+- **Copyleft and special notices** — three independent parts, none of them
+  a verdict row (a copyleft `fail` or `warn` is in Policy verdicts):
   - The suppressed-workspaces list, shown whenever policy configures any,
     whether or not it currently suppresses anything. A suppression a declared
     target governs never decides anything (the target-compatibility lane
@@ -81,15 +92,22 @@ page states only where a package lands.
     (a bullet naming the accepting/demoting rule and its reason); the
     declared-`network` reason names the demotion basis instead of a
     `[[compatible]]` citation.
+  - **System copyleft accepted by policy** — one row per container, counting
+    the system packages a `[[compatible]]` entry accepts there whose elected
+    license is copyleft or whose license is an imprecise copyleft family
+    (`GPL`, `LGPL`, `EUPL`). Unlike in the system copyleft summary, a license
+    reference or an alternative the tool cannot assess does not keep a package
+    out: it counts under its copyleft ids or family, and again under
+    Unassessed references unless that alternative is denied. A copyleft
+    package stays out only when it carries an AGPL obligation, which the
+    notices above are for. A fail in another container does not remove a
+    package, because each row speaks for one container.
 
-  When neither part has an entry, the section does not render at all, so the
-  report never denies copyleft beside a copyleft row in the Warnings table.
-  The accepted-notice mechanism exists only for the two
-  cases that would otherwise fail (or go silently `ok`) unconditionally, the
-  container-system AGPL escalation and its network=false-demoted sibling; an
-  occurrence `[[compatible]]` accepts never reaches the copyleft lane at all
-  ([dependency-classification.md](./dependency-classification.md), tier 5
-  decides first), so it rows nowhere but its inventory table.
+  When no part has an entry, the section does not render at all, so the
+  report never denies copyleft beside a copyleft warning.
+  Any other package a `[[compatible]]` entry accepts rows nowhere in this
+  section: an application package, and a system package whose license is
+  permissive or unknown.
 - **Target compatibility** — policy run only, and only rendered at all when at
   least one `target:internal-use` (status `ok`) verdict exists. It is a "held for internal
   use" bullet list, one bullet per such verdict — the usage profile takes the
@@ -162,20 +180,21 @@ helpers).
 ## Invariants
 
 - Every package has exactly one Production/Development-only classification.
-- Every `fail` verdict rows in Blocking and every `warn` verdict in Warnings,
-  and no other narrative section rows one: the verdicts behind the Blocking
-  rows are the violations `check` counts, and the verdicts behind the Warnings
-  rows are what the non-blocking summary counts. A package with a verdict row
-  keeps its inventory row, its
+- Every `fail` verdict rows in Blocking. Every `warn` verdict is in Warnings,
+  either as a row or counted in the system copyleft summary, never both. No
+  other narrative section shows one: the verdicts behind Blocking are the
+  violations `check` counts, and the verdicts behind Warnings are what the
+  non-blocking summary counts. A package with a verdict in either keeps its
+  inventory row, its
   Imprecise-licenses row, and its Assessment-conflicts row. A DIFFERENT
   occurrence of the same purl that holds (`target:internal-use`) still rows
   in Target compatibility's held list — see the invariants below.
 - An AGPL obligation is always visible: a fail routes to Blocking, an
   accepted system AGPL (via `[[compatible]]` or a declared `network = false`
   demotion) routes to a special notice, and it is never silently absent.
-- Routine system copyleft (anything but AGPL) never appears in the Copyleft
-  section: it rows under its container, and in Policy verdicts when
-  `[os_dependencies]` leaves it a `warn` or `fail`.
+- System copyleft other than AGPL reaches the Copyleft section only when a
+  `[[compatible]]` entry accepts it. Otherwise it rows under its container, and
+  is in Policy verdicts when `[os_dependencies]` leaves it a `warn` or `fail`.
 - A `target:internal-use` row always renders in Target compatibility's held
   list — never silently absorbed into a bare inventory row.
 - Absent a `[target]` table, the Target compatibility section never renders
@@ -186,12 +205,13 @@ helpers).
 
 ## Path index (verified end to end)
 
-The same 55 paths as
+The same 64 paths as
 [dependency-classification.md](./dependency-classification.md#path-index-verified-end-to-end),
 one row each, stating where the package lands in the markdown report instead
 of its Stage-1/Stage-2 outcome — the two tables share one slug set, verified
 by the same suite (`test/reportPlacement.test.ts`). "Blocking" and "Warnings"
-are the two sub-tables of Policy verdicts.
+are the per-package tables of Policy verdicts; the system copyleft summary is
+named where a package counts there instead.
 
 | id | given | lands |
 | --- | --- | --- |
@@ -201,9 +221,18 @@ are the two sub-tables of Policy verdicts.
 | `container-only-system` | apk/deb package, container-only | that container's System packages table only |
 | `container-only-app-ecosystem` | npm package baked into a prod container, permissive, container-only | that container's Application packages table only |
 | `unrecognized-ecosystem-gates` | unrecognized purl ecosystem, copyleft, in a prod container | Blocking (fails `default:copyleft`, the allowlist fails safe) + that container's Application packages table |
-| `system-copyleft-os-warn` | apk GPL-2.0-only, `os_dependencies = "warn"` | Warnings + that container's System packages table; not Copyleft |
-| `system-copyleft-os-fail` | same, `os_dependencies = "fail"` | Blocking |
-| `system-copyleft-os-ignore` | same, `os_dependencies = "ignore"` | inventory only (that container's System packages table) |
+| `system-copyleft-os-warn` | apk GPL-2.0-only, `os_dependencies = "warn"` | system copyleft summary, no Warnings row + that container's System packages table; not Copyleft |
+| `system-copyleft-os-fail` | same, `os_dependencies = "fail"` | Blocking; no system copyleft summary |
+| `system-copyleft-os-ignore` | same, `os_dependencies = "ignore"` | inventory only (that container's System packages table); no system copyleft summary |
+| `system-copyleft-summary-two-containers` | one deb GPL-2.0-only package in a production and a development container, beside a `GPL-2.0-only AND LGPL-2.1-or-later` one | one system copyleft summary row per container, the shared package counted in both and the other under each license + both containers' System packages tables |
+| `system-copyleft-accepted-by-policy` | apk GPL-2.0-only, accepted via a `[[compatible]]` entry | System copyleft accepted by policy in Copyleft and special notices + that container's System packages table; not Policy verdicts |
+| `system-copyleft-accepted-not-precise` | five apk packages, each accepted via a `[[compatible]]` entry: GPL-2.0-only, `GPL-2.0-only OR LicenseRef-Commercial`, bare `GPL`, bare `LGPL`, bare `GPL` beside `LicenseRef-Vendor-Terms` | System copyleft accepted by policy in Copyleft and special notices, all five counted, the families as `(imprecise)`, the two with a license reference also under Unassessed references + that container's System packages table; not Policy verdicts |
+| `system-copyleft-summary-excludes-accepted` | one apk GPL-2.0-only package in two containers, accepted in one | System copyleft accepted by policy (the accepting container) + system copyleft summary (the other container) |
+| `system-copyleft-opaque-alternative-keeps-row` | apk `GPL-2.0-only OR LicenseRef-Commercial` | Warnings, the reason naming `LicenseRef-Commercial`; no system copyleft summary |
+| `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | Warnings; no system copyleft summary |
+| `system-copyleft-reference-leaf-keeps-row` | apk `GPL-2.0-only AND LicenseRef-Vendor-Firmware` in two containers, accepted via a `[[compatible]]` entry in one | Warnings, the License cell naming the reference (the other container); System copyleft accepted by policy, also under Unassessed references (the accepting container); no system copyleft summary + both containers' System packages tables |
+| `system-copyleft-unrecognized-labels-counted` | apk GPL-2.0-only package that also declares a label the tool does not recognize, beside a plain GPL-2.0-only one | system copyleft summary, both counted and one of them under Unrecognized labels; no Warnings row + that container's System packages table, where the License cell names the label |
+| `system-source-available-exemption-keeps-row` | apk SSPL-1.0, exempted via `[[allow_source_available]]` | Warnings; no system copyleft summary |
 | `system-agpl-escalates` | apk AGPL-3.0-only, `os_dependencies = "warn"` | Blocking (`default:agpl-container` — the warn knob cannot soften it) |
 | `system-agpl-accepted-notice` | same, accepted via `[[compatible]]` | accepted-AGPL notice in Copyleft and special notices; not Policy verdicts |
 | `system-agpl-imprecise-escalates` | imprecise bare-`AGPL` system package | Blocking AND Imprecise licenses (overlap by design) |
@@ -243,8 +272,8 @@ are the two sub-tables of Policy verdicts.
 | `target-workspace-divergence` | one purl, two workspace occurrences under diverging per-workspace targets | Blocking (any-fail rule), naming workspace A's profile; inventory row in both workspaces |
 | `target-container-app-ecosystem` | npm GPL-3.0-only baked into a prod container, project (GPL-3.0-only, external) target | Production dependencies is n/a (container-only); that container's Application packages table |
 | `target-os-agpl-network-true-escalates` | apk AGPL-3.0-only, project target `network = true` | Blocking (unchanged escalation) |
-| `target-os-agpl-network-false-routine` | same package (precise and imprecise), project target `network = false`, `os_dependencies = "warn"` | Warnings (os-downgraded, not `default:agpl-container`) + that container's System packages table; not Copyleft |
-| `target-os-scope-untouched` | apk GPL-2.0-only under any target profile | Warnings + that container's System packages table, both byte-identical to the no-target run |
+| `target-os-agpl-network-false-routine` | same package (precise and imprecise), project target `network = false`, `os_dependencies = "warn"` | Warnings (os-downgraded, not `default:agpl-container`), not the system copyleft summary + that container's System packages table; not Copyleft |
+| `target-os-scope-untouched` | apk GPL-2.0-only under any target profile | system copyleft summary + that container's System packages table, both byte-identical to the no-target run |
 | `target-supersedes-suppression` | a governed occurrence matching an absorption-justified `[[workspace.copyleft_suppressed]]` | Production dependencies (app table) only; no suppressed-workspaces entry decides it |
 | `target-os-agpl-network-false-ignored-notice` | apk AGPL-3.0-only, project target `network = false`, `os_dependencies = "ignore"` | accepted-AGPL notice in Copyleft and special notices; not Policy verdicts |
 | `target-held-survives-purl-fail` | one purl, two workspace occurrences: one fails (project MIT/external target), the other holds (a `[[target.workspace]]` MIT/internal override) | Blocking (workspace A's fail) + Target compatibility (held-for-internal-use list, workspace B's hold - never dropped by workspace A's fail) + Production dependencies (app table) |

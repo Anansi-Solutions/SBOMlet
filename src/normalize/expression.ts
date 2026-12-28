@@ -80,19 +80,27 @@ export function isCopyleft(node: ExpressionNode): boolean {
   return isCopyleft(node.left) && isCopyleft(node.right);
 }
 
-/**
- * License ids of every copyleft leaf in the tree: the obligations a suppression decision must
- * verify against the workspace's own license. Exact COPYLEFT_IDS membership per leaf - a `plus`
- * leaf reports its base id (same convention as isCopyleft); non-copyleft leaves are omitted.
- */
-export function copyleftLeafIds(node: ExpressionNode): SpdxLicenseLeaf[] {
+/** Every copyleft leaf in the tree, by exact COPYLEFT_IDS membership; other leaves are omitted. */
+function copyleftLeaves(node: ExpressionNode): Leaf[] {
   if ("license" in node) {
-    const leaf = asSpdxLicenseLeaf(node.license);
-
-    return COPYLEFT_IDS.has(leaf) ? [leaf] : [];
+    return COPYLEFT_IDS.has(asSpdxLicenseLeaf(node.license)) ? [node] : [];
   }
 
-  return [...copyleftLeafIds(node.left), ...copyleftLeafIds(node.right)];
+  return [...copyleftLeaves(node.left), ...copyleftLeaves(node.right)];
+}
+
+/**
+ * License ids of every copyleft leaf in the tree: the obligations a suppression decision must
+ * verify against the workspace's own license. A `plus` leaf reports its base id (same convention as
+ * isCopyleft).
+ */
+export function copyleftLeafIds(node: ExpressionNode): SpdxLicenseLeaf[] {
+  return copyleftLeaves(node).map((leaf) => asSpdxLicenseLeaf(leaf.license));
+}
+
+/** Every copyleft leaf in the tree as written, a `WITH` exception included. */
+export function copyleftLeafTexts(node: ExpressionNode): string[] {
+  return copyleftLeaves(node).map(renderLeaf);
 }
 
 /**

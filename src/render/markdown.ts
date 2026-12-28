@@ -10,12 +10,13 @@
  * both present ONLY when the policy declares an active target lane - PolicyView.targetProfile),
  * author preamble (policy [document].preamble, when configured), policy pointer line (policy runs
  * only), package-counts block, policy verdicts (policy runs only - a Blocking table of fails, then
- * a Warnings table of warns), copyleft and special notices (policy runs only, and only when a
- * suppressed workspace or an accepted AGPL obligation exists - no heading otherwise), target
- * compatibility (policy runs only, and only when the target lane held an occurrence for internal
- * use - no heading otherwise), imprecise licenses, assessment conflicts, the Containers index
- * (occurrence-derived, rendered with or without a policy view), then Production and
- * Development-only dependencies. Each of those two sections is the app table
+ * Warnings: a table of warns, then the system copyleft summary that counts the routine ones per
+ * container), copyleft and special notices (policy runs only, and only when a suppressed workspace
+ * or an accepted copyleft system package exists - no heading otherwise), target compatibility
+ * (policy runs only, and only when the target lane held an occurrence for internal use - no heading
+ * otherwise), imprecise licenses, assessment conflicts, the Containers index (occurrence-derived,
+ * rendered with or without a policy view), then Production and Development-only dependencies. Each
+ * of those two sections is the app table
  * followed by one "Container: docker:<source>" subsection per container classified into that half;
  * a container's complete package inventory lists there, grouped by the docker:<source> occurrence
  * identity INDEPENDENT of scope (a package shared with an app workspace lists in both places), with
@@ -40,6 +41,7 @@
 import {
   compareCodeUnits,
   comparePackages,
+  impreciseFamilyLabel,
   DOCKER_IDENTITY_PREFIX,
   purlEcosystem,
   type CanonicalDependencies,
@@ -67,7 +69,13 @@ import {
   type AcceptedContainerNotice,
 } from "../policy/engine/evaluate";
 import { isDevelopmentOccurrence } from "./developmentOccurrence";
+import { distributionSources } from "./distributionSource";
 import { isUnknownLicense } from "./unknownLicense";
+import type {
+  AcceptedSystemCopyleft,
+  LicenseCount,
+  SystemCopyleftSummary,
+} from "../policy/engine/systemCopyleft";
 import type { SuppressedWorkspace } from "../policy/schema/exemptions";
 
 const HEADER_LINE = "<!-- AUTO-GENERATED - do not edit. Regenerate with: task generate -->";
@@ -116,6 +124,13 @@ export interface PolicyView {
    * the field entirely.
    */
   acceptedContainerNotices?: ReadonlyArray<AcceptedContainerNotice>;
+  /**
+   * The copyleft system packages whose warnings are counted per container instead of having a row
+   * each. Absent, every warning keeps its own row.
+   */
+  systemCopyleftSummaries?: ReadonlyArray<SystemCopyleftSummary>;
+  /** The copyleft system packages `[[compatible]]` entries accept, counted per container. */
+  acceptedSystemCopyleft?: ReadonlyArray<AcceptedSystemCopyleft>;
   /**
    * docker:<source> identities marked development-only by a policy `[[docker.development]]` glob,
    * resolved by the pipeline against the analyzed containers (via the same matcher as
@@ -188,7 +203,7 @@ function licenseCellOf(pkg: PackageEntry): string {
     const suffix = tokens !== undefined && tokens.length > 0 ? ` (+ ${tokens.join(", ")})` : "";
 
     if (pkg.finding.confidence === "imprecise") {
-      return `${pkg.finding.impreciseFamily ?? "unknown"} (imprecise)${suffix}`;
+      return `${impreciseFamilyLabel(pkg.finding.impreciseFamily)}${suffix}`;
     }
 
     const expression =
@@ -391,6 +406,14 @@ function rendersDevelopmentOnly(
 /** The resolved development-container set for a no-policy render. */
 const EMPTY_DEVELOPMENT_CONTAINERS: ReadonlySet<string> = new Set();
 
+/** A container is production unless the policy marks it development-only. */
+function containerClassification(
+  identity: string,
+  developmentContainers: ReadonlySet<string> | undefined,
+): "development" | "production" {
+  return developmentContainers?.has(identity) === true ? "development" : "production";
+}
+
 const CONTAINERS_HEAD = ["| Container | Classification | Packages |", "| --- | --- | --- |"];
 
 /**
@@ -449,11 +472,9 @@ function containersSectionLines(
   const lines: string[] = [heading, "", ...CONTAINERS_HEAD];
 
   for (const identity of identities) {
-    const classification = developmentContainers.has(identity) ? "development" : "production";
+    const classification = containerClassification(identity, developmentContainers);
 
-    lines.push(
-      `| ${escapeCell(identity)} | ${escapeCell(classification)} | ${counts.get(identity)} |`,
-    );
+    lines.push(`| ${escapeCell(identity)} | ${classification} | ${counts.get(identity)} |`);
   }
 
   return lines;
@@ -812,9 +833,9 @@ function warnDowngrade(verdict: Verdict): "dev" | "os" | undefined {
 
 /**
  * The non-blocking summary: warn counts by category and how many a scope lever downgraded. Every
- * counted warn is a row of the Warnings table it sits under.
+ * counted warn is a row of the Warnings table it sits under, or one of the `summarized` ones.
  */
-function nonBlockingLine(warns: readonly Verdict[]): string {
+function nonBlockingLine(warns: readonly Verdict[], summarized: number): string {
   const counts = new Map<WarnCategory, number>();
   const downgrades = { dev: 0, os: 0 };
 
@@ -838,7 +859,12 @@ function nonBlockingLine(warns: readonly Verdict[]): string {
   ];
   const note = downgraded.length > 0 ? ` (${downgraded.join(", ")})` : "";
 
-  return `_Non-blocking: ${tally}${note}. Detailed under Warnings._`;
+  const pointer =
+    summarized > 0
+      ? `Detailed under Warnings, ${summarized} of them in the system copyleft summary.`
+      : "Detailed under Warnings.";
+
+  return `_Non-blocking: ${tally}${note}. ${pointer}_`;
 }
 
 /**
@@ -916,18 +942,141 @@ function verdictTableLines(
   ];
 }
 
+/** "<value> (<count>)" pairs, in the order given. */
+function countedCell(counts: ReadonlyArray<readonly [value: string, count: number]>): string {
+  return escapeCell(counts.map(([value, count]) => `${value} (${count})`).join(", "));
+}
+
+function licensesCell(licenses: ReadonlyArray<LicenseCount>): string {
+  return countedCell(licenses.map(({ license, packages }) => [license, packages]));
+}
+
+/** Where the distribution of these packages publishes their source, or a dash when unknown. */
+function sourceCell(purls: ReadonlyArray<string>): string {
+  const { sources, withoutAddress } = distributionSources(purls);
+
+  if (sources.length === 0) {
+    return "—";
+  }
+
+  const parts = sources.map(({ label, address }) => `${label}: ${address}`);
+
+  if (withoutAddress > 0) {
+    parts.push(`none known for ${withoutAddress}`);
+  }
+
+  return escapeCell(parts.join(", "));
+}
+
+/** The cells both system copyleft tables start with, up to the unrecognized label count. */
+function countedPackagesCells(row: SystemCopyleftSummary, policyView: PolicyView): string {
+  const classification = containerClassification(row.target, policyView.developmentContainers);
+
+  return [
+    escapeCell(row.target),
+    classification,
+    row.purls.length,
+    licensesCell(row.licenses),
+    row.unrecognizedLabels,
+  ].join(" | ");
+}
+
+/** The source duty of the counted packages: no lines unless one is under the GPL or LGPL. */
+function sourceDutyLines(rows: ReadonlyArray<SystemCopyleftSummary>): string[] {
+  const applies = rows.some(({ licenses }) =>
+    licenses.some(({ license }) => /^L?GPL\b/.test(license)),
+  );
+
+  return applies
+    ? [
+        "If an image is distributed, its GPL and LGPL packages require the corresponding source to be available to whoever receives the image. Source names where the distribution publishes that source.",
+        "",
+      ]
+    : [];
+}
+
+/** What the counts and the Source column of both system copyleft tables leave open. */
+const SYSTEM_COPYLEFT_NOT_CHECKED =
+  "Not checked for these packages: whether your application code links a GPL system library, whether a system package was modified or rebuilt, and whether a system package comes from a repository other than the distribution's, in which case Source does not apply to it.";
+
+/** The system copyleft summary under Warnings, or no lines when no container has one. */
+function systemCopyleftSummaryLines(policyView: PolicyView): string[] {
+  const summaries = policyView.systemCopyleftSummaries ?? [];
+
+  if (summaries.length === 0) {
+    return [];
+  }
+
+  return [
+    "**System copyleft summary**",
+    "",
+    "| Container | Classification | System packages | Licenses | Unrecognized labels | Source |",
+    "| --- | --- | --- | --- | --- | --- |",
+    ...summaries.map(
+      (row) => `| ${countedPackagesCells(row, policyView)} | ${sourceCell(row.purls)} |`,
+    ),
+    "",
+    "One row per container: its system packages warned only by `default:copyleft` and without a row of their own under Warnings, counted per license. A package under two of these licenses counts under each. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize; each package and its labels are listed in its container's System packages table.",
+    "",
+    ...sourceDutyLines(summaries),
+    SYSTEM_COPYLEFT_NOT_CHECKED,
+    "",
+  ];
+}
+
+/** The accepted counterpart of the summary, or no lines when the policy accepts no such package. */
+function acceptedSystemCopyleftLines(policyView: PolicyView): string[] {
+  const accepted = policyView.acceptedSystemCopyleft ?? [];
+
+  if (accepted.length === 0) {
+    return [];
+  }
+
+  return [
+    "**System copyleft accepted by policy**",
+    "",
+    "| Container | Classification | System packages | Licenses | Unrecognized labels | Unassessed references | Rationale | Source |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ...accepted.map((row) => {
+      const rationales = countedCell(
+        row.rationales.map(({ rationale, packages }) => [rationale, packages]),
+      );
+
+      return `| ${countedPackagesCells(row, policyView)} | ${row.unassessedReferences} | ${rationales} | ${sourceCell(row.purls)} |`;
+    }),
+    "",
+    "One row per container: its system packages under a copyleft license that `[[compatible]]` entries of the policy file accept, counted per license. They are not warnings. A license marked (imprecise) is known only by its family. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize. Unassessed references counts the packages whose license requires a license reference the tool cannot assess, or offers one as an alternative that is not denied. Each package and its license are listed in its container's System packages table. Not counted: packages with an AGPL obligation, which have their own notice in this section unless they fail in another container.",
+    "",
+    ...sourceDutyLines(accepted),
+    SYSTEM_COPYLEFT_NOT_CHECKED,
+    "",
+  ];
+}
+
+/** The warns the system copyleft summary does not count, which keep a row each. */
+function unsummarizedWarns(
+  warns: ReadonlyArray<Verdict>,
+  summaries: ReadonlyArray<SystemCopyleftSummary>,
+): Verdict[] {
+  const summarized = new Map(summaries.map(({ target, purls }) => [target, new Set(purls)]));
+
+  return warns.filter(
+    (verdict) => summarized.get(verdict.occurrenceTarget)?.has(verdict.purl) !== true,
+  );
+}
+
 /**
  * The "## Policy verdicts" section - policy runs only. "Blocking" always renders: the fail
  * verdicts, or a ✅ line when none exists. "Warnings" renders only when a warn verdict exists: the
- * warn verdicts, then the non-blocking summary.
+ * warn verdicts with a row each, the system copyleft summary, then the non-blocking summary.
  */
 function policyVerdictsSectionLines(
   sorted: readonly PackageEntry[],
-  verdicts: ReadonlyArray<Verdict>,
+  policyView: PolicyView,
 ): string[] {
   const byPurl = new Map<string, PackageEntry>(sorted.map((pkg) => [pkg.purl, pkg]));
-  const fails = verdicts.filter((verdict) => verdict.status === "fail");
-  const warns = verdicts.filter((verdict) => verdict.status === "warn");
+  const fails = policyView.verdicts.filter((verdict) => verdict.status === "fail");
+  const warns = policyView.verdicts.filter((verdict) => verdict.status === "warn");
   const lines: string[] = ["## Policy verdicts", "", "### Blocking", ""];
 
   if (fails.length === 0) {
@@ -937,7 +1086,16 @@ function policyVerdictsSectionLines(
   lines.push(...verdictTableLines(byPurl, fails));
 
   if (warns.length > 0) {
-    lines.push("### Warnings", "", ...verdictTableLines(byPurl, warns), nonBlockingLine(warns), "");
+    const listed = unsummarizedWarns(warns, policyView.systemCopyleftSummaries ?? []);
+
+    lines.push(
+      "### Warnings",
+      "",
+      ...verdictTableLines(byPurl, listed),
+      ...systemCopyleftSummaryLines(policyView),
+      nonBlockingLine(warns, warns.length - listed.length),
+      "",
+    );
   }
 
   return lines;
@@ -945,9 +1103,10 @@ function policyVerdictsSectionLines(
 
 /**
  * The "## Copyleft and special notices" section - policy runs only, and only when it has an entry
- * (no heading otherwise). Two notice lists, neither a verdict row (a copyleft fail or warn rows in
- * Policy verdicts): the suppressed workspaces, and the accepted AGPL obligations of container
- * system packages (policyView.acceptedContainerNotices), minus any purl that fails elsewhere.
+ * (no heading otherwise). Three parts, none a verdict row (a copyleft fail or warn is in Policy
+ * verdicts): the suppressed workspaces, the accepted AGPL obligations of container system packages
+ * (policyView.acceptedContainerNotices), minus any purl that fails elsewhere, and the other
+ * accepted copyleft system packages, counted per container.
  */
 function copyleftSectionLines(policyView: PolicyView): string[] {
   const failingPurls = new Set(
@@ -967,7 +1126,9 @@ function copyleftSectionLines(policyView: PolicyView): string[] {
     (notice) => !failingPurls.has(notice.purl),
   );
 
-  if (suppressed.length === 0 && notices.length === 0) {
+  const acceptedLines = acceptedSystemCopyleftLines(policyView);
+
+  if (suppressed.length === 0 && notices.length === 0 && acceptedLines.length === 0) {
     return [];
   }
 
@@ -1000,6 +1161,8 @@ function copyleftSectionLines(policyView: PolicyView): string[] {
 
     lines.push("");
   }
+
+  lines.push(...acceptedLines);
 
   return lines;
 }
@@ -1185,7 +1348,7 @@ export function renderMarkdown(model: CanonicalDependencies, policyView?: Policy
   // Policy verdicts - policy runs only. Rendered AFTER the counts block and BEFORE the copyleft
   // section so the blocking verdicts sit at the top of the document.
   if (policyView !== undefined) {
-    lines.push(...policyVerdictsSectionLines(sorted, policyView.verdicts));
+    lines.push(...policyVerdictsSectionLines(sorted, policyView));
   }
 
   // Copyleft and special notices - policy runs only, and only when it has an entry.

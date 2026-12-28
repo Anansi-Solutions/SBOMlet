@@ -1606,18 +1606,22 @@ describe("the two-Dockerfile scenario end-to-end", () => {
     expect(stderr.includes(`${BUSYBOX_PURL} in docker:a/Dockerfile`)).toBe(false);
     expect(stderr.includes("policy warning: unused entry compatible[0]")).toBe(false);
 
-    // Rendered warn surface: the B occurrence's warn is a Warnings row naming only B, and
-    // Copyleft and special notices, with nothing to list, does not render beside it.
+    // Rendered: the B occurrence's warn counts in the system copyleft summary, A's acceptance in
+    // the accepted table of Copyleft and special notices.
     const md = outputs.licensesMd;
-    const warnings = squish(md.slice(md.indexOf("### Warnings"), md.indexOf("## Containers")));
+    const copyleftHeading = md.indexOf("## Copyleft and special notices");
+    const warnings = squish(md.slice(md.indexOf("### Warnings"), copyleftHeading));
+    const notices = squish(md.slice(copyleftHeading, md.indexOf("## Containers")));
+    const source = "Alpine 3.23: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.23-stable";
 
-    expect(
-      warnings.includes(
-        "| default:copyleft | busybox | apk | 1.37.0-r19 | GPL-2.0-only | docker:b/Dockerfile |",
-      ),
-    ).toBe(true);
-    expect(warnings.includes("docker:a/Dockerfile")).toBe(false);
-    expect(md.includes("## Copyleft and special notices")).toBe(false);
+    expect(warnings).toContain(
+      `| docker:b/Dockerfile | production | 1 | GPL-2.0-only (1) | 0 | ${source} |`,
+    );
+    expect(warnings).not.toContain("docker:a/Dockerfile");
+    expect(notices).toContain(
+      `| docker:a/Dockerfile | production | 1 | GPL-2.0-only (1) | 0 | 0 | os-package-unmodified (1) | ${source} |`,
+    );
+    expect(notices).not.toContain("docker:b/Dockerfile");
     expect(md.includes("1 copyleft warning(s)")).toBe(true);
 
     // busybox still rows in BOTH containers' own subsections (the flow
@@ -1665,7 +1669,9 @@ describe("the two-Dockerfile scenario end-to-end", () => {
 
     // The committed document's BLOCKING table carries the B-target row.
     const md = readFileSync(paths.outputPath, "utf8");
-    const blocking = squish(md.slice(md.indexOf("### Blocking"), md.indexOf("## Containers")));
+    const blocking = squish(
+      md.slice(md.indexOf("### Blocking"), md.indexOf("## Copyleft and special notices")),
+    );
 
     expect(blocking.includes("| default:copyleft | busybox |")).toBe(true);
     expect(blocking.includes("docker:b/Dockerfile")).toBe(true);

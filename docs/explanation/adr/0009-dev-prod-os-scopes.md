@@ -10,7 +10,8 @@ compiled into the client bundle carries one; the same library used only to run
 the test suite does not. The base OS of a container is a third case: glibc,
 bash, coreutils and the rest of a Debian or Alpine image are copyleft, but they
 are the OS the container sits on, not code the project redistributes, and the
-distro handles its own compliance.
+distro handles its own compliance (corrected by
+[ADR-0029](0029-system-copyleft-summary.md)).
 
 The first gate drew none of these lines: a default-FAIL fired on any copyleft
 (or, under a strict unknown policy, any unrecognised licence) regardless of

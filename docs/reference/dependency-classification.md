@@ -247,7 +247,9 @@ target-compatibility lane above.
 
 Source: `src/policy/engine/evaluate.ts` (`verdictFor`, `targetVerdict`,
 `copyleftVerdict`, `impreciseVerdict`, `unknownVerdict`, `refUnknownVerdict`,
-`acceptedContainerNotices`), `src/policy/engine/target.ts` (`resolveTargetProfile`),
+`acceptedContainerNotices`), `src/policy/engine/systemCopyleft.ts`
+(`systemCopyleftSummaries`, `acceptedSystemCopyleft`),
+`src/policy/engine/target.ts` (`resolveTargetProfile`),
 `src/policy/compat/classify.ts` (`classifyExpression`), `src/policy/engine/copyleft.ts`
 (`AGPL_IDS`), `src/merge/merge.ts` (`crossImageClaimDivergence`, detecting the
 divergence), `src/normalize/normalize.ts` (`withCrossImageConflict`,
@@ -273,7 +275,7 @@ surfacing it on the finding).
 
 ## Path index (verified end to end)
 
-The same 55 paths as
+The same 64 paths as
 [report-placement.md](./report-placement.md#path-index-verified-end-to-end),
 one row each, stating the Stage-1/Stage-2 outcome (scope, verdict status,
 rule) instead of the markdown destination — the two tables share one slug
@@ -292,6 +294,15 @@ tables are about slug coverage, not about every classification being unique.
 | `system-copyleft-os-warn` | apk GPL-2.0-only, `os_dependencies = "warn"` | `os · warn · default:copyleft` |
 | `system-copyleft-os-fail` | same, `os_dependencies = "fail"` | `os · fail · default:copyleft` |
 | `system-copyleft-os-ignore` | same, `os_dependencies = "ignore"` | `os · ok · default:copyleft` |
+| `system-copyleft-summary-two-containers` | one deb GPL-2.0-only package in a production and a development container, beside a `GPL-2.0-only AND LGPL-2.1-or-later` one | `os · warn · default:copyleft` (both containers) |
+| `system-copyleft-accepted-by-policy` | apk GPL-2.0-only, accepted via a `[[compatible]]` entry | `os · ok · compatible[0]` |
+| `system-copyleft-accepted-not-precise` | five apk packages, each accepted via a `[[compatible]]` entry: GPL-2.0-only, `GPL-2.0-only OR LicenseRef-Commercial`, bare `GPL`, bare `LGPL`, bare `GPL` beside `LicenseRef-Vendor-Terms` | `os · ok · compatible[i]`, each package by its own entry |
+| `system-copyleft-summary-excludes-accepted` | one apk GPL-2.0-only package in two containers, accepted in one | `os · ok · compatible[0]` (the accepting container) and `os · warn · default:copyleft` (the other) |
+| `system-copyleft-opaque-alternative-keeps-row` | apk `GPL-2.0-only OR LicenseRef-Commercial` | `os · warn · default:copyleft` |
+| `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | `os · warn · default:unknown` |
+| `system-copyleft-reference-leaf-keeps-row` | apk `GPL-2.0-only AND LicenseRef-Vendor-Firmware` in two containers, accepted via a `[[compatible]]` entry in one | `os · ok · compatible[0]` (the accepting container) and `os · warn · default:copyleft` (the other) |
+| `system-copyleft-unrecognized-labels-counted` | apk GPL-2.0-only package that also declares a label the tool does not recognize, beside a plain GPL-2.0-only one | `os · warn · default:copyleft` (both packages) |
+| `system-source-available-exemption-keeps-row` | apk SSPL-1.0, exempted via `[[allow_source_available]]` | `os · warn · allow_source_available[0]` |
 | `system-agpl-escalates` | apk AGPL-3.0-only, `os_dependencies = "warn"` | `os · fail · default:agpl-container` |
 | `system-agpl-accepted-notice` | same, accepted via `[[compatible]]` | `os · ok · compatible[0]` |
 | `system-agpl-imprecise-escalates` | imprecise bare-`AGPL` system package | `os · fail · default:agpl-container` |
