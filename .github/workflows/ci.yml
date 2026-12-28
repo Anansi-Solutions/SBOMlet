@@ -19,7 +19,7 @@ jobs:
       - name: Set up mise toolchain
         uses: jdx/mise-action@v4
 
-      - name: Quality gate (lint, typecheck)
+      - name: Quality gate (lint, typecheck, comment budget, architecture)
         run: task quality
 
       - name: Test

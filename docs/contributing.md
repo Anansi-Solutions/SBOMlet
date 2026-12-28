@@ -71,9 +71,10 @@ task test --summary  # any task's documentation and variables
 
 | Task | What it does |
 | ---- | ------------ |
-| `task quality` | Lint (formatting included) then typecheck. |
+| `task quality` | Lint (formatting included), typecheck, the comment budget, then the architecture rules. |
 | `task lint` / `task lint:fix` | ESLint; `lint:fix` rewrites what is auto-fixable. |
 | `task typecheck` | `tsc --noEmit`. |
+| `task arch:check` | The import rules between the folders of `src/`; see [module dependencies](./explanation/module-dependencies.md). |
 | `task test` / `task test:watch` | The test suite; `--` forwards args (see below). |
 | `task adr:new` | Scaffold a decision record (see below). |
 | `task canary:dotnet` | Probe the `packages.lock.json` format against the local .NET SDK; CI runs it monthly with the newest GA SDK. |
@@ -143,7 +144,8 @@ Without `RUN_E2E=1` those tests are skipped.
 
 ## Quality gates
 
-Two checks gate every change: lint and typecheck. Run them together:
+Four checks gate every change: lint, typecheck, a comment budget, and the
+architecture rules. Run them together:
 
 ```sh
 task quality
@@ -160,7 +162,7 @@ typescript-eslint rule sets plus project rules (an explicit return type and no
 guard-claused functions); and Prettier with double quotes and trailing commas.
 A custom rule also errors on process shorthand in `src/` comments — comments
 are written in plain words a reader of the code understands. Goldens and
-fixtures are excluded from both.
+fixtures are excluded from lint and typecheck.
 
 Comments in `src/` carry four further gates: `eslint-plugin-tsdoc` checks
 TSDoc syntax, `eslint-plugin-comment-length` auto-wraps any comment line past
@@ -168,6 +170,10 @@ TSDoc syntax, `eslint-plugin-comment-length` auto-wraps any comment line past
 "there is/are" verbiage, and cliches, and a comment-density budget
 (`task metrics:comments:check`, run by `task quality`) caps comment lines and
 words as a share of the source.
+
+The architecture rules (`task arch:check`) say which folder of `src/` may import
+which. [Module dependencies](./explanation/module-dependencies.md) lists them.
+They run in dependency-cruiser, which the first run downloads.
 
 Run `task test` and `task quality` before you commit.
 

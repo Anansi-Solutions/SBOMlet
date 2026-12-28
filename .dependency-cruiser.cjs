@@ -1,19 +1,50 @@
 /**
  * Architecture-governance rules for SBOMlet's own source.
  *
- * These are proposed default rules, not (yet) part of the blocking gate. Run
- * them with `task arch:check`; regenerate the directory graph with
- * `task arch:graph`. The rules encode the layering the code follows today: a
- * dependency-free domain model and validation foundation, collectors that
- * gather raw inventory without knowing about policy or rendering, and a
- * rendering layer that consumes the evaluated model rather than reaching back
- * into data production. `pipeline` is the orchestrator and may depend on every
- * layer; `cli` is the entry point. See docs/explanation/module-dependencies.md.
- *
- * @type {import('dependency-cruiser').IConfiguration}
+ * `task quality` runs them, so CI does too; `task arch:check` runs them alone,
+ * and `task arch:graph` regenerates the directory graph. The rules encode the
+ * layering of the code: a dependency-free domain model and validation
+ * foundation, the license code in the order of LICENSE_LAYERS above it,
+ * collectors that gather raw inventory without knowing about policy or
+ * rendering, and a rendering layer that consumes the evaluated model rather than
+ * reaching back into data production. `pipeline` is the orchestrator and may
+ * depend on every layer; `cli` is the entry point. See docs/explanation/module-dependencies.md.
  */
+
+/**
+ * Folders of src/ from the lowest layer up. Each may import itself and the ones
+ * before it, and no other folder of src/. A new layer is one more entry.
+ */
+const LICENSE_LAYERS = ["model", "validate", "selectors", "normalize", "findings"];
+
+/** One rule per layer above the foundation, which has its own rule below. */
+const layerRules = LICENSE_LAYERS.slice(2).map((layer) => {
+  const allowed = LICENSE_LAYERS.slice(0, LICENSE_LAYERS.indexOf(layer) + 1);
+
+  return {
+    name: `${layer}-imports-only-lower-layers`,
+    comment:
+      `src/${layer} may import only ${allowed.join(", ")} from src/. If it needs ` +
+      "something from a higher layer, that something belongs lower down.",
+    severity: "error",
+    from: { path: `^src/${layer}/` },
+    to: { path: "^src/", pathNot: `^src/(${allowed.join("|")})/` },
+  };
+});
+
+/** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
+    ...layerRules,
+    {
+      name: "license-label-only-through-index",
+      comment:
+        "Code outside src/normalize/label reads a license label through its " +
+        "index.ts. The lookup tables and reading steps behind it are free to change.",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/normalize/label/" },
+      to: { path: "^src/normalize/label/", pathNot: "^src/normalize/label/index[.]ts$" },
+    },
     {
       name: "no-circular",
       comment:

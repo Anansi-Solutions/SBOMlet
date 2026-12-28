@@ -207,6 +207,13 @@ differ, every part they state is kept, shown as `MPL-2.0 AND GPL (imprecise)`,
 and the strictest one decides the [verdict](#verdict). A label that is not
 recognized as a licence is kept too, shown as `MIT (+ Custom License)`.
 
+### license label
+
+The text of a [claim](#license-claim), without its source: `MIT`, `BSD License`.
+On its own it reads as a licence expression, as an
+[imprecise family](#imprecise-family), or as neither. `readLabel`
+(`src/normalize/label/index.ts`) does the reading.
+
 ### merge
 
 The step that combines every [collector](#collector)'s output into one inventory,

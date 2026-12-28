@@ -307,7 +307,12 @@ engine needs: the pre-override expression, so a denied license cannot be license
 back in by an override, and every observed per-claim expression, so deny can still
 see a member that combining collapsed away.
 
-Source: `src/normalize/label/`, `src/findings/`.
+The two halves are separate folders. `src/normalize/label/` reads one label and
+knows nothing of packages; `src/findings/` combines the readings and applies the
+overrides.
+
+Source: `src/normalize/label/index.ts` (`readLabel`), `src/findings/annotate.ts`
+(`annotateFindings`).
 
 ### The purl-keyed merge
 
