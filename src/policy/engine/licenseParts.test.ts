@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { asRawLicense } from "../../../test/brandTestSupport";
+import { asPurl, asRawLicense } from "../../../test/brandTestSupport";
 import { LABEL_PAIRS, LABEL_TRIPLES, ordersOf } from "../../../test/generatedClaimSets";
 import { mixedFinding } from "../../../test/mixedFindingSupport";
 import {
@@ -336,18 +336,39 @@ describe("evaluate - a family the package's precise license belongs to", () => {
 });
 
 describe("evaluate - generated claim sets", () => {
+  /** One verdict per claim list, all judged in a single run, with the same package name in each. */
+  function verdictsOf(claimLists: readonly string[][], place: string, policy: string): Verdict[] {
+    const names = claimLists.map((_, index) => `demo-${index}-end`);
+    const { verdicts } = runEngine(
+      claimLists.map((claims, index) =>
+        place === "container"
+          ? osMultiSpec(names[index]!, claims)
+          : multiClaimSpec(names[index]!, claims, [PROJECT]),
+      ),
+      policy,
+    );
+    const byName = new Map(verdicts.map((v) => [/demo-\d+-end/.exec(v.purl)![0], v]));
+
+    return names.map((name) => {
+      const verdict = byName.get(name)!;
+
+      return {
+        ...verdict,
+        purl: asPurl("pkg:generic/demo"),
+        reason: verdict.reason.replaceAll(name, "demo"),
+      };
+    });
+  }
+
   test.each(["project", "container"])(
     "the claim order never changes the verdict in a %s",
     (place) => {
-      for (const set of [...LABEL_PAIRS, ...LABEL_TRIPLES]) {
-        const [first, ...others] = ordersOf(set).map((order) => {
-          const spec =
-            place === "container"
-              ? osMultiSpec("demo", order)
-              : multiClaimSpec("demo", order, [PROJECT]);
+      const sets = [...LABEL_PAIRS, ...LABEL_TRIPLES].map((set) => ordersOf(set));
+      const verdicts = verdictsOf(sets.flat(), place, licenseRuleFixture("MPL-2.0"));
+      let next = 0;
 
-          return runEngine([spec], licenseRuleFixture("MPL-2.0")).verdicts;
-        });
+      for (const orders of sets) {
+        const [first, ...others] = verdicts.slice(next, (next += orders.length));
 
         for (const other of others) {
           expect(other).toEqual(first!);
