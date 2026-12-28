@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { asPurl, asRawLicense } from "../../../test/brandTestSupport";
+import { asPurl, asRawLicense, canon } from "../../../test/brandTestSupport";
 import {
   isFamilyLabel,
   LABEL_PAIRS,
@@ -733,6 +733,44 @@ describe("evaluate - a clarification that states the exact license of a family",
       expect([verdict.status, verdict.rule]).toEqual(["fail", "clarify:invalid[0]"]);
     },
   );
+});
+
+describe("evaluate - a clarification that records the family behind a label", () => {
+  const SPECS = {
+    project: multiClaimSpec("demo", [], [PROJECT]),
+    container: osMultiSpec("demo", []),
+  };
+
+  test.each([
+    ["project", "BSD"],
+    ["project", "BSD License"],
+    ["container", "BSD"],
+    ["container", "BSD License"],
+  ] as const)("applies in a %s beside an unrecognized label, recorded as %s", (place, recorded) => {
+    const model = makeModel([SPECS[place]]);
+    const [entry] = model.packages;
+    const policy = parsePolicy(
+      [
+        "[[clarify]]",
+        'name = "demo"',
+        `version = "${entry!.version}"`,
+        `detected = { registry = "Custom License", intensive = "${recorded}" }`,
+        'justification = "scan-more-precise"',
+        'expression = "BSD-3-Clause"',
+      ].join("\n"),
+    );
+
+    entry!.licenseClaims = [
+      { raw: asRawLicense("Custom License"), kind: "name", source: "registry" },
+      { raw: asRawLicense("BSD License"), kind: "name", source: "scancode" },
+    ];
+
+    const annotated = annotateFindings(model, policy.clarify).model;
+    const [verdict] = evaluate(annotated, policy, WITHOUT_DEPENDENCY_GRAPHS);
+
+    expect([verdict!.status, verdict!.rule]).toEqual(["ok", "clarify[0]"]);
+    expect(annotated.packages[0]!.finding?.expression).toBe(canon("BSD-3-Clause"));
+  });
 });
 
 describe("evaluate - generated claim sets", () => {

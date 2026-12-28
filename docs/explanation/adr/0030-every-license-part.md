@@ -78,6 +78,8 @@ name when `expression` is empty.
   never dropped for what another source states, in any scope. A family that the
   precise licenses cover is stated by them.
 - **Good:** a package's result no longer depends on the order of its claims.
+- **Neutral:** a `[[clarify]]` entry can record the family behind a label, `BSD` for
+  `BSD License`, also when another source states an unrecognized label.
 - **Neutral:** a package whose claims do not mix keeps its verdict and rows, except
   one that requires other licenses beside an exempted source-available one
   ([ADR-0013](0013-source-available-deny.md)), or a `LicenseRef-` reference beside

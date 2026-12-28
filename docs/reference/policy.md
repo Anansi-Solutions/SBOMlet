@@ -272,7 +272,9 @@ Without that, a lingering obsolete `BSD` label would license out a co-present
 new `GPL-3.0-only` claim. A bare family label counts here too — an `AGPL`
 next to a recorded `MIT` is not something a `MIT` expression answers for —
 unless you recorded that family yourself, which is the ordinary `BSD` →
-`BSD-3-Clause` disambiguation. A label naming no family the tool recognises
+`BSD-3-Clause` disambiguation. A family can be recorded as the label the source
+reports (`BSD License`) or as the family the tool reads in it (`BSD`), whatever
+the other source states. A label naming no family the tool recognises
 contradicts nothing and is passed over.
 
 One entry stays valid through a divergence it did not intend to hide: when a
