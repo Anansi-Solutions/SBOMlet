@@ -64,6 +64,10 @@ reason names every part. A `[[compatible]]` entry for a license accepts that
 license only; an entry for the package accepts the whole package. Deny rules, stale or
 invalid `[[clarify]]` entries and conflicts still decide for the package.
 
+A `LicenseRef-` reference is part of the precise licenses, but its terms are not
+known. Beside a copyleft license it gets a verdict of its own, so suppressing or
+ignoring the copyleft does not silence the reference.
+
 The report and the notices show every part, as in `MPL-2.0 AND GPL
 (imprecise)` or `GPL-3.0-only (+ Custom License)`. CycloneDX lists the claims by
 name when `expression` is empty.
@@ -76,7 +80,8 @@ name when `expression` is empty.
 - **Good:** a package's result no longer depends on the order of its claims.
 - **Neutral:** a package whose claims do not mix keeps its verdict and rows, except
   one that requires other licenses beside an exempted source-available one
-  ([ADR-0013](0013-source-available-deny.md)).
+  ([ADR-0013](0013-source-available-deny.md)), or a `LicenseRef-` reference beside
+  a copyleft license that is suppressed or ignored.
 - **Neutral:** a permissive license beside its own family, such as `BSD-3-Clause`
   and `BSD`, used to warn as an imprecise BSD and now passes as `BSD-3-Clause`.
 - **Bad / cost:** some packages that passed or warned now warn or fail until a

@@ -255,6 +255,12 @@ still never governs `os`-scope packages.
 - Otherwise, scope `app` → fail `default:copyleft`; a development occurrence
   then downgrades per `[dev_dependencies]` (`warn`, `ignore`, or stays `fail`).
 
+A suppression or an ignored scope settles the copyleft obligation only. When the
+elected expression also requires a `LicenseRef-`/`DocumentRef-` reference, that
+reference gets the verdict it would get alone, from the license rules or the
+unknown lane, and it decides when it is the more severe one: `GPL-3.0-only AND
+LicenseRef-Vendor` in a suppressed workspace warns as `default:unknown`.
+
 ### The imprecise-family lane
 
 - Scope `os` and the family is the bare `AGPL` token → fail
@@ -312,7 +318,7 @@ surfacing it on the finding).
 
 ## Path index (verified end to end)
 
-The same 70 paths as
+The same 71 paths as
 [report-placement.md](./report-placement.md#path-index-verified-end-to-end),
 one row each, stating the Stage-1/Stage-2 outcome (scope, verdict status,
 rule) instead of the markdown destination — the two tables share one slug
@@ -359,6 +365,7 @@ tables are about slug coverage, not about every classification being unique.
 | `unrecognized-label-beside-permissive` | same with MIT instead of GPL-3.0-only | `app · warn · default:unknown` |
 | `unrecognized-label-beside-family` | npm package that declares MIT, a bare `GPL` and a label the tool does not recognize | `app · warn · default:imprecise-copyleft` |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | `app · warn · default:unknown` |
+| `licenseref-beside-ignored-copyleft` | npm package that declares GPL-3.0-only and LicenseRef-Vendor, dev occurrence, `dev_dependencies = "ignore"` | `app · warn · default:unknown` |
 | `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | `app · fail · default:copyleft` |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | `app · fail · target:incompatible` then `app · ok · target:ok` |
 | `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | `app · ok · compatible[0]` |

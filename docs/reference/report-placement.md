@@ -214,7 +214,7 @@ helpers).
 
 ## Path index (verified end to end)
 
-The same 70 paths as
+The same 71 paths as
 [dependency-classification.md](./dependency-classification.md#path-index-verified-end-to-end),
 one row each, stating where the package lands in the markdown report instead
 of its Stage-1/Stage-2 outcome — the two tables share one slug set, verified
@@ -261,6 +261,7 @@ named where a package counts there instead.
 | `unrecognized-label-beside-permissive` | same with MIT instead of GPL-3.0-only | Warnings, the License cell naming the license and the label; counted under Unknown license; Production dependencies (app table); not Imprecise licenses |
 | `unrecognized-label-beside-family` | npm package that declares MIT, a bare `GPL` and a label the tool does not recognize | Warnings + Imprecise licenses, the License cell naming all three; counted under Unknown license; Production dependencies (app table) |
 | `licenseref-only-unknown` | a package whose only license content is a LicenseRef | counted under Unknown license; Warnings; inventory row; never Copyleft or Imprecise |
+| `licenseref-beside-ignored-copyleft` | npm package that declares GPL-3.0-only and LicenseRef-Vendor, dev occurrence, `dev_dependencies = "ignore"` | Warnings, the License cell naming both; Development-only dependencies (app table) |
 | `opaque-alternative-copyleft-fails` | `GPL-3.0-only OR LicenseRef-Commercial`, no target | Blocking, the reason naming `LicenseRef-Commercial` as not assessed; Production dependencies (app table); not counted under Unknown license |
 | `opaque-alternative-follows-target` | same, under a (MIT, external) target, then a (GPL-3.0-only, external) target | Blocking, then Production dependencies (app table) only |
 | `opaque-alternative-accepted` | same, no target, accepted via a package-level `[[compatible]]` | Production dependencies (app table) only |

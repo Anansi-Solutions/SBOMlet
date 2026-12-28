@@ -479,6 +479,119 @@ describe("evaluate - a known license beside an unrecognized label", () => {
   });
 });
 
+describe("evaluate - a license reference beside a copyleft license", () => {
+  const DEV_IGNORED = '[dev_dependencies]\nhandling = "ignore"';
+  const SYSTEM_IGNORED = '[os_dependencies]\nhandling = "ignore"';
+  const UNKNOWN_FAILS = '[unknown]\nhandling = "fail"';
+  const SUPPRESSED = [
+    "[[workspace.copyleft_suppressed]]",
+    `path = "${PROJECT}"`,
+    'license = "GPL-3.0-only"',
+    'description = "copyleft workspace"',
+  ].join("\n");
+  const ACCEPT_REFERENCE = licenseRuleFixture("LicenseRef-Vendor");
+
+  type Place = "project" | "development" | "container";
+
+  function judgeClaims(
+    claims: readonly string[],
+    place: Place,
+    policy: string,
+  ): ReturnType<typeof runEngine> {
+    const occurrence = { target: PROJECT, dev: place === "development" };
+    const spec =
+      place === "container"
+        ? osMultiSpec("demo", [...claims])
+        : multiClaimSpec("demo", [...claims], [occurrence]);
+
+    return runEngine([spec], policy);
+  }
+
+  const IGNORED_OR_SUPPRESSED: [Place, string][] = [
+    ["development", DEV_IGNORED],
+    ["container", SYSTEM_IGNORED],
+    ["container", `${NOT_NETWORK_DEPLOYED}\n\n${SYSTEM_IGNORED}`],
+    ["project", SUPPRESSED],
+  ];
+
+  test.each(IGNORED_OR_SUPPRESSED)("is not silenced in a %s under %j", (place, policy) => {
+    const alone = judgeClaims(["LicenseRef-Vendor"], place, policy).verdicts[0]!;
+
+    expect([alone.status, alone.rule]).toEqual(["warn", "default:unknown"]);
+
+    for (const claims of [
+      ["MIT", "GPL-3.0-only", "LicenseRef-Vendor"],
+      ["GPL-3.0-only AND LicenseRef-Vendor"],
+      ["GPL-3.0-only", "Custom License", "LicenseRef-Vendor"],
+    ]) {
+      for (const order of ordersOf(claims)) {
+        const verdict = judgeClaims(order, place, policy).verdicts[0]!;
+
+        expect([verdict.status, verdict.rule]).toEqual(["warn", "default:unknown"]);
+        expect(verdict.reason).toContain('"LicenseRef-Vendor" (warn, default:unknown)');
+      }
+    }
+  });
+
+  test("fails where an unknown license fails, in a suppressed workspace", () => {
+    const { verdicts } = judgeClaims(
+      ["GPL-3.0-only", "LicenseRef-Vendor"],
+      "project",
+      `${UNKNOWN_FAILS}\n\n${SUPPRESSED}`,
+    );
+
+    expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual(["fail", "default:unknown"]);
+    expect(verdicts[0]!.reason).toStartWith(
+      'strictest of "GPL-3.0-only" (suppressed, workspace.copyleft_suppressed[0]) and "LicenseRef-Vendor" (fail, default:unknown): ',
+    );
+  });
+
+  test("never replaces the verdict on a family that is as severe", () => {
+    const { verdicts } = judgeClaims(
+      ["GPL-3.0-only", "BSD", "LicenseRef-Vendor"],
+      "development",
+      DEV_IGNORED,
+    );
+
+    expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual(["warn", "default:imprecise"]);
+    expect(verdicts[0]!.reason).toContain('"LicenseRef-Vendor" (warn, default:unknown)');
+  });
+
+  test("changes nothing where the copyleft license is as severe", () => {
+    for (const place of ["project", "development", "container"] as const) {
+      const { verdicts } = judgeClaims(["GPL-3.0-only", "LicenseRef-Vendor"], place, "");
+
+      expect(verdicts[0]!.rule).toBe("default:copyleft");
+      expect(verdicts[0]!.reason).toStartWith('copyleft license "GPL-3.0-only AND LicenseRef-');
+    }
+  });
+
+  test.each([
+    ["project", SUPPRESSED, "suppressed", "workspace.copyleft_suppressed[0]"],
+    ["development", DEV_IGNORED, "ok", "default:copyleft"],
+  ] as const)(
+    "a rule that accepts the reference settles it in a %s, and is in use",
+    (place, setting, status, rule) => {
+      const { model, policy, verdicts } = judgeClaims(
+        ["GPL-3.0-only", "LicenseRef-Vendor"],
+        place,
+        `${setting}\n\n${ACCEPT_REFERENCE}`,
+      );
+
+      expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual([status, rule]);
+      expect(unusedRuleIds(policy, model, verdicts, new Set())).toEqual([]);
+    },
+  );
+
+  test("beside a permissive license keeps the unknown license's verdict", () => {
+    for (const [place, policy] of IGNORED_OR_SUPPRESSED) {
+      const { verdicts } = judgeClaims(["MIT", "LicenseRef-Vendor"], place, policy);
+
+      expect([verdicts[0]!.status, verdicts[0]!.rule]).toEqual(["warn", "default:unknown"]);
+    }
+  });
+});
+
 describe("evaluate - an exemption for one of several required licenses", () => {
   const ACCEPT_GPL = licenseRuleFixture("GPL-3.0-only");
   const FOR_GPL_2 =

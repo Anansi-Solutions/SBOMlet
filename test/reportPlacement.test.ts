@@ -97,6 +97,7 @@ const PLACEMENT_PATHS = [
   "unrecognized-label-beside-permissive",
   "unrecognized-label-beside-family",
   "licenseref-only-unknown",
+  "licenseref-beside-ignored-copyleft",
   "opaque-alternative-copyleft-fails",
   "opaque-alternative-follows-target",
   "opaque-alternative-accepted",
@@ -2167,6 +2168,47 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
         ),
       slug,
       "its Warnings row and its inventory row name the known license and the label",
+    );
+  },
+
+  "licenseref-beside-ignored-copyleft": () => {
+    const slug = "licenseref-beside-ignored-copyleft";
+    const name = "copyleft-and-reference-lib";
+    const purl = asPurl(`pkg:npm/${name}@1.0.0`);
+    const { doc, verdicts, scoped } = buildScenario(
+      [
+        {
+          targetIdentity: WORKSPACE,
+          components: [
+            {
+              name,
+              purl,
+              license: "GPL-3.0-only",
+              extraLabels: ["LicenseRef-Vendor"],
+              dev: true,
+            },
+          ],
+        },
+      ],
+      `${UNKNOWN_WARN}\n[dev_dependencies]\nhandling = "ignore"\n`,
+    );
+
+    assertClassificationOutcome(
+      scoped,
+      verdicts,
+      purl,
+      WORKSPACE,
+      slug,
+      "app",
+      "warn",
+      "default:unknown",
+    );
+    assertPlacement(
+      verdictRows(doc, "Warnings", name).some(
+        (cells) => cells[4] === "GPL-3.0-only AND LicenseRef-Vendor",
+      ) && section(doc, "## Development-only dependencies").includes(name),
+      slug,
+      "a license reference beside an ignored copyleft license rows in Warnings, as it does alone",
     );
   },
 
