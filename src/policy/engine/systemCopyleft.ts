@@ -8,14 +8,20 @@ import {
   compareCodeUnits,
   impreciseFamilyLabel,
   type CanonicalDependencies,
+  type PackageEntry,
   type Purl,
   type TargetIdentity,
   type Verdict,
 } from "../../model/dependencies";
 import { copyleftLeafTexts, hasRefLeaf } from "../../normalize/expression";
 import { COULD_BE_COPYLEFT_FAMILIES } from "./copyleftFamily";
-import { branchRankers } from "./deny";
-import { assessPackage, carriesAgplObligation, type Assessment } from "./evaluate";
+import { branchRankers, type BranchRankers } from "./deny";
+import {
+  assessExpression,
+  assessPackage,
+  carriesAgplObligation,
+  type Assessment,
+} from "./evaluate";
 import type { Policy } from "../schema";
 import type { Rationale } from "../schema/compatible";
 
@@ -56,7 +62,7 @@ export interface AcceptedSystemCopyleft extends SystemCopyleftSummary {
 interface CopyleftObligation {
   /** Its distinct copyleft SPDX ids, or the label of its imprecise family. */
   readonly licenses: ReadonlyArray<string>;
-  /** True when the license requires, or offers as an alternative, a `LicenseRef-`. */
+  /** True when the license requires a `LicenseRef-`, or offers one that is not denied. */
   readonly hasUnassessedReference: boolean;
 }
 
@@ -67,16 +73,33 @@ interface SystemCopyleftOccurrence extends CopyleftObligation {
   readonly verdict: Verdict;
 }
 
+function holdsUnassessedReference({ electedNode, opaqueAlternatives }: Assessment): boolean {
+  return (electedNode !== null && hasRefLeaf(electedNode)) || opaqueAlternatives.length > 0;
+}
+
 /** The copyleft obligation of a package, or undefined for AGPL, which has its own notice. */
-function copyleftObligation(assessment: Assessment): CopyleftObligation | undefined {
-  const { copyleft, electedNode, impreciseFamily, opaqueAlternatives } = assessment;
+function copyleftObligation(
+  entry: PackageEntry,
+  rankers: BranchRankers,
+): CopyleftObligation | undefined {
+  const assessment = assessPackage(entry, rankers);
+  const { copyleft, electedNode, impreciseFamily } = assessment;
 
   if (carriesAgplObligation(assessment)) {
     return undefined;
   }
 
   if (impreciseFamily !== undefined && COULD_BE_COPYLEFT_FAMILIES.has(impreciseFamily)) {
-    return { licenses: [impreciseFamilyLabel(impreciseFamily)], hasUnassessedReference: false };
+    // The family replaces the whole statement, so a reference beside it is only in the observed
+    // set.
+    const observed = entry.finding?.observedExpressions ?? [];
+
+    return {
+      licenses: [impreciseFamilyLabel(impreciseFamily)],
+      hasUnassessedReference: observed.some((expression) =>
+        holdsUnassessedReference(assessExpression(expression, rankers)),
+      ),
+    };
   }
 
   if (!copyleft || electedNode === null) {
@@ -85,7 +108,7 @@ function copyleftObligation(assessment: Assessment): CopyleftObligation | undefi
 
   return {
     licenses: [...new Set(copyleftLeafTexts(electedNode))],
-    hasUnassessedReference: hasRefLeaf(electedNode) || opaqueAlternatives.length > 0,
+    hasUnassessedReference: holdsUnassessedReference(assessment),
   };
 }
 
@@ -100,8 +123,7 @@ function occurrencesByContainer(
   const packageByPurl = new Map<Purl, Omit<SystemCopyleftOccurrence, "verdict">>();
 
   for (const entry of model.packages) {
-    const obligation =
-      entry.scope === "os" ? copyleftObligation(assessPackage(entry, rankers)) : undefined;
+    const obligation = entry.scope === "os" ? copyleftObligation(entry, rankers) : undefined;
 
     if (obligation !== undefined) {
       const hasUnrecognizedLabel = (entry.finding?.unrecognizedTokens ?? []).length > 0;

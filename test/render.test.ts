@@ -4180,7 +4180,7 @@ describe("system copyleft tables", () => {
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
         `| ${CONTAINER} | production | 1 | GPL-2.0-only (1) | 0 | 0 | os-package-unmodified (1) | Ubuntu 24.04: https://launchpad.net/ubuntu |`,
         "",
-        "One row per container: its system packages under a copyleft license that `[[compatible]]` entries of the policy file accept, counted per license. They are not warnings. A license marked (imprecise) is known only by its family. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize. Unassessed references counts the packages whose license requires, or offers as an alternative, a license reference the tool cannot assess. Each package and its license are listed in its container's System packages table. Not counted: packages with an AGPL obligation, which have their own notice in this section unless they fail in another container.",
+        "One row per container: its system packages under a copyleft license that `[[compatible]]` entries of the policy file accept, counted per license. They are not warnings. A license marked (imprecise) is known only by its family. Unrecognized labels counts the packages whose license statement also holds labels the tool did not recognize. Unassessed references counts the packages whose license requires a license reference the tool cannot assess, or offers one as an alternative that is not denied. Each package and its license are listed in its container's System packages table. Not counted: packages with an AGPL obligation, which have their own notice in this section unless they fail in another container.",
         "",
         DUTY,
         "",

@@ -97,10 +97,11 @@ page states only where a package lands.
     license is copyleft or whose license is an imprecise copyleft family
     (`GPL`, `LGPL`, `EUPL`). Unlike in the system copyleft summary, a license
     reference or an alternative the tool cannot assess does not keep a package
-    out: it counts under its copyleft ids, and again under Unassessed
-    references. A copyleft package stays out only when it carries an AGPL
-    obligation, which the notices above are for. A fail in another container
-    does not remove a package, because each row speaks for one container.
+    out: it counts under its copyleft ids or family, and again under
+    Unassessed references unless that alternative is denied. A copyleft
+    package stays out only when it carries an AGPL obligation, which the
+    notices above are for. A fail in another container does not remove a
+    package, because each row speaks for one container.
 
   When no part has an entry, the section does not render at all, so the
   report never denies copyleft beside a copyleft warning.
@@ -225,7 +226,7 @@ named where a package counts there instead.
 | `system-copyleft-os-ignore` | same, `os_dependencies = "ignore"` | inventory only (that container's System packages table); no system copyleft summary |
 | `system-copyleft-summary-two-containers` | one deb GPL-2.0-only package in a production and a development container, beside a `GPL-2.0-only AND LGPL-2.1-or-later` one | one system copyleft summary row per container, the shared package counted in both and the other under each license + both containers' System packages tables |
 | `system-copyleft-accepted-by-policy` | apk GPL-2.0-only, accepted via a `[[compatible]]` entry | System copyleft accepted by policy in Copyleft and special notices + that container's System packages table; not Policy verdicts |
-| `system-copyleft-accepted-not-precise` | four apk packages, each accepted via a `[[compatible]]` entry: GPL-2.0-only, `GPL-2.0-only OR LicenseRef-Commercial`, bare `GPL`, bare `LGPL` | System copyleft accepted by policy in Copyleft and special notices, all four counted, the two families as `(imprecise)` and the `OR` also under Unassessed references + that container's System packages table; not Policy verdicts |
+| `system-copyleft-accepted-not-precise` | five apk packages, each accepted via a `[[compatible]]` entry: GPL-2.0-only, `GPL-2.0-only OR LicenseRef-Commercial`, bare `GPL`, bare `LGPL`, bare `GPL` beside `LicenseRef-Vendor-Terms` | System copyleft accepted by policy in Copyleft and special notices, all five counted, the families as `(imprecise)`, the two with a license reference also under Unassessed references + that container's System packages table; not Policy verdicts |
 | `system-copyleft-summary-excludes-accepted` | one apk GPL-2.0-only package in two containers, accepted in one | System copyleft accepted by policy (the accepting container) + system copyleft summary (the other container) |
 | `system-copyleft-opaque-alternative-keeps-row` | apk `GPL-2.0-only OR LicenseRef-Commercial` | Warnings, the reason naming `LicenseRef-Commercial`; no system copyleft summary |
 | `system-os-downgraded-unknown-keeps-row` | apk with no license, `[unknown] handling = "fail"` | Warnings; no system copyleft summary |

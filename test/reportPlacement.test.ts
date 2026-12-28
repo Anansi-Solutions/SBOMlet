@@ -236,7 +236,7 @@ interface ComponentSpec {
   license?: string;
   /** A free-text label, set on `license.name` (imprecise/ambiguous inputs). */
   licenseName?: string;
-  /** Free-text labels declared beside `license`. */
+  /** Free-text labels declared beside `license` or `licenseName`. */
   extraLabels?: ReadonlyArray<string>;
   /** The in-depth scan's answer, appended as a ScanCode claim after the merge. */
   intensive?: string;
@@ -244,15 +244,14 @@ interface ComponentSpec {
 }
 
 function sbomComponent(spec: ComponentSpec): Record<string, unknown> {
-  const licenses =
+  const stated =
     spec.license !== undefined
-      ? [
-          { license: { id: spec.license } },
-          ...(spec.extraLabels ?? []).map((name) => ({ license: { name } })),
-        ]
+      ? { id: spec.license }
       : spec.licenseName !== undefined
-        ? [{ license: { name: spec.licenseName } }]
+        ? { name: spec.licenseName }
         : undefined;
+  const labels = (spec.extraLabels ?? []).map((name) => ({ license: { name } }));
+  const licenses = stated === undefined ? undefined : [{ license: stated }, ...labels];
 
   return {
     type: "library",
@@ -1079,17 +1078,17 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
 
   "system-copyleft-accepted-not-precise": () => {
     const slug = "system-copyleft-accepted-not-precise";
-    const licenseByName = {
-      "precise-tool": "GPL-2.0-only",
-      "dual-tool": "GPL-2.0-only OR LicenseRef-Commercial",
-      "gpl-family-tool": "GPL",
-      "lgpl-family-tool": "LGPL",
-    };
-    const components = Object.entries(licenseByName).map(([name, license]) => ({
-      name,
-      purl: asPurl(`pkg:apk/alpine/${name}@1.0.0`),
-      ...(license.startsWith("GPL-") ? { license } : { licenseName: license }),
-    }));
+    const components = [
+      { name: "precise-tool", license: "GPL-2.0-only" },
+      { name: "dual-tool", license: "GPL-2.0-only OR LicenseRef-Commercial" },
+      { name: "gpl-family-tool", licenseName: "GPL" },
+      { name: "lgpl-family-tool", licenseName: "LGPL" },
+      {
+        name: "gpl-family-terms-tool",
+        licenseName: "GPL",
+        extraLabels: ["LicenseRef-Vendor-Terms"],
+      },
+    ].map((spec) => ({ ...spec, purl: asPurl(`pkg:apk/alpine/${spec.name}@1.0.0`) }));
     const { doc, verdicts, scoped } = buildScenario(
       [{ targetIdentity: PROD_CONTAINER, scope: "os", components }],
       [
@@ -1115,16 +1114,16 @@ const SCENARIOS: Record<PlacementPath, () => void> = {
         [
           PROD_CONTAINER,
           "production",
-          "4",
-          "GPL (imprecise) (1), GPL-2.0-only (2), LGPL (imprecise) (1)",
+          "5",
+          "GPL (imprecise) (2), GPL-2.0-only (2), LGPL (imprecise) (1)",
           "0",
-          "1",
-          "os-package-unmodified (4)",
+          "2",
+          "os-package-unmodified (5)",
           "—",
         ],
       ]),
       slug,
-      "every accepted copyleft system package counts: a family under its imprecise label, and a package with an unassessable alternative under its copyleft id and under Unassessed references",
+      "every accepted copyleft system package counts: a family under its imprecise label, a package with an unassessable alternative under its copyleft id, and a package that offers or also states a license reference under Unassessed references",
     );
 
     const { system } = containerPartition(containerSubsection(doc, PROD_CONTAINER));

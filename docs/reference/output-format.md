@@ -389,7 +389,7 @@ policy's acceptances can be audited. It has the columns of the
 
 | Column | Contents |
 | --- | --- |
-| Unassessed references | how many of the packages have a license that requires, or offers as an alternative, a license reference (`LicenseRef-…`) the tool cannot assess; each still counts under its copyleft ids |
+| Unassessed references | how many of the packages have a license that requires a license reference (`LicenseRef-…`) the tool cannot assess, or offers one as an alternative that is not denied; each still counts under its copyleft ids or family |
 | Rationale | how many packages were accepted for each [`rationale`](policy.md#compatible) |
 
 A package whose license is known only by its family counts under the wording of

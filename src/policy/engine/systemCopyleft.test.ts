@@ -214,6 +214,8 @@ describe("acceptedSystemCopyleft", () => {
     ["EUPL", "EUPL (imprecise)", 0],
     ["GPL-2.0-only OR LicenseRef-Commercial", "GPL-2.0-only", 1],
     ["GPL-2.0-only AND LicenseRef-Vendor", "GPL-2.0-only", 1],
+    ["GPL-2.0-only OR (MIT AND LicenseRef-Vendor)", "GPL-2.0-only", 1],
+    ["GPL-2.0-only OR (BUSL-1.1 AND LicenseRef-Terms)", "GPL-2.0-only", 0],
   ])("an accepted package under %s counts as %s", (claim, license, unassessedReferences) => {
     const [block] = accepted(
       [debPackage("tool", claim, [API])],
@@ -221,6 +223,22 @@ describe("acceptedSystemCopyleft", () => {
     );
 
     expect(block).toMatchObject({ licenses: [{ license, packages: 1 }], unassessedReferences });
+  });
+
+  test.each([
+    ["LicenseRef-Vendor-Terms", 1],
+    ["DocumentRef-vendor:LicenseRef-Terms", 1],
+    ["MIT OR LicenseRef-Vendor-Terms", 1],
+    ["MIT OR (BUSL-1.1 AND LicenseRef-Vendor-Terms)", 0],
+    ["MIT", 0],
+  ])("a GPL family package that also states %s has %d unassessed", (statement, expected) => {
+    const spec = { ...debPackage("tool", null, [API]), claims: ["GPL", statement] };
+    const [block] = accepted([spec], accepting("tool", "license-reviewed"));
+
+    expect(block).toMatchObject({
+      licenses: [{ license: "GPL (imprecise)", packages: 1 }],
+      unassessedReferences: expected,
+    });
   });
 
   test("a warning, or a package os_dependencies ignores, is not an acceptance", () => {

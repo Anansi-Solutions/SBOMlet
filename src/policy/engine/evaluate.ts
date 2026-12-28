@@ -205,10 +205,11 @@ export function assessPackage(entry: PackageEntry, rankers: BranchRankers): Asse
 
   const expression = finding?.expression ?? null;
 
-  if (expression === null) {
-    return UNKNOWN_ASSESSMENT;
-  }
+  return expression === null ? UNKNOWN_ASSESSMENT : assessExpression(expression, rankers);
+}
 
+/** Assesses one expression; an unparseable one is unknown. */
+export function assessExpression(expression: string, rankers: BranchRankers): Assessment {
   try {
     const parsed = parseSpdx(expression) as ExpressionNode;
     const electedNode = elect(withBestRankedBranches(parsed, rankers.election));
